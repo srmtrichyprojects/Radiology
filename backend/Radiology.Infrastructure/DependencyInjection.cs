@@ -12,7 +12,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? "Host=localhost;Port=5432;Database=radiology_db;Username=postgres;Password=postgres;";
+    ?? throw new InvalidOperationException(
+        "Database connection string 'DefaultConnection' is missing.");
 
         services.AddDbContext<RadiologyDbContext>(options =>
             options.UseNpgsql(connectionString));

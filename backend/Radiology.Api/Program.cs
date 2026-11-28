@@ -11,8 +11,8 @@ using Radiology.Infrastructure.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.UseUrls("http://0.0.0.0:5001");
-// 1. Add Controllers with JSON serialization options
+var port = Environment.GetEnvironmentVariable("PORT") ?? "5001";
+builder.WebHost.UseUrls($"http://0.0.0.0:{port}");// 1. Add Controllers with JSON serialization options
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
