@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { User } from '../models';
 import { environment } from '../../../environments/environment';
+import { resolveApiUrl } from './api-url.helper';
 import initialUsers from '../../../assets/data/users.json';
 
 function isSupabaseConfigured(): boolean {
@@ -89,13 +90,14 @@ export class UserService {
     const reqUser = requestingUser || DEFAULT_ADMIN;
 
     // 1. Fetch from ASP.NET Core API
-    if (environment.apiUrl) {
+    const apiUrl = resolveApiUrl();
+    if (apiUrl) {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`${environment.apiUrl}/users`, { headers });
+        const res = await fetch(`${apiUrl}/users`, { headers });
         if (res.ok) {
           const body = await res.json();
           if (body.success && Array.isArray(body.data) && body.data.length > 0) {
@@ -184,13 +186,14 @@ export class UserService {
       assignedRoom: userData.assignedRoom || null,
     };
 
-    if (environment.apiUrl) {
+    const apiUrl = resolveApiUrl();
+    if (apiUrl) {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`${environment.apiUrl}/users`, {
+        const res = await fetch(`${apiUrl}/users`, {
           method: 'POST',
           headers,
           body: JSON.stringify({
@@ -272,13 +275,14 @@ export class UserService {
       scanCount: updates.scanCount !== undefined ? updates.scanCount : (updates.average_scans_per_day !== undefined ? updates.average_scans_per_day : targetUser.scanCount),
     };
 
-    if (environment.apiUrl) {
+    const apiUrl = resolveApiUrl();
+    if (apiUrl) {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        await fetch(`${environment.apiUrl}/users/${targetUser.id}`, {
+        await fetch(`${apiUrl}/users/${targetUser.id}`, {
           method: 'PUT',
           headers,
           body: JSON.stringify({

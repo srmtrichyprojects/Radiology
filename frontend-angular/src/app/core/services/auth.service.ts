@@ -6,6 +6,7 @@ import { User } from '../models';
 import { isLoginableRole, getLandingPage } from '../config/role.config';
 import usersRaw from '../../../assets/data/users.json';
 import { environment } from '../../../environments/environment';
+import { resolveApiUrl } from './api-url.helper';
 
 @Injectable({
   providedIn: 'root',
@@ -59,9 +60,10 @@ export class AuthService {
     const trimmedEmail = (emailInput || '').trim().toLowerCase();
 
     // 1. Authenticate with ASP.NET Core Backend API First
-    if (environment.apiUrl) {
+    const apiUrl = resolveApiUrl();
+    if (apiUrl) {
       try {
-        const response = await fetch(`${environment.apiUrl}/auth/login`, {
+        const response = await fetch(`${apiUrl}/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: trimmedEmail, password: passwordInput }),
@@ -322,9 +324,10 @@ export class AuthService {
 
     if (typeof window !== 'undefined') {
       const token = localStorage.getItem('authToken');
-      if (token && environment.apiUrl) {
+      const apiUrl = resolveApiUrl();
+      if (token && apiUrl) {
         try {
-          await fetch(`${environment.apiUrl}/auth/logout`, {
+          await fetch(`${apiUrl}/auth/logout`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

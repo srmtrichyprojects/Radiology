@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { resolveApiUrl } from '../services/api-url.helper';
 
 export const authInterceptor: HttpInterceptorFn = (
   req: HttpRequest<unknown>,
@@ -15,8 +16,11 @@ export const authInterceptor: HttpInterceptorFn = (
 
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('authToken');
-    const isApiUrl = req.url.startsWith(environment.apiUrl || 'http://localhost:5001/api') ||
+    const resolvedApi = resolveApiUrl();
+    const isApiUrl = req.url.startsWith(resolvedApi) ||
+      req.url.startsWith(environment.apiUrl || '') ||
       req.url.includes(':5001/api') ||
+      req.url.includes('onrender.com/api') ||
       req.url.startsWith('/api') ||
       req.url.includes('/api/');
 

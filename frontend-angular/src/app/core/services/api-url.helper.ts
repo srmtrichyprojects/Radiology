@@ -1,37 +1,69 @@
 import { environment } from '../../../environments/environment';
 
-export const TARGET_LAN_IP = '192.168.0.5';
+export const TARGET_LAN_IP = '192.168.0.3';
 
 /**
- * Resolves the backend API URL dynamically based on current host or environment configuration.
- * - When loaded in a browser on a LAN address (e.g. 192.168.0.5), ensures requests target that LAN host on port 5001.
- * - When loaded on localhost / 127.0.0.1, routes to http://localhost:5001/api.
- * - Rejects loopback addresses when accessed from external mobile devices so requests connect to the PC backend.
+ * Resolves the backend API URL dynamically based on current environment and network context.
+ *
+ * 1. Production / HTTPS:
+ *    When deployed to Vercel (or any HTTPS domain), requests MUST ALWAYS route to the production
+ *    backend (https://radiology-backend-tbnu.onrender.com/api) to avoid Mixed Content browser blocks
+ *    and port 5001 failures.
+ *
+ * 2. Mobile LAN Testing (Local Dev):
+ *    When accessed via a local Wi-Fi / private IP address (192.168.x.x, 10.x.x.x, 172.16-31.x.x),
+ *    requests target that LAN host on port 5001 (e.g. http://192.168.0.3:5001/api).
+ *
+ * 3. Localhost Development:
+ *    Routes to IPv4 http://127.0.0.1:5001/api (or configured environment.apiUrl) to prevent
+ *    Windows IPv6 ::1 collision with WSL/Docker services.
  */
 export function resolveApiUrl(): string {
+  // 1. In production or when loaded over HTTPS, always use the secure production API URL
+  if (environment.production || (typeof window !== 'undefined' && window.location?.protocol === 'https:')) {
+    return (environment.apiUrl || 'https://radiology-backend-tbnu.onrender.com/api').replace(/\/+$/, '');
+  }
+
+  // 2. If loaded in a browser on a private LAN IP (mobile phone testing on local Wi-Fi)
   if (typeof window !== 'undefined' && window.location?.hostname) {
     const host = window.location.hostname;
-    if (host && host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('127.')) {
+    const isPrivateLanIp = /^192\.168\.|^10\.|^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host);
+    if (isPrivateLanIp) {
       return `http://${host}:5001/api`;
+    }
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'http://127.0.0.1:5001/api';
     }
   }
 
+  // 3. Fallback to configured environment URL or IPv4 localhost
   if (environment.apiUrl) {
-    return environment.apiUrl.replace(/\/+$/, '');
+    const trimmed = environment.apiUrl.replace(/\/+$/, '');
+    return trimmed.replace('localhost:5001', '127.0.0.1:5001');
   }
-  return 'http://localhost:5001/api';
+  return 'http://127.0.0.1:5001/api';
 }
 
 /**
  * Resolves the patient portal base URL specifically for QR codes and deep links.
- * CRITICAL: A QR code is generated to be scanned by external mobile devices on the local network.
- * It MUST NEVER contain 'localhost' or '127.0.0.1', because scanning 'localhost' on a phone
- * directs the phone to its own loopback interface and results in ERR_CONNECTION_REFUSED.
- * Even when the receptionist operates the desktop portal on http://localhost:4200 or 50516,
- * the generated QR code MUST resolve to the reachable LAN address: http://192.168.0.5:50516.
+ *
+ * 1. Production / HTTPS:
+ *    Always returns the production Vercel frontend URL (https://radiology-management-system-delta.vercel.app).
+ *
+ * 2. Local LAN / Mobile Testing:
+ *    A QR code is generated to be scanned by external mobile devices on the local Wi-Fi.
+ *    It MUST NEVER contain 'localhost' or '127.0.0.1', because scanning 'localhost' on a phone
+ *    directs the phone to its own loopback interface and results in ERR_CONNECTION_REFUSED.
+ *    It resolves to the reachable LAN address (e.g. http://192.168.0.3:50516).
  */
 export function resolvePatientPortalBaseUrl(): string {
-  // 1. Check explicitly configured environment URL (must not be localhost/127.0.0.1)
+  // 1. In production or when accessed over HTTPS, always return production patient portal domain
+  if (environment.production || (typeof window !== 'undefined' && window.location?.protocol === 'https:')) {
+    const prodUrl = (environment as any)?.patientPortalBaseUrl || 'https://radiology-management-system-delta.vercel.app';
+    return prodUrl.replace(/\/+$/, '');
+  }
+
+  // 2. Check explicitly configured non-localhost environment URL
   const configured = (environment as any)?.patientPortalBaseUrl;
   if (configured && typeof configured === 'string') {
     const trimmed = configured.trim().replace(/\/+$/, '');
@@ -40,15 +72,16 @@ export function resolvePatientPortalBaseUrl(): string {
     }
   }
 
-  // 2. If the receptionist is using an external LAN IP/hostname in their browser, use that
+  // 3. If receptionist operates on a LAN IP/hostname, use that host and port
   if (typeof window !== 'undefined' && window.location?.hostname) {
     const host = window.location.hostname;
-    if (host && host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('127.')) {
+    const isPrivateLanIp = /^192\.168\.|^10\.|^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host);
+    if (isPrivateLanIp) {
       const port = window.location.port ? `:${window.location.port}` : '';
       return `${window.location.protocol}//${host}${port}`;
     }
   }
 
-  // 3. Fallback to explicitly configured reachable LAN base URL
+  // 4. Default reachable LAN fallback
   return `http://${TARGET_LAN_IP}:50516`;
 }

@@ -11,7 +11,7 @@ using Radiology.Infrastructure.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var port = Environment.GetEnvironmentVariable("PORT") ?? "10000";
+var port = Environment.GetEnvironmentVariable("PORT") ?? "5001";
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");// 1. Add Controllers with JSON serialization options
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -36,8 +36,13 @@ builder.Services.AddCors(options =>
             "http://127.0.0.1:50516",
             "http://localhost:4200",
             "http://127.0.0.1:4200",
+            "http://192.168.0.3:50516",
+            "http://192.168.0.3:4200",
+            "http://192.168.0.5:50516",
+            "http://192.168.0.7:50516",
             "http://192.168.0.7:4200",
-            "https://radiology-management-system-delta.vercel.app"
+            "https://radiology-management-system-delta.vercel.app",
+            "https://radiology-nu.vercel.app"
         )
         .AllowAnyHeader()
         .AllowAnyMethod()

@@ -88,7 +88,7 @@ $sidebar-bg: #176B5B;
   }
 
   &.nav-active {
-    background-color: rgba(0, 0, 0, 0.16);
+    background-color: rgba(255, 255, 255, 0.18);
     border-left-color: #ffffff;
     color: #ffffff;
     font-weight: 600;
@@ -197,7 +197,7 @@ $sidebar-bg: #176B5B;
   }
 
   &.nav-sub-active {
-    background-color: rgba(0, 0, 0, 0.18);
+    background-color: rgba(255, 255, 255, 0.18);
     border-left: 3px solid #ffffff;
     color: #ffffff;
     font-weight: 600;

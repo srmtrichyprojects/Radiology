@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { Modality } from '../models';
 import { environment } from '../../../environments/environment';
+import { resolveApiUrl } from './api-url.helper';
 
 export function isSupabaseConfigured(): boolean {
   return (
@@ -96,13 +97,14 @@ export class StatisticsService {
   }
 
   public async fetchAvailableDateBounds(): Promise<{ minDate: string; maxDate: string }> {
-    if (environment.apiUrl) {
+    const apiUrl = resolveApiUrl();
+    if (apiUrl) {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`${environment.apiUrl}/statistics/date-bounds`, { headers });
+        const res = await fetch(`${apiUrl}/statistics/date-bounds`, { headers });
         if (res.ok) {
           const body = await res.json();
           if (body.success && body.data) {
@@ -144,13 +146,14 @@ export class StatisticsService {
   }
 
   public async fetchTokensByDateRange(fromDate: string, toDate: string): Promise<any[]> {
-    if (environment.apiUrl) {
+    const apiUrl = resolveApiUrl();
+    if (apiUrl) {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`${environment.apiUrl}/tokens`, { headers });
+        const res = await fetch(`${apiUrl}/tokens`, { headers });
         if (res.ok) {
           const body = await res.json();
           if (body.success && Array.isArray(body.data) && body.data.length > 0) {
@@ -361,13 +364,14 @@ export class StatisticsService {
 
   public async fetchAdminDashboardMetrics() {
     const now = new Date();
-    if (environment.apiUrl) {
+    const apiUrl = resolveApiUrl();
+    if (apiUrl) {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`${environment.apiUrl}/admin/metrics`, { headers });
+        const res = await fetch(`${apiUrl}/admin/metrics`, { headers });
         if (res.ok) {
           const body = await res.json();
           if (body.success && body.data) {

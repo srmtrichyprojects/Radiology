@@ -3,6 +3,7 @@ import { BehaviorSubject, Observable } from 'rxjs';
 import { SupabaseService } from './supabase.service';
 import { DiscussionRequest } from '../models';
 import { environment } from '../../../environments/environment';
+import { resolveApiUrl } from './api-url.helper';
 
 const STORAGE_KEY_REQUESTS = 'rms_expert_discussion_requests';
 const STORAGE_KEY_AUDIT = 'rms_consultation_audit_logs';
@@ -82,13 +83,14 @@ export class ConsultationService {
   }
 
   public async getDoctorRequests(doctorDbId: number | string): Promise<DiscussionRequest[]> {
-    if (environment.apiUrl) {
+    const apiUrl = resolveApiUrl();
+    if (apiUrl) {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`${environment.apiUrl}/consultations/doctor/${encodeURIComponent(String(doctorDbId))}`, { headers });
+        const res = await fetch(`${apiUrl}/consultations/doctor/${encodeURIComponent(String(doctorDbId))}`, { headers });
         if (res.ok) {
           const body = await res.json();
           if (body.success && Array.isArray(body.data)) {
@@ -137,12 +139,13 @@ export class ConsultationService {
     this.requests.unshift(newReq);
     this.saveRequests();
 
-    if (environment.apiUrl) {
+    const apiUrl = resolveApiUrl();
+    if (apiUrl) {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
-        fetch(`${environment.apiUrl}/consultations/send`, {
+        fetch(`${apiUrl}/consultations/send`, {
           method: 'POST',
           headers,
           body: JSON.stringify(newReq),
@@ -159,12 +162,13 @@ export class ConsultationService {
       req.status = status;
       this.saveRequests();
 
-      if (environment.apiUrl) {
+      const apiUrl = resolveApiUrl();
+      if (apiUrl) {
         try {
           const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
           const headers: Record<string, string> = { 'Content-Type': 'application/json' };
           if (token) headers['Authorization'] = `Bearer ${token}`;
-          fetch(`${environment.apiUrl}/consultations/${encodeURIComponent(requestId)}/status`, {
+          fetch(`${apiUrl}/consultations/${encodeURIComponent(requestId)}/status`, {
             method: 'PUT',
             headers,
             body: JSON.stringify({ status }),
@@ -182,12 +186,13 @@ export class ConsultationService {
       req.status = 'reassigned';
       this.saveRequests();
 
-      if (environment.apiUrl) {
+      const apiUrl = resolveApiUrl();
+      if (apiUrl) {
         try {
           const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
           const headers: Record<string, string> = { 'Content-Type': 'application/json' };
           if (token) headers['Authorization'] = `Bearer ${token}`;
-          fetch(`${environment.apiUrl}/consultations/${encodeURIComponent(requestId)}/reassign`, {
+          fetch(`${apiUrl}/consultations/${encodeURIComponent(requestId)}/reassign`, {
             method: 'POST',
             headers,
             body: JSON.stringify({ newDoctorId: newDoctor.id, newDoctorName: newDoctor.name }),
