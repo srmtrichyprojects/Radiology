@@ -1,7 +1,8 @@
+
 export const environment = {
   production: true,
-  apiUrl: 'http://localhost:5001/api',
-  patientPortalBaseUrl: 'http://192.168.0.5:50516',
+  apiUrl: 'https://radiology-backend-tbnu.onrender.com/api',
+  patientPortalBaseUrl: 'https://radiology-management-system-delta.vercel.app',
   supabaseUrl: (typeof window !== "undefined" && (window as any).__ENV__?.SUPABASE_URL) || "",
   supabaseKey: (typeof window !== "undefined" && (window as any).__ENV__?.SUPABASE_PUBLISHABLE_KEY) || "",
 };
