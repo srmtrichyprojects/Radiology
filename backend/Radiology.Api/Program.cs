@@ -25,36 +25,23 @@ builder.Services.AddControllers()
 // 2. Add Infrastructure Services (DbContext, Repositories, Services)
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// 3. Configure CORS for Angular frontend (desktop & local network/mobile)
+// 3. Configure CORS for Angular frontend (desktop, local network/mobile & production)
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAngularDev", policy =>
     {
         policy.WithOrigins(
-                  "http://localhost:50516",
-                  "http://127.0.0.1:50516",
-                  "http://localhost:4200",
-                  "http://127.0.0.1:4200",
-                  "http://192.168.0.7:4200")
-              .SetIsOriginAllowed(origin =>
-              {
-                  if (string.IsNullOrWhiteSpace(origin)) return false;
-                  try
-                  {
-                      var uri = new Uri(origin);
-                      return uri.Host == "localhost" ||
-                             uri.Host == "127.0.0.1" ||
-                             uri.Host == "192.168.0.7" ||
-                             uri.Host.StartsWith("192.168.");
-                  }
-                  catch
-                  {
-                      return false;
-                  }
-              })
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+            "http://localhost:50516",
+            "http://127.0.0.1:50516",
+            "http://localhost:4200",
+            "http://127.0.0.1:4200",
+            "http://192.168.0.7:4200",
+            "https://radiology-management-system-delta.vercel.app"
+        )
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials();
     });
 });
 

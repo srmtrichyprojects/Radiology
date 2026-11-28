@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Radiology.Application")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d78cb90c401da01d7c36ca955e177563a2bea08e")]
 [assembly: System.Reflection.AssemblyProductAttribute("Radiology.Application")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Radiology.Application")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -106,6 +106,7 @@ C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\backend\Radiolog
 C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\backend\Radiology.Api\obj\Debug\net8.0\Radiology.Api.csproj.CoreCompileInputs.cache
 C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\backend\Radiology.Api\obj\Debug\net8.0\Radiology.Api.MvcApplicationPartsAssemblyInfo.cs
 C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\backend\Radiology.Api\obj\Debug\net8.0\Radiology.Api.MvcApplicationPartsAssemblyInfo.cache
+C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\backend\Radiology.Api\obj\Debug\net8.0\Radiology.Api.sourcelink.json
 C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\backend\Radiology.Api\obj\Debug\net8.0\staticwebassets.build.json
 C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\backend\Radiology.Api\obj\Debug\net8.0\staticwebassets.development.json
 C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\backend\Radiology.Api\obj\Debug\net8.0\staticwebassets\msbuild.Radiology.Api.Microsoft.AspNetCore.StaticWebAssets.props
