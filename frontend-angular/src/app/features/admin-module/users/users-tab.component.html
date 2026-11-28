@@ -1,0 +1,159 @@
+<div class="um-page">
+
+  <!-- ── Loading / Error ───────────────────────── -->
+  <div *ngIf="loading" class="um-loading">Loading users…</div>
+  <div *ngIf="error"   class="um-error">{{ error }}</div>
+
+  <!-- ── White Card (Toolbar + Table) ──────────── -->
+  <div class="um-table-panel" *ngIf="!loading">
+    <div class="um-toolbar">
+      <button type="button" class="um-create-btn" (click)="openCreate()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Create User
+      </button>
+    </div>
+
+    <div class="um-table-scroll">
+      <table class="um-table">
+        <thead>
+          <tr>
+            <th class="um-th">EMP ID</th>
+            <th class="um-th">EMPLOYEE NAME</th>
+            <th class="um-th">EMAIL</th>
+            <th class="um-th">ROLE</th>
+            <th class="um-th">SCAN COUNT / DAY</th>
+            <th class="um-th">DEPARTMENT</th>
+            <th class="um-th">PHONE NUMBER</th>
+            <th class="um-th">LOGIN ACCESS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let u of users" class="um-tr">
+
+            <!-- EMP ID -->
+            <td class="um-td um-td-empid">{{ u.employee_id }}</td>
+
+            <!-- Employee Name -->
+            <td class="um-td um-td-name">{{ u.name }}</td>
+
+            <!-- Email -->
+            <td class="um-td um-td-email">{{ u.email || '–' }}</td>
+
+            <!-- Role badge -->
+            <td class="um-td">
+              <span class="um-role-badge" [ngClass]="roleClass(u.role)">
+                <span class="um-role-dot"></span>{{ u.role }}
+              </span>
+            </td>
+
+            <!-- Scan Count / Day -->
+            <td class="um-td">
+              <ng-container *ngIf="scanApplicable(u.role); else dashCell">
+                <span class="um-scan-badge">{{ u.average_scans_per_day ?? 0 }}</span>
+              </ng-container>
+              <ng-template #dashCell>
+                <span class="um-dash">—</span>
+              </ng-template>
+            </td>
+
+            <!-- Department -->
+            <td class="um-td">{{ u.department }}</td>
+
+            <!-- Phone -->
+            <td class="um-td um-td-muted">{{ u.phone_number || u.phone || '-' }}</td>
+
+            <!-- Login Access -->
+            <td class="um-td">
+              <span class="um-login-ready">Ready</span>
+            </td>
+
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════
+     CREATE / EDIT USER MODAL
+══════════════════════════════════════ -->
+<div class="um-overlay" *ngIf="showModal" (click)="showModal=false">
+  <div class="um-modal" (click)="$event.stopPropagation()">
+    <div class="um-modal-header">
+      <h3 class="um-modal-title">{{ editing ? 'Edit Employee' : 'Create User' }}</h3>
+      <button class="um-modal-close" type="button" (click)="showModal=false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="um-modal-body">
+      <div class="um-form-group">
+        <label class="um-form-label">Employee ID <span class="um-req">*</span></label>
+        <input class="um-form-input" [(ngModel)]="form.employee_id" placeholder="e.g. EMP-R06"/>
+      </div>
+      <div class="um-form-group">
+        <label class="um-form-label">Full Name <span class="um-req">*</span></label>
+        <input class="um-form-input" [(ngModel)]="form.name" placeholder="Full name"/>
+      </div>
+      <div class="um-form-group">
+        <label class="um-form-label">Email</label>
+        <input class="um-form-input" type="email" [(ngModel)]="form.email" placeholder="email@hospital.com"/>
+      </div>
+      <div class="um-form-group">
+        <label class="um-form-label">Role</label>
+        <select class="um-form-select" [(ngModel)]="form.role">
+          <option *ngFor="let r of roles" [value]="r">{{ r }}</option>
+        </select>
+      </div>
+      <div class="um-form-group" *ngIf="form.role === 'Others'">
+        <label class="um-form-label">Custom Role</label>
+        <input class="um-form-input" [(ngModel)]="form.customRole" placeholder="Enter role"/>
+      </div>
+      <div class="um-form-group">
+        <label class="um-form-label">Department</label>
+        <input class="um-form-input" [(ngModel)]="form.department" placeholder="Department"/>
+      </div>
+      <div class="um-form-group">
+        <label class="um-form-label">Phone</label>
+        <input class="um-form-input" [(ngModel)]="form.phone" placeholder="Phone number"/>
+      </div>
+      <div class="um-form-group" *ngIf="scanApplicable(form.role)">
+        <label class="um-form-label">Avg Scans / Day</label>
+        <input class="um-form-input" type="number" [(ngModel)]="form.scanCount" placeholder="e.g. 5" min="0"/>
+      </div>
+    </div>
+    <div class="um-modal-footer">
+      <button class="um-modal-cancel" type="button" (click)="showModal=false">Cancel</button>
+      <button class="um-modal-save"   type="button" (click)="saveUser()">{{ editing ? 'Update' : 'Create' }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     DELETE CONFIRM MODAL
+══════════════════════════════════════ -->
+<div class="um-overlay" *ngIf="deletingId" (click)="deletingId=null">
+  <div class="um-modal um-modal--sm" (click)="$event.stopPropagation()">
+    <div class="um-modal-header">
+      <h3 class="um-modal-title">Remove Employee</h3>
+      <button class="um-modal-close" type="button" (click)="deletingId=null">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="um-modal-body">
+      <p style="margin:0;font-size:14px;color:#374151;">
+        Are you sure you want to remove <strong>{{ deletingUser?.name }}</strong>? This action cannot be undone.
+      </p>
+    </div>
+    <div class="um-modal-footer">
+      <button class="um-modal-cancel" type="button" (click)="deletingId=null">Cancel</button>
+      <button class="um-modal-save um-modal-save--danger" type="button" (click)="confirmDelete()">Remove</button>
+    </div>
+  </div>
+</div>

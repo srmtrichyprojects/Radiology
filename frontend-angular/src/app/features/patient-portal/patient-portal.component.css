@@ -1,0 +1,678 @@
+/* ===================================================
+   SRM TRICHY HOSPITAL - RADIOLOGY DEPARTMENT
+   Patient Portal Styles (SRM Green Identity & Clean Medical Card)
+   =================================================== */
+
+:root {
+  --primary-green: #176B5B;
+  --primary-green-dark: #115245;
+  --primary-green-light: #1f8572;
+  --primary-green-lighter: #e8f5e9;
+  --primary-green-tint: #f0f7f5;
+  --primary-green-border: rgba(23, 107, 91, 0.22);
+  
+  --pp-bg: #f8fafc;
+  --pp-sheet-bg: #ffffff;
+  --pp-border: #e2e8f0;
+  --pp-divider: #f1f5f9;
+  --pp-text-main: #0f172a;
+  --pp-text-secondary: #334155;
+  --pp-text-muted: #64748b;
+  --pp-text-subtle: #94a3b8;
+  --pp-font: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Base Viewport & Background */
+.pp-page {
+  min-height: 100vh;
+  background-color: var(--pp-bg);
+  color: var(--pp-text-main);
+  font-family: var(--pp-font);
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+/* Centered Responsive Container */
+.pp-container {
+  width: 100%;
+  max-width: 520px;
+  padding: 12px 14px 32px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+@media (min-width: 600px) {
+  .pp-container {
+    padding: 24px 16px 40px;
+  }
+}
+
+/* ===================================================
+   1. HOSPITAL BRANDING & HEADER BAR
+   =================================================== */
+.pp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 4px 14px;
+}
+
+.pp-header-hospital {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pp-hospital-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--primary-green);
+  line-height: 1.2;
+}
+
+.pp-dept-name {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--pp-text-muted);
+}
+
+.pp-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-updated-time {
+  font-size: 11.5px;
+  color: var(--pp-text-muted);
+}
+
+.pp-refresh-button {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: var(--primary-green);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  font-size: 11px;
+  transition: all 0.15s ease;
+}
+
+.pp-refresh-button:hover {
+  background: var(--primary-green-lighter);
+  border-color: var(--primary-green);
+  color: var(--primary-green-dark);
+}
+
+.pp-refresh-button.is-spinning svg {
+  animation: ppSpin 0.7s linear infinite;
+}
+
+@keyframes ppSpin {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===================================================
+   2. MAIN SHEET (Hospital Card with Green Top Accent)
+   =================================================== */
+.pp-sheet {
+  background: var(--pp-sheet-bg);
+  border: 1px solid var(--pp-border);
+  border-top: 3.5px solid var(--primary-green);
+  border-radius: 10px;
+  padding: 18px 16px 22px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 600px) {
+  .pp-sheet {
+    padding: 22px 20px 26px;
+    border-radius: 12px;
+  }
+}
+
+/* Patient Identity Row */
+.pp-patient-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.pp-patient-primary {
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-patient-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--pp-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 2px;
+}
+
+.pp-patient-name {
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--pp-text-main);
+  margin: 0;
+  line-height: 1.2;
+}
+
+/* Token Box (Crisp SRM Green Accent) */
+.pp-token-badge {
+  background: #ffffff;
+  border: 1.5px solid var(--primary-green);
+  border-radius: 8px;
+  padding: 4px 10px;
+  text-align: center;
+  min-width: 82px;
+  flex-shrink: 0;
+}
+
+.pp-token-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary-green);
+  display: block;
+}
+
+.pp-token-number {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--primary-green);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  display: block;
+}
+
+/* Patient Metadata Row */
+.pp-patient-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--pp-text-secondary);
+}
+
+.pp-meta-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.pp-meta-label {
+  color: var(--pp-text-muted);
+  font-weight: 400;
+}
+
+.pp-priority-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+/* Clean Hairline Divider */
+.pp-divider {
+  border: 0;
+  height: 1px;
+  background: var(--pp-divider);
+  margin: 16px 0;
+}
+
+/* ===================================================
+   3. STATUS ALERT BANNERS (Called, Active, No-Show)
+   =================================================== */
+.pp-status-alert {
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pp-status-alert-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-status-alert-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pp-status-alert-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pp-status-alert-text {
+  font-size: 13px;
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Called State (Green Alert) */
+.pp-status-alert--called {
+  background: var(--primary-green-lighter);
+  border: 1.5px solid var(--primary-green);
+  color: var(--primary-green-dark);
+}
+.pp-status-alert--called .pp-status-alert-dot {
+  background: var(--primary-green);
+}
+.pp-status-alert--called .pp-status-alert-title {
+  color: var(--primary-green-dark);
+}
+
+/* Active State (In Progress) */
+.pp-status-alert--active {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #166534;
+}
+.pp-status-alert--active .pp-status-alert-dot {
+  background: #16a34a;
+}
+.pp-status-alert--active .pp-status-alert-title {
+  color: #15803d;
+}
+
+/* No-Show State (Muted Amber) */
+.pp-status-alert--noshow {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+.pp-status-alert--noshow .pp-status-alert-dot {
+  background: #d97706;
+}
+.pp-status-alert--noshow .pp-status-alert-title {
+  color: #b45309;
+}
+
+/* ===================================================
+   4. QUEUE DETAILS (Primary Current-Status Section)
+   =================================================== */
+.pp-queue-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-section-heading {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary-green);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pp-section-heading::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 11px;
+  background: var(--primary-green);
+  border-radius: 2px;
+}
+
+/* Two-column Key Metric Highlight (SRM Green Accent Box) */
+.pp-metrics-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  background: var(--primary-green-tint);
+  border: 1px solid var(--primary-green-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.pp-metric-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-metric-label {
+  font-size: 11.5px;
+  color: #37534c;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+
+.pp-metric-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--primary-green);
+  line-height: 1.2;
+}
+
+/* Clean Details List */
+.pp-details-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 8px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--pp-divider);
+}
+
+.pp-detail-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.pp-detail-label {
+  color: var(--pp-text-muted);
+  font-weight: 400;
+}
+
+.pp-detail-value {
+  color: var(--pp-text-main);
+  font-weight: 600;
+  text-align: right;
+  max-width: 65%;
+  word-break: break-word;
+}
+
+.pp-room-value {
+  color: var(--primary-green);
+  font-weight: 700;
+}
+
+/* ===================================================
+   5. LATEST UPDATES (Chronological actual events only)
+   =================================================== */
+.pp-updates-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-updates-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pp-update-item {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.pp-update-time {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--primary-green);
+  min-width: 64px;
+  flex-shrink: 0;
+}
+
+.pp-update-message {
+  color: var(--pp-text-secondary);
+}
+
+/* ===================================================
+   6. MINIMAL FOOTER
+   =================================================== */
+.pp-footer {
+  text-align: center;
+  padding: 18px 0 6px;
+}
+
+.pp-footer-text {
+  font-size: 11.5px;
+  color: var(--pp-text-subtle);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+/* ===================================================
+   7. LOADING, ERROR, & NOT FOUND STATES
+   =================================================== */
+.pp-loading-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 50vh;
+  gap: 12px;
+}
+
+.pp-loading-spinner {
+  font-size: 22px;
+  color: var(--primary-green);
+  animation: ppSpin 0.8s linear infinite;
+}
+
+.pp-loading-text {
+  font-size: 13.5px;
+  color: var(--pp-text-muted);
+  margin: 0;
+}
+
+.pp-message-box {
+  background: #ffffff;
+  border: 1px solid var(--pp-border);
+  border-top: 3.5px solid #dc2626;
+  border-radius: 10px;
+  padding: 24px 20px;
+  text-align: center;
+  margin-top: 40px;
+}
+
+.pp-message-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 6px 0;
+}
+
+.pp-message-desc {
+  font-size: 13px;
+  color: #64748b;
+  margin: 0 0 16px 0;
+}
+
+.pp-btn-action {
+  background: var(--primary-green);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.pp-btn-action:hover {
+  opacity: 0.9;
+}
+
+/* Patient Not Found Screen Styling */
+.patient-not-found-container {
+  padding-top: 24px;
+  width: 100%;
+}
+
+.patient-not-found-card {
+  background: #ffffff;
+  border: 1px solid var(--pp-border);
+  border-top: 3.5px solid var(--primary-green);
+  border-radius: 10px;
+  padding: 22px 18px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.not-found-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 8px 0;
+}
+
+.not-found-token-badge {
+  display: inline-block;
+  background: var(--primary-green-tint);
+  border: 1px solid var(--primary-green-border);
+  border-radius: 6px;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: var(--primary-green-dark);
+  margin-bottom: 10px;
+}
+
+.not-found-message {
+  font-size: 13px;
+  color: #64748b;
+  margin: 0 0 16px 0;
+  line-height: 1.4;
+}
+
+.not-found-divider {
+  height: 1px;
+  background: var(--pp-divider);
+  margin: 16px 0;
+}
+
+.not-found-search-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.not-found-search-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.not-found-input-group {
+  display: flex;
+  gap: 6px;
+}
+
+.not-found-input {
+  flex: 1;
+  height: 38px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0 12px;
+  font-size: 13px;
+  outline: none;
+  font-family: inherit;
+}
+
+.not-found-input:focus {
+  border-color: var(--primary-green);
+}
+
+.not-found-search-btn {
+  height: 38px;
+  padding: 0 14px;
+  background: var(--primary-green);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.not-found-samples {
+  margin-top: 16px;
+  text-align: left;
+}
+
+.samples-title {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.samples-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sample-token-chip {
+  background: var(--primary-green-tint);
+  border: 1px solid var(--primary-green-border);
+  color: var(--primary-green-dark);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sample-token-chip:hover {
+  background: var(--primary-green-lighter);
+  border-color: var(--primary-green);
+  color: var(--primary-green);
+}
+
+.not-found-back-btn {
+  margin-top: 18px;
+  background: transparent;
+  border: none;
+  color: var(--pp-text-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.not-found-back-btn:hover {
+  color: var(--primary-green);
+}

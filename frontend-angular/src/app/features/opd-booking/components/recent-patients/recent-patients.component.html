@@ -1,0 +1,39 @@
+﻿<div class="recent-patients-card">
+  <h3 class="recent-patients-title">RECENT PATIENTS</h3>
+
+  @if (patients && patients.length > 0) {
+    <div class="recent-patients-list">
+      @for (patient of patients; track patient.id) {
+        <div
+          class="recent-patients-item"
+          role="button"
+          tabindex="0"
+          (click)="selectPatient.emit(patient)"
+        >
+          <div
+            class="recent-patients-avatar"
+            [style.backgroundColor]="getAvatarColor(patient.name)"
+          >
+            {{ getInitial(patient.name) }}
+          </div>
+          <div class="recent-patients-info">
+            <p class="recent-patients-name">{{ patient.name }}</p>
+            <p class="recent-patients-meta">
+              {{ patient.uhid || 'UHID-XXXX' }} &middot; {{ patient.priority || 'P3' }}
+            </p>
+          </div>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="recent-patients-empty">
+      <span class="recent-patients-empty-icon">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2" />
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+        </svg>
+      </span>
+      <p class="recent-patients-empty-text">No recent patients</p>
+    </div>
+  }
+</div>

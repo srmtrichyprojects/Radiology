@@ -1,0 +1,16 @@
+<div class="rd-page">
+  <main class="rd-content">
+    <!-- HOD User Management -->
+    <app-user-management *ngIf="activeTab === 'users'"></app-user-management>
+
+    <!-- HOD Registration Statistics -->
+    <app-registration-statistics *ngIf="activeTab === 'statistics'"></app-registration-statistics>
+
+    <!-- HOD Resources Tab (role="HOD") -->
+    <app-resources-tab
+      *ngIf="activeTab === 'resources'"
+      [role]="'HOD'"
+      [loggedInUser]="currentUser"
+    ></app-resources-tab>
+  </main>
+</div>

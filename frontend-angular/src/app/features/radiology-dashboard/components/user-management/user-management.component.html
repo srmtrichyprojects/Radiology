@@ -1,0 +1,219 @@
+<div class="um-wrap">
+  @if (error) {
+    <div class="um-alert-error">{{ error }}</div>
+  }
+
+  <div class="um-table-wrap">
+    <table class="um-table">
+      <thead>
+        <tr>
+          <th>EMP ID</th>
+          <th>EMPLOYEE NAME</th>
+          <th>EMAIL</th>
+          <th>ROLE</th>
+          <th>SCAN COUNT / DAY</th>
+          <th>DEPARTMENT</th>
+          <th>PHONE</th>
+          <th>ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of users; track user.id) {
+          <tr>
+            <td class="um-td-id">{{ formatId(user) }}</td>
+            <td class="um-td-name">{{ user.name }}</td>
+            <td class="um-td-email">{{ user.email || '—' }}</td>
+            <td>
+              <span class="um-role" [ngClass]="roleClass[user.role] || ''">
+                <span class="um-role-dot"></span>
+                {{ user.role }}
+              </span>
+            </td>
+            <td>
+              @if (isAverageScansApplicable(user.role) && (user.average_scans_per_day !== undefined && user.average_scans_per_day !== null || user.scanCount !== undefined && user.scanCount !== null)) {
+                <span class="um-scan-count-badge">
+                  <strong>{{ user.average_scans_per_day ?? user.scanCount }}</strong> / day
+                </span>
+              } @else {
+                <span class="um-text-muted">—</span>
+              }
+            </td>
+            <td>{{ user.department || '—' }}</td>
+            <td>{{ user.phone || user.phone_number || '—' }}</td>
+            <td class="um-td-actions">
+              <button type="button" class="um-act-edit" (click)="openEdit(user)">
+                Edit
+              </button>
+              <button type="button" class="um-act-delete" (click)="confirmDelete(user)">
+                Delete
+              </button>
+            </td>
+          </tr>
+        }
+
+        @if (users.length === 0 && !loading) {
+          <tr>
+            <td colspan="8" class="um-td-empty">
+              No staff members found.
+            </td>
+          </tr>
+        }
+
+        @if (loading) {
+          <tr>
+            <td colspan="8" class="um-td-loading">
+              Loading staff users...
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  @if (deletingUser) {
+    <div class="um-overlay" (click)="cancelDelete()">
+      <div class="um-modal um-modal--small" (click)="$event.stopPropagation()">
+        <div class="um-modal-header">
+          <h3>Delete Employee</h3>
+          <button type="button" class="um-modal-close" (click)="cancelDelete()" aria-label="Close modal">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div class="um-modal-body">
+          <p class="um-delete-prompt-text">
+            Are you sure you want to delete employee <strong>{{ deletingUser.name }}</strong>? This will deactivate their account while preserving audit records.
+          </p>
+        </div>
+        <div class="um-modal-footer">
+          <button type="button" class="um-btn-cancel" (click)="cancelDelete()">
+            Cancel
+          </button>
+          <button type="button" class="um-btn-save um-btn-delete" (click)="handleDelete()">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Edit User Modal -->
+  @if (showModal) {
+    <div class="um-overlay" (click)="closeModal()">
+      <div class="um-modal" (click)="$event.stopPropagation()">
+        <div class="um-modal-header">
+          <h3>Edit User</h3>
+          <button type="button" class="um-modal-close" (click)="closeModal()" aria-label="Close modal">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div class="um-modal-body">
+          <label class="um-label">
+            Employee ID
+            <input
+              class="um-input"
+              type="text"
+              [value]="form.id"
+              disabled
+              readonly
+            />
+          </label>
+
+          <label class="um-label">
+            Employee Name
+            <input
+              class="um-input"
+              type="text"
+              [(ngModel)]="form.name"
+              name="name"
+              required
+            />
+          </label>
+
+          <label class="um-label">
+            Email
+            <input
+              class="um-input"
+              type="email"
+              [(ngModel)]="form.email"
+              name="email"
+            />
+          </label>
+
+          <label class="um-label">
+            Role
+            <select class="um-input" [(ngModel)]="form.role" name="role">
+              <option value="Radiologist">Radiologist</option>
+              <option value="HOD">HOD</option>
+              <option value="Technician">Technician</option>
+              <option value="Nurse">Nurse</option>
+              <option value="Receptionist">Receptionist</option>
+              <option value="Others">Others</option>
+            </select>
+          </label>
+
+          @if (isAverageScansApplicable(form.role)) {
+            <label class="um-label">
+              Average Scans / Day
+              <input
+                class="um-input"
+                type="number"
+                min="0"
+                placeholder="e.g. 20 (optional)"
+                [(ngModel)]="form.scanCount"
+                name="scanCount"
+              />
+            </label>
+          }
+
+          @if (form.role === 'Others') {
+            <label class="um-label">
+              Specify Role
+              <input
+                class="um-input"
+                type="text"
+                placeholder="e.g. Cardiologist..."
+                [(ngModel)]="form.customRole"
+                name="customRole"
+              />
+            </label>
+          }
+
+          <label class="um-label">
+            Department
+            <input
+              class="um-input"
+              type="text"
+              [(ngModel)]="form.department"
+              name="department"
+            />
+          </label>
+
+          <label class="um-label">
+            Phone Number
+            <input
+              class="um-input"
+              type="text"
+              [(ngModel)]="form.phone"
+              name="phone"
+            />
+          </label>
+        </div>
+        <div class="um-modal-footer">
+          <button type="button" class="um-btn-cancel" (click)="closeModal()">
+            Cancel
+          </button>
+          <button type="button" class="um-btn-save" (click)="handleSave()">
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

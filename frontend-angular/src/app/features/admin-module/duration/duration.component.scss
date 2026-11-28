@@ -1,0 +1,296 @@
+// ─── Page wrapper ────────────────────────────────────────────────────────────
+.dur-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// ─── Toolbar ──────────────────────────────────────────────────────────────────
+.dur-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.dur-create-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #1b4f43;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 9px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s;
+
+  &:hover {
+    background: #163d33;
+  }
+
+  .dur-create-icon {
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1;
+  }
+}
+
+// ─── Modality card ────────────────────────────────────────────────────────────
+.dur-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.dur-section-heading {
+  color: #1b4f43;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 16px 20px 10px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+// ─── Table ────────────────────────────────────────────────────────────────────
+.dur-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed; // lock column widths so every section is identical
+
+  // Column proportions matching the reference screenshot
+  col.col-protocol   { width: 35%; }
+  col.col-pid        { width: 28%; }
+  col.col-duration   { width: 20%; }
+  col.col-actions    { width: 17%; }
+
+  thead tr {
+    background: #f9fafb;
+  }
+
+  th {
+    padding: 9px 20px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // Actions header — right-align to match reference
+  th.col-actions-h {
+    text-align: right;
+  }
+
+  td {
+    padding: 11px 20px;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 13.5px;
+    color: #111827;
+    vertical-align: middle;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  tbody tr:hover {
+    background: #f9fafb;
+  }
+}
+
+// ─── Cell styles ─────────────────────────────────────────────────────────────
+.dur-name {
+  font-weight: 500;
+  color: #111827;
+}
+
+.dur-protocol-id {
+  color: #6b7280;
+  font-size: 12px;
+  font-family: 'Courier New', Courier, monospace;
+}
+
+.dur-duration-text {
+  color: #374151;
+  font-weight: 500;
+}
+
+// ─── +/− controls ─────────────────────────────────────────────────────────────
+.dur-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end; // push controls to the right edge of the column
+  gap: 6px;
+}
+
+%circle-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.15s;
+
+  &:hover {
+    opacity: 0.8;
+  }
+}
+
+.dur-minus-btn {
+  @extend %circle-btn;
+  background: #fff;
+  border: 1.5px solid #d1d5db !important;
+  color: #374151;
+}
+
+.dur-plus-btn {
+  @extend %circle-btn;
+  background: #1b4f43;
+  color: #fff;
+}
+
+.dur-dur-value {
+  font-weight: 700;
+  min-width: 28px;
+  text-align: center;
+  font-size: 14px;
+  color: #111827;
+}
+
+// ─── Modal overlay ────────────────────────────────────────────────────────────
+.dur-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.dur-modal {
+  background: #fff;
+  border-radius: 12px;
+  width: 440px;
+  max-width: 95vw;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.dur-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px;
+  border-bottom: 1px solid #e5e7eb;
+
+  h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #111827;
+  }
+}
+
+.dur-modal-close {
+  background: none;
+  border: none;
+  font-size: 22px;
+  line-height: 1;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0 4px;
+
+  &:hover {
+    color: #111827;
+  }
+}
+
+.dur-modal-body {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dur-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #374151;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  input,
+  select {
+    padding: 9px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 7px;
+    font-size: 14px;
+    color: #111827;
+    outline: none;
+    transition: border-color 0.18s;
+
+    &:focus {
+      border-color: #1b4f43;
+    }
+  }
+}
+
+.dur-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.dur-btn-cancel {
+  padding: 9px 18px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #fff;
+  color: #374151;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: #f9fafb;
+  }
+}
+
+.dur-btn-save {
+  padding: 9px 18px;
+  border: none;
+  border-radius: 7px;
+  background: #1b4f43;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #163d33;
+  }
+}

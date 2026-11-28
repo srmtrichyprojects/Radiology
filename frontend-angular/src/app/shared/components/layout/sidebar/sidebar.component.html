@@ -1,0 +1,241 @@
+<div class="sidebar-overlay" [class.sidebar-overlay-visible]="isOpen" (click)="closeSidebarOnMobile()"></div>
+
+<aside class="sidebar" [class.sidebar-open]="isOpen">
+  <!-- SRM Hospital Branding -->
+  <div class="sidebar-brand">
+    <img src="assets/images/srm-logo.png" alt="SRM Hospital Logo" class="sidebar-brand-logo" />
+    <h2 class="sidebar-brand-title">TRICHY SRM</h2>
+    <span class="sidebar-brand-subtitle">Radiology Department</span>
+  </div>
+
+  <!-- Navigation Menu -->
+  <nav class="sidebar-nav">
+    <!-- OPD Booking Group -->
+    @if (opdSubItems.length > 0) {
+      <div class="sidebar-group">
+        <button
+          type="button"
+          class="sidebar-group-toggle"
+          [class.sidebar-group-toggle--active]="currentRoute.includes('/opd-')"
+          (click)="toggleOpd()"
+        >
+          <span class="sidebar-nav-item-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2" />
+              <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+              <line x1="12" y1="11" x2="12" y2="17" />
+              <line x1="9" y1="14" x2="15" y2="14" />
+            </svg>
+          </span>
+          <span class="sidebar-nav-item-label">OPD Booking</span>
+          <span class="sidebar-group-chevron" [class.sidebar-group-chevron--open]="opdOpen">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </span>
+        </button>
+        <div class="sidebar-group-subs" [class.sidebar-group-subs--open]="opdOpen">
+          @for (item of opdSubItems; track item.id) {
+            <a
+              [routerLink]="item.route"
+              routerLinkActive="active"
+              class="sidebar-sub-item"
+              (click)="closeSidebarOnMobile()"
+            >
+              <span class="sidebar-sub-item-icon">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="9 11 12 14 22 4" />
+                  <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" />
+                </svg>
+              </span>
+              <span class="sidebar-sub-item-label">{{ item.label }}</span>
+            </a>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Admin Dashboard Group -->
+    @if (adminSubItems.length > 0) {
+      <div class="sidebar-group">
+        <button
+          type="button"
+          class="sidebar-group-toggle"
+          [class.sidebar-group-toggle--active]="currentRoute.includes('/admin-')"
+          (click)="toggleAdmin()"
+        >
+          <span class="sidebar-nav-item-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+          </span>
+          <span class="sidebar-nav-item-label">Admin Dashboard</span>
+          <span class="sidebar-group-chevron" [class.sidebar-group-chevron--open]="adminOpen">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </span>
+        </button>
+        <div class="sidebar-group-subs" [class.sidebar-group-subs--open]="adminOpen">
+          <a
+            routerLink="/admin-dashboard"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            class="sidebar-sub-item"
+            (click)="closeSidebarOnMobile()"
+          >
+            <span class="sidebar-sub-item-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </span>
+            <span class="sidebar-sub-item-label">Dashboard Home</span>
+          </a>
+          @for (item of adminSubItems; track item.id) {
+            <a
+              [routerLink]="item.route"
+              routerLinkActive="active"
+              class="sidebar-sub-item"
+              (click)="closeSidebarOnMobile()"
+            >
+              <span class="sidebar-sub-item-icon">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                  <line x1="8" y1="21" x2="16" y2="21" />
+                </svg>
+              </span>
+              <span class="sidebar-sub-item-label">{{ item.label }}</span>
+            </a>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Direct Nav Items (Queue Control, Investigation Room, Waiting Display, Notifications) -->
+    @for (item of navItems; track item.id) {
+      @if (item.id !== 'opd-booking' && item.id !== 'admin-dashboard') {
+        <a
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          class="sidebar-nav-item"
+          (click)="closeSidebarOnMobile()"
+        >
+          <span class="sidebar-nav-item-icon">
+            @if (item.id === 'queue-control') {
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+                <path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z" />
+              </svg>
+            } @else if (item.id === 'investigation-room') {
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+            } @else if (item.id === 'waiting-display') {
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="7" width="20" height="15" rx="2" ry="2" />
+                <polyline points="17 2 12 7 7 2" />
+              </svg>
+            } @else if (item.id === 'notifications') {
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 01-3.46 0" />
+              </svg>
+            }
+          </span>
+          <span class="sidebar-nav-item-label">{{ item.label }}</span>
+          @if (item.id === 'notifications' && pendingCount > 0) {
+            <span class="sidebar-nav-badge">{{ pendingCount }}</span>
+          }
+        </a>
+      }
+    }
+
+    <!-- HOD Radiology Dashboard Group -->
+    @if (dashboardSubItems.length > 0) {
+      <div class="sidebar-group">
+        <button
+          type="button"
+          class="sidebar-group-toggle"
+          [class.sidebar-group-toggle--active]="currentRoute.includes('/radiology-')"
+          (click)="toggleDashboard()"
+        >
+          <span class="sidebar-nav-item-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" />
+            </svg>
+          </span>
+          <span class="sidebar-nav-item-label">Radiology Dashboard</span>
+          <span class="sidebar-group-chevron" [class.sidebar-group-chevron--open]="dashboardOpen">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </span>
+        </button>
+        <div class="sidebar-group-subs" [class.sidebar-group-subs--open]="dashboardOpen">
+          @for (item of dashboardSubItems; track item.id) {
+            <a
+              [routerLink]="item.route"
+              routerLinkActive="active"
+              class="sidebar-sub-item"
+              (click)="closeSidebarOnMobile()"
+            >
+              <span class="sidebar-sub-item-icon">
+                @if (item.id === 'radiology-users') {
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 00-3-3.87" />
+                    <path d="M16 3.13a4 4 0 010 7.75" />
+                  </svg>
+                } @else if (item.id === 'radiology-statistics') {
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="20" x2="18" y2="10" />
+                    <line x1="12" y1="20" x2="12" y2="4" />
+                    <line x1="6" y1="20" x2="6" y2="14" />
+                  </svg>
+                } @else {
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                  </svg>
+                }
+              </span>
+              <span class="sidebar-sub-item-label">{{ item.label }}</span>
+            </a>
+          }
+        </div>
+      </div>
+    }
+  </nav>
+
+  <!-- Bottom User Profile Card -->
+  @if (currentUser) {
+    <div class="sidebar-user">
+      <div class="sidebar-user-avatar">
+        {{ getUserInitials(currentUser.name) }}
+      </div>
+      <div class="sidebar-user-info">
+        <span class="sidebar-user-name" [title]="currentUser.name">{{ currentUser.name }}</span>
+        <span class="sidebar-user-role">{{ currentUser.role }}</span>
+      </div>
+      <button
+        type="button"
+        class="sidebar-user-settings"
+        (click)="onLogout()"
+        title="Sign Out"
+        aria-label="Sign Out"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+      </button>
+    </div>
+  }
+</aside>

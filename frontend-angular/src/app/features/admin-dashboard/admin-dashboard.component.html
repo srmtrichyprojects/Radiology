@@ -1,0 +1,134 @@
+<div class="admin-page">
+  <div class="admin-page-inner">
+    <div class="admin-tab-panel">
+      <!-- Admin Resources Tab -->
+      <app-resources-tab
+        *ngIf="activeTab === 'resources'"
+        [role]="'Admin'"
+        [loggedInUser]="currentUser"
+      ></app-resources-tab>
+
+      <!-- Admin Users Tab -->
+      <app-users-tab
+        *ngIf="activeTab === 'users'"
+        [loggedInUser]="currentUser"
+      ></app-users-tab>
+
+      <!-- Admin Duration Tab -->
+      <app-duration-tab
+        *ngIf="activeTab === 'duration'"
+        [loggedInUser]="currentUser"
+      ></app-duration-tab>
+
+      <!-- Admin Status Tab -->
+      <app-status-tab
+        *ngIf="activeTab === 'status'"
+        [loggedInUser]="currentUser"
+      ></app-status-tab>
+
+      <!-- Admin WorkLog Tab -->
+      <app-worklog-tab
+        *ngIf="activeTab === 'worklog'"
+      ></app-worklog-tab>
+
+      <!-- Admin Overview Tab -->
+      <app-overview-tab
+        *ngIf="activeTab === 'overview'"
+      ></app-overview-tab>
+
+      <!-- Admin Dashboard Landing Page (Operational Status) -->
+      <div *ngIf="activeTab === 'dashboard'" class="admin-operational-container">
+        <section class="admin-operational-panel">
+          <div class="aop-header">
+            <h2 class="aop-title">Current Radiology Status</h2>
+          </div>
+
+          <div class="aop-grid">
+            <!-- 1. Patients Today -->
+            <article class="aop-metric-card">
+              <div class="aop-metric-header">
+                <span class="aop-label">Patients Today</span>
+                <div class="aop-metric-icon">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                    <path d="M17 20v-1.5a4.5 4.5 0 00-4.5-4.5h-1A4.5 4.5 0 007 18.5V20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    <path d="M12 13a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" stroke-width="1.8"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="aop-value">{{ metrics.patientsToday }}</div>
+            </article>
+
+            <!-- 2. Active Rooms -->
+            <article class="aop-metric-card">
+              <div class="aop-metric-header">
+                <span class="aop-label">Active Rooms</span>
+                <div class="aop-metric-icon">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 21h18M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16M9 9h1M9 13h1M9 17h1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="aop-value">{{ metrics.activeRooms }}</div>
+            </article>
+
+            <!-- 3. Active Machines -->
+            <article class="aop-metric-card">
+              <div class="aop-metric-header">
+                <span class="aop-label">Active Machines</span>
+                <div class="aop-metric-icon">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M7 20h10M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="aop-value">{{ metrics.activeMachines }}</div>
+            </article>
+
+            <!-- 4. Active Radiologists -->
+            <article class="aop-metric-card">
+              <div class="aop-metric-header">
+                <span class="aop-label">Active Radiologists</span>
+                <div class="aop-metric-icon">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                    <path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M19 8v6M22 11h-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="aop-value">{{ metrics.activeRadiologists }}</div>
+            </article>
+
+            <!-- 5. Emergency Cases -->
+            <article class="aop-metric-card">
+              <div class="aop-metric-header">
+                <span class="aop-label">Emergency Cases</span>
+                <div class="aop-metric-icon" [class.aop-icon-alert]="metrics.emergencyCases > 0">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="aop-value">{{ metrics.emergencyCases }}</div>
+            </article>
+
+            <!-- 6. Patients Waiting -->
+            <article class="aop-metric-card">
+              <div class="aop-metric-header">
+                <span class="aop-label">Patients Waiting</span>
+                <div class="aop-metric-icon">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="aop-value">{{ metrics.patientsWaiting }}</div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>

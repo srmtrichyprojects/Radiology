@@ -1,0 +1,362 @@
+.ov-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+// ─── Date Filter Bar ──────────────────────────────────────────────────────────
+.ov-filter-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.ov-date-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ov-date-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ov-date-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ov-date-input {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus {
+    border-color: #1b4f43;
+    box-shadow: 0 0 0 3px rgba(27, 79, 67, 0.1);
+  }
+}
+
+// ─── Top Grid ─────────────────────────────────────────────────────────────────
+.ov-top-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr;
+  gap: 20px;
+}
+
+.ov-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 20px 24px 22px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.2s, box-shadow 0.2s;
+
+  &.ov-card-highlight {
+    border-color: #1b4f43;
+    box-shadow: 0 0 0 3px rgba(27, 79, 67, 0.14);
+  }
+}
+
+.ov-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.ov-card-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ov-pill-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1b4f43;
+  background: #e6f4f1;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+// ─── Modality Mix ─────────────────────────────────────────────────────────────
+.ov-modality-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex: 1;
+}
+
+.ov-donut-wrap {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  flex-shrink: 0;
+}
+
+.ov-donut-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ov-donut-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ov-donut-total {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.ov-donut-sub {
+  font-size: 9px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+}
+
+.ov-legend-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 20px;
+  flex: 1;
+}
+
+.ov-legend-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ov-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.ov-legend-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ov-legend-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.ov-legend-val {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.ov-legend-pct {
+  font-weight: 500;
+  color: #64748b;
+  font-size: 11.5px;
+}
+
+// ─── Patient Throughput ───────────────────────────────────────────────────────
+.ov-throughput-body {
+  width: 100%;
+  height: 175px;
+  display: flex;
+  align-items: center;
+}
+
+.ov-throughput-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ov-axis-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  fill: #64748b;
+}
+
+// ─── Registration Overview ────────────────────────────────────────────────────
+.ov-reg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ov-reg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ov-reg-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ov-reg-hint {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.ov-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+
+.ov-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 18px 20px 14px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+
+  &.ov-kpi-clickable {
+    cursor: pointer;
+
+    &:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07);
+      transform: translateY(-1px);
+    }
+  }
+
+  &.ov-kpi-emergency {
+    border-color: #fecaca;
+    background: #fffdfd;
+
+    &:hover {
+      border-color: #f87171;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.08);
+    }
+  }
+}
+
+.ov-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.ov-kpi-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+
+  &.ov-label-red {
+    color: #dc2626;
+  }
+}
+
+.ov-priority-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #dc2626;
+  background: #fee2e2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ov-kpi-value {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  margin-bottom: 16px;
+
+  &.ov-val-dark  { color: #0f172a; }
+  &.ov-val-green { color: #15803d; }
+  &.ov-val-red   { color: #dc2626; }
+  &.ov-val-amber { color: #d97706; }
+}
+
+.ov-kpi-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+
+  &.ov-footer-red {
+    color: #dc2626;
+    font-weight: 700;
+    border-top-color: #fee2e2;
+  }
+}
+
+.ov-kpi-arrow {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+// ─── Responsive ───────────────────────────────────────────────────────────────
+@media (max-width: 1024px) {
+  .ov-top-grid {
+    grid-template-columns: 1fr;
+  }
+  .ov-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .ov-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .ov-modality-body {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

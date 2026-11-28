@@ -1,0 +1,107 @@
+using Radiology.Application.Common;
+using Radiology.Application.DTOs;
+using Radiology.Domain.Entities;
+
+namespace Radiology.Application.Interfaces;
+
+public interface IAuthService
+{
+    Task<ApiResponse<LoginResponseDto>> LoginAsync(LoginRequestDto request);
+    Task<ApiResponse<LoginResponseDto>> RefreshTokenAsync(RefreshTokenRequestDto request);
+    Task<ApiResponse<bool>> LogoutAsync(int userId);
+    Task<ApiResponse<UserDto>> GetCurrentUserAsync(int userId);
+    Task<ApiResponse<bool>> ForgotPasswordAsync(ForgotPasswordDto request);
+    Task<ApiResponse<bool>> ResetPasswordAsync(ResetPasswordDto request);
+}
+
+public interface IUserService
+{
+    Task<ApiResponse<List<UserDto>>> GetUsersAsync(int? requestingUserId, string? roleFilter = null);
+    Task<ApiResponse<UserDto>> GetUserByIdAsync(int id);
+    Task<ApiResponse<UserDto>> CreateUserAsync(CreateUserDto dto, int? requestingUserId);
+    Task<ApiResponse<UserDto>> UpdateUserAsync(int id, UpdateUserDto dto, int? requestingUserId);
+    Task<ApiResponse<UserDto>> ToggleUserStatusAsync(int id, bool? active, int? requestingUserId);
+    Task<ApiResponse<bool>> DeleteUserAsync(int id, int? requestingUserId);
+}
+
+public interface IPatientService
+{
+    Task<ApiResponse<List<PatientDto>>> GetPatientsAsync(string? search = null);
+    Task<ApiResponse<PatientDto>> GetPatientByIdAsync(int id);
+    Task<ApiResponse<PatientDto>> GetPatientByUhidAsync(string uhid);
+    Task<ApiResponse<PatientDto>> CreatePatientAsync(CreatePatientDto dto);
+    Task<ApiResponse<PatientDto>> UpdatePatientAsync(int id, CreatePatientDto dto);
+}
+
+public interface ITokenService
+{
+    Task<ApiResponse<List<TokenDto>>> GetAllTokensAsync(string? date = null, string? roomId = null, string? status = null);
+    Task<ApiResponse<TokenDto>> GetTokenByIdAsync(string id);
+    Task<ApiResponse<TokenDto>> GetTokenByNumberAsync(string tokenNumber);
+    Task<ApiResponse<TokenDto>> GenerateTokenAsync(GenerateTokenRequestDto request);
+    Task<ApiResponse<List<TokenDto>>> GetScheduledTokensAsync(string? date = null);
+    Task<ApiResponse<TokenDto>> CheckInScheduledTokenAsync(string tokenId);
+}
+
+public interface IQueueService
+{
+    Task<ApiResponse<List<TokenDto>>> CallPatientAsync(CallPatientDto dto);
+    Task<ApiResponse<List<TokenDto>>> StartScanAsync(string tokenId);
+    Task<ApiResponse<List<TokenDto>>> CompleteScanAsync(string tokenId);
+    Task<ApiResponse<List<TokenDto>>> MarkNoShowAsync(string tokenId);
+    Task<ApiResponse<List<TokenDto>>> SetPriorityAsync(UpdatePriorityDto dto, string? changedBy);
+    Task<ApiResponse<List<TokenDto>>> TransferQueueAsync(TransferQueueDto dto, string? changedBy);
+    Task<ApiResponse<List<TokenDto>>> SwapRoomAsync(SwapRoomDto dto);
+    Task<ApiResponse<List<TokenDto>>> EmergencySwapAsync(EmergencySwapDto dto);
+}
+
+public interface IResourceService
+{
+    Task<ApiResponse<List<RoomDto>>> GetRoomsAsync();
+    Task<ApiResponse<RoomDto>> GetRoomByIdAsync(string id);
+    Task<ApiResponse<List<MachineDto>>> GetMachinesAsync();
+    Task<ApiResponse<MachineDto>> GetMachineByIdAsync(string id);
+    Task<ApiResponse<List<ModalityDto>>> GetModalitiesAsync();
+    Task<ApiResponse<List<ProtocolDto>>> GetProtocolsAsync(string? modalityId = null);
+    Task<ApiResponse<ProtocolDto>> CreateProtocolAsync(ProtocolDto dto);
+    Task<ApiResponse<ProtocolDto>> UpdateProtocolDurationAsync(string id, int durationMinutes);
+    Task<ApiResponse<bool>> ReassignRoomDoctorAsync(ReassignDoctorDto dto);
+    Task<ApiResponse<bool>> StartBioBreakAsync(BioBreakDto dto);
+    Task<ApiResponse<bool>> EndBioBreakAsync(string roomId);
+    Task<ApiResponse<bool>> SetMachineLockAsync(string machineId, SetMachineLockDto dto);
+}
+
+public interface IConsultationService
+{
+    Task<ApiResponse<List<ConsultationRequestDto>>> GetRequestsForDoctorAsync(string doctorId);
+    Task<ApiResponse<ConsultationRequestDto>> SendRequestAsync(ConsultationRequestDto dto);
+    Task<ApiResponse<bool>> UpdateStatusAsync(string requestId, string status);
+    Task<ApiResponse<bool>> ReassignDoctorAsync(string requestId, string newDoctorId, string newDoctorName);
+}
+
+public interface IStatisticsService
+{
+    Task<ApiResponse<AdminMetricsDto>> GetAdminMetricsAsync();
+    Task<ApiResponse<DateBoundsDto>> GetDateBoundsAsync();
+    Task<ApiResponse<RegistrationMetricsDto>> GetRegistrationMetricsAsync(string? fromDate, string? toDate);
+    Task<ApiResponse<List<DailyRowDto>>> GetDailyRegistrationDataAsync(string? fromDate, string? toDate);
+    Task<ApiResponse<ModalityDistributionResultDto>> GetModalityDistributionAsync(string? fromDate, string? toDate);
+}
+
+public interface IWorkLogService
+{
+    Task<ApiResponse<List<WorkLogDto>>> GetStaffDutyLogsAsync(string? doctorId = null);
+    Task<ApiResponse<List<AuditRowDto>>> GetAuditLogsAsync(string? doctorId = null, string? category = null, string? search = null);
+}
+
+public interface IPatientPortalService
+{
+    Task<ApiResponse<PatientPortalTrackingDto>> TrackPatientAsync(string tokenNumber);
+}
+
+public interface IJwtService
+{
+    string GenerateAccessToken(User user);
+    string GenerateRefreshToken();
+    int? ValidateTokenAndGetUserId(string token);
+}

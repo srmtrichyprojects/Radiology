@@ -1,0 +1,221 @@
+<div class="wl-page">
+
+  <!-- ── Tab bar + Export ───────────────────────────────────────────────── -->
+  <div class="wl-tab-bar">
+    <div class="wl-tabs">
+      <button
+        class="wl-tab"
+        [class.wl-tab-active]="activeTab === 'duty'"
+        (click)="setTab('duty')">
+        Staff Duty Log
+      </button>
+      <button
+        class="wl-tab"
+        [class.wl-tab-active]="activeTab === 'audit'"
+        (click)="setTab('audit')">
+        Clinical Actions &amp; Audit Trail (34)
+      </button>
+    </div>
+    <button class="wl-export-btn" *ngIf="activeTab === 'duty'" (click)="exportToExcel()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Export to Excel
+    </button>
+  </div>
+
+  <!-- ── Staff Duty Log tab ─────────────────────────────────────────────── -->
+  <div class="wl-content" *ngIf="activeTab === 'duty'">
+
+    <!-- Filters -->
+    <div class="wl-filters">
+      <div class="wl-filter-group">
+        <label class="wl-filter-label">DOCTOR</label>
+        <select class="wl-select" [(ngModel)]="selectedDoctor">
+          <option *ngFor="let d of doctorOptions" [value]="d.id">{{ d.name }}</option>
+        </select>
+      </div>
+
+      <div class="wl-filter-group">
+        <label class="wl-filter-label">FROM DATE</label>
+        <input class="wl-date-input" type="date" [(ngModel)]="fromDate" />
+      </div>
+
+      <div class="wl-filter-group">
+        <label class="wl-filter-label">TO DATE</label>
+        <input class="wl-date-input" type="date" [(ngModel)]="toDate" />
+      </div>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="wl-summary">
+      <div class="wl-stat">
+        <div class="wl-stat-value">{{ totalWorkingHours }}</div>
+        <div class="wl-stat-label">TOTAL WORKING HOURS</div>
+      </div>
+      <div class="wl-stat-divider"></div>
+      <div class="wl-stat">
+        <div class="wl-stat-value">{{ patientsTreated }}</div>
+        <div class="wl-stat-label">PATIENTS TREATED</div>
+      </div>
+      <div class="wl-stat-divider"></div>
+      <div class="wl-stat">
+        <div class="wl-stat-value">{{ emergencyCases }}</div>
+        <div class="wl-stat-label">EMERGENCY CASES</div>
+      </div>
+      <div class="wl-stat-divider"></div>
+      <div class="wl-stat">
+        <div class="wl-stat-value">{{ avgScanTime }}</div>
+        <div class="wl-stat-label">AVG SCAN TIME</div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="wl-table-wrapper">
+      <table class="wl-table">
+        <colgroup>
+          <col class="col-date">
+          <col class="col-docid">
+          <col class="col-docname">
+          <col class="col-login">
+          <col class="col-logout">
+          <col class="col-working">
+          <col class="col-patients">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>DATE</th>
+            <th>DOCTOR ID</th>
+            <th>DOCTOR NAME</th>
+            <th>LOGIN TIME</th>
+            <th>LOGOUT TIME</th>
+            <th>WORKING HOURS</th>
+            <th>PATIENTS HANDLED</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of filteredRows">
+            <td class="wl-date">{{ row.date }}</td>
+            <td class="wl-docid">{{ row.doctorId }}</td>
+            <td>{{ row.doctorName }}</td>
+            <td>{{ row.loginTime }}</td>
+            <td>
+              <span *ngIf="row.logoutTime === 'Active'" class="wl-active">Active</span>
+              <span *ngIf="row.logoutTime !== 'Active'">{{ row.logoutTime }}</span>
+            </td>
+            <td>{{ formatWorking(row.workingMinutes) }}</td>
+            <td class="wl-patients">{{ row.patientsHandled }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- ── Clinical Actions & Audit Trail tab ────────────────────────────── -->
+  <div class="wl-content" *ngIf="activeTab === 'audit'">
+
+    <!-- Audit summary cards -->
+    <div class="audit-summary">
+      <div class="audit-stat audit-stat-primary">
+        <div class="audit-stat-label">TOTAL RECORDED EVENTS</div>
+        <div class="audit-stat-value">{{ totalRecordedEvents }}</div>
+      </div>
+      <div class="audit-stat">
+        <div class="audit-stat-label">BIO BREAKS</div>
+        <div class="audit-stat-value">{{ bioBreaks }}</div>
+      </div>
+      <div class="audit-stat">
+        <div class="audit-stat-label">EXPERT CONSULTATIONS</div>
+        <div class="audit-stat-value">{{ expertConsultations }}</div>
+      </div>
+      <div class="audit-stat">
+        <div class="audit-stat-label">ROOM REASSIGNMENTS</div>
+        <div class="audit-stat-value">{{ roomReassignments }}</div>
+      </div>
+    </div>
+
+    <!-- Audit filters -->
+    <div class="audit-filters">
+      <div class="wl-filter-group">
+        <label class="wl-filter-label">Filter by Doctor</label>
+        <select class="wl-select" [(ngModel)]="auditDoctorFilter">
+          <option *ngFor="let d of auditDoctorOptions" [value]="d.id">{{ d.name }}</option>
+        </select>
+      </div>
+
+      <div class="wl-filter-group">
+        <label class="wl-filter-label">Action Category</label>
+        <select class="wl-select" [(ngModel)]="auditCategoryFilter">
+          <option *ngFor="let c of auditCategoryOptions" [value]="c.id">{{ c.name }}</option>
+        </select>
+      </div>
+
+      <div class="wl-filter-group audit-search-group">
+        <label class="wl-filter-label">Search Keyword / Token</label>
+        <div class="audit-search-wrap">
+          <svg class="audit-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input class="audit-search-input" type="text" [(ngModel)]="auditSearch"
+                 placeholder="Search by token (I-001), room, patient or notes..." />
+        </div>
+      </div>
+    </div>
+
+    <!-- Audit table -->
+    <div class="wl-table-wrapper">
+      <table class="wl-table audit-table">
+        <colgroup>
+          <col class="acol-dt">
+          <col class="acol-action">
+          <col class="acol-doctor">
+          <col class="acol-room">
+          <col class="acol-token">
+          <col class="acol-specialist">
+          <col class="acol-notes">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>DATE &amp; TIME</th>
+            <th>CLINICAL ACTION</th>
+            <th>DOCTOR</th>
+            <th>ROOM</th>
+            <th>CASE TOKEN</th>
+            <th>TARGET SPECIALIST</th>
+            <th>CLINICAL NOTES &amp; DETAILS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of filteredAuditRows">
+            <td class="audit-dt">
+              <div class="audit-date">{{ row.date }}</div>
+              <div class="audit-time">{{ row.time }}</div>
+            </td>
+            <td>
+              <span class="audit-badge" [ngClass]="actionBadgeClass(row.action)">
+                ● {{ row.action }}
+              </span>
+            </td>
+            <td class="audit-doctor">
+              <div class="audit-doc-name">{{ row.doctorName }}</div>
+              <div class="audit-doc-id">{{ row.doctorId }}</div>
+            </td>
+            <td class="audit-room">
+              <div class="audit-room-name">{{ row.room.split(' ').slice(0,-1).join(' ') }}</div>
+              <div class="audit-room-num">{{ row.room.split(' ').slice(-1)[0] }}</div>
+            </td>
+            <td class="audit-muted">{{ row.caseToken }}</td>
+            <td class="audit-muted">{{ row.targetSpecialist }}</td>
+            <td class="audit-notes">{{ row.notes }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+</div>

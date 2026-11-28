@@ -1,0 +1,151 @@
+<div class="um-wrap">
+  <div class="um-alert-error" *ngIf="error" style="color: #dc2626; padding: 12px 24px; margin-bottom: 12px;">
+    {{ error }}
+  </div>
+
+  <div class="um-toolbar">
+    <button *ngIf="canCreate" type="button" class="um-create-btn" (click)="openCreate()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      Create User
+    </button>
+  </div>
+
+  <div *ngIf="loading" style="padding: 24px; text-align: center; color: #6b7280;">
+    Loading users...
+  </div>
+
+  <div class="um-table-wrap" *ngIf="!loading">
+    <table class="um-table">
+      <thead>
+        <tr>
+          <th>EMP ID</th>
+          <th>Name</th>
+          <th>Role</th>
+          <th>Department</th>
+          <th>Avg Scans / Day</th>
+          <th>Phone Number</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let user of users">
+          <td class="um-td-id">{{ user.employee_id || user.id }}</td>
+          <td>
+            <div class="um-user-cell">
+              <div class="um-avatar">{{ getInitials(user.name) }}</div>
+              <div>
+                <div class="um-user-name">{{ user.name }}</div>
+                <div style="font-size: 12px; color: #64748b;">{{ user.email }}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <span class="um-role" [ngClass]="roleClass[user.role] || ''">
+              <span class="um-role-dot"></span>
+              {{ user.role }}
+            </span>
+          </td>
+          <td>{{ user.department || 'Radiology' }}</td>
+          <td>
+            <span class="um-scan-count-badge" *ngIf="isDoctorRole(user.role) && user.average_scans_per_day">
+              <strong>{{ user.average_scans_per_day }}</strong> scans/day
+            </span>
+            <span class="um-text-muted" *ngIf="!isDoctorRole(user.role) || !user.average_scans_per_day">
+              —
+            </span>
+          </td>
+          <td>{{ user.phone_number || user.phone || '—' }}</td>
+          <td class="um-td-actions">
+            <button type="button" class="um-act-edit" (click)="openEdit(user)">Edit</button>
+            <button type="button" class="um-act-delete" (click)="confirmDelete(user)">Delete</button>
+          </td>
+        </tr>
+        <tr *ngIf="users.length === 0">
+          <td colspan="7" style="text-align: center; padding: 24px; color: var(--gray-text);">
+            No users found.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- User Modal (Create/Edit) -->
+  <div class="um-overlay" *ngIf="showModal" (click)="closeModal()">
+    <div class="um-modal" (click)="$event.stopPropagation()">
+      <div class="um-modal-header">
+        <h3>{{ editingUser ? 'Edit User' : 'Create User' }}</h3>
+        <button class="um-modal-close" (click)="closeModal()">&times;</button>
+      </div>
+      <div class="um-modal-body">
+        <label class="um-label">
+          Employee ID
+          <input class="um-input" type="text" [(ngModel)]="form.id" placeholder="e.g. 101 or EMP-101" />
+        </label>
+        <label class="um-label">
+          Full Name
+          <input class="um-input" type="text" [(ngModel)]="form.name" placeholder="Full Name" />
+        </label>
+        <label class="um-label">
+          Email
+          <input class="um-input" type="email" [(ngModel)]="form.email" placeholder="email@srmmc.com" />
+        </label>
+        <label class="um-label">
+          Role
+          <select class="um-input" [(ngModel)]="form.role">
+            <option value="Radiologist">Radiologist</option>
+            <option value="HOD">HOD</option>
+            <option value="Technician">Technician</option>
+            <option value="Nurse">Nurse</option>
+            <option value="Receptionist">Receptionist</option>
+            <option value="Admin">Admin</option>
+            <option value="Others">Others</option>
+          </select>
+        </label>
+        <label class="um-label" *ngIf="form.role === 'Others'">
+          Specify Custom Role
+          <input class="um-input" type="text" [(ngModel)]="form.customRole" placeholder="Role title" />
+        </label>
+        <label class="um-label" *ngIf="isDoctorRole(form.role)">
+          Average Scans / Day (Doctor Target)
+          <input class="um-input" type="number" [(ngModel)]="form.scanCount" placeholder="e.g. 25" />
+        </label>
+        <label class="um-label">
+          Department
+          <input class="um-input" type="text" [(ngModel)]="form.department" placeholder="Department" />
+        </label>
+        <label class="um-label">
+          Phone Number
+          <input class="um-input" type="text" [(ngModel)]="form.phone" placeholder="Phone Number" />
+        </label>
+      </div>
+      <div class="um-modal-footer">
+        <button type="button" class="um-btn-cancel" (click)="closeModal()">Cancel</button>
+        <button type="button" class="um-btn-save" (click)="handleSave()">
+          {{ editingUser ? 'Update User' : 'Create User' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirm Dialog -->
+  <div class="um-overlay" *ngIf="deletingId" (click)="deletingId = null">
+    <div class="um-modal um-modal--small" (click)="$event.stopPropagation()">
+      <div class="um-modal-header">
+        <h3>Delete Employee</h3>
+        <button class="um-modal-close" (click)="deletingId = null">&times;</button>
+      </div>
+      <div class="um-modal-body">
+        <p class="um-delete-prompt-text">
+          Are you sure you want to delete employee <strong>{{ deletingUser?.name }}</strong>? This will deactivate their account while preserving audit records.
+        </p>
+      </div>
+      <div class="um-modal-footer">
+        <button type="button" class="um-btn-cancel" (click)="deletingId = null">Cancel</button>
+        <button type="button" class="um-btn-delete" (click)="handleDeleteConfirm()">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,17 @@
+<div class="layout" [class.layout--fullscreen]="isFullScreen" [class.sidebar-collapsed]="sidebarCollapsed">
+  @if (!isFullScreen) {
+    <app-sidebar [isOpen]="sidebarOpen" (toggle)="toggleSidebar()"></app-sidebar>
+  }
+  <div
+    class="layout-main"
+    [class.layout-main--fullscreen]="isFullScreen"
+    [class.layout-main--waiting-display]="isWaitingDisplay"
+  >
+    @if (!isFullScreen) {
+      <app-header (menuToggle)="toggleSidebar()"></app-header>
+    }
+    <main class="layout-content" [class.layout-content--fullscreen]="isFullScreen">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

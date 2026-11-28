@@ -1,0 +1,318 @@
+/* ═══════════════════════════════════════
+   QUEUE CONTROL PAGE
+═══════════════════════════════════════ */
+.qc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+}
+
+/* ═══════════════════════════════════════
+   FILTER BAR  (white strip above the table)
+═══════════════════════════════════════ */
+.qc-filter-bar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px 10px 0 0;
+  padding: 14px 18px;
+}
+
+.qc-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qc-filter-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Select wrapper (for custom chevron) */
+.qc-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.qc-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 6px 30px 6px 10px;
+  font-size: 13px;
+  color: #374151;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  min-width: 120px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus {
+    border-color: #1b4f43;
+    box-shadow: 0 0 0 2px rgba(27, 79, 67, 0.12);
+  }
+}
+
+.qc-select-arrow {
+  position: absolute;
+  right: 9px;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  color: #9ca3af;
+}
+
+/* Search group */
+.qc-filter-search {
+  flex: 1;
+  min-width: 200px;
+}
+
+.qc-search-wrap {
+  flex: 1;
+}
+
+.qc-search-input {
+  width: 100%;
+  min-width: 180px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #374151;
+  font-family: inherit;
+  outline: none;
+  background: #ffffff;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &::placeholder { color: #9ca3af; }
+
+  &:focus {
+    border-color: #1b4f43;
+    box-shadow: 0 0 0 2px rgba(27, 79, 67, 0.12);
+  }
+}
+
+/* Transfer Patient button */
+.qc-transfer-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+  margin-left: auto;
+
+  &:hover {
+    background: #f3f4f6;
+    border-color: #9ca3af;
+  }
+
+  svg {
+    flex-shrink: 0;
+    color: #6b7280;
+  }
+}
+
+/* ═══════════════════════════════════════
+   INFO TEXT
+═══════════════════════════════════════ */
+.qc-info-text {
+  margin: 0;
+  padding: 10px 18px;
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.6;
+  background: #ffffff;
+  border-left: 1px solid #e5e7eb;
+  border-right: 1px solid #e5e7eb;
+}
+
+/* ═══════════════════════════════════════
+   TABLE PANEL
+═══════════════════════════════════════ */
+.qc-table-panel {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  overflow: hidden;
+}
+
+.qc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+/* ── Table head ── */
+.qc-th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7280;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.qc-th-check {
+  width: 40px;
+  text-align: center;
+}
+
+.qc-th-sortable {
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+    color: #374151;
+  }
+}
+
+.qc-sort-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  vertical-align: middle;
+  color: #9ca3af;
+}
+
+/* ── Table body ── */
+.qc-tr {
+  border-bottom: 1px solid #f3f4f6;
+  transition: background 0.1s;
+
+  &:last-child { border-bottom: none; }
+
+  &:hover { background: #f9fafb; }
+}
+
+.qc-td {
+  padding: 11px 14px;
+  color: #111827;
+  vertical-align: middle;
+}
+
+.qc-td-check {
+  text-align: center;
+  width: 40px;
+}
+
+.qc-patient-name {
+  font-weight: 500;
+  color: #111827;
+}
+
+.qc-patient-token {
+  font-size: 11px;
+  color: #9ca3af;
+  margin-top: 2px;
+}
+
+/* ── Checkbox ── */
+.qc-checkbox {
+  width: 15px;
+  height: 15px;
+  accent-color: #1b4f43;
+  cursor: pointer;
+}
+
+/* ── Priority badges ── */
+.qc-priority-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 9px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.badge-p1 { background: #fee2e2; color: #b91c1c; }
+.badge-p2 { background: #fef3c7; color: #92400e; }
+.badge-p3 { background: #dbeafe; color: #1d4ed8; }
+.badge-p4 { background: #f3f4f6; color: #374151; }
+
+/* ── Status badges ── */
+.qc-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.status-waiting { background: #fef3c7; color: #92400e; }
+.status-active  { background: #dcfce7; color: #15803d; }
+.status-called  { background: #dbeafe; color: #1d4ed8; }
+.status-hold    { background: #f3f4f6; color: #374151; }
+
+/* ── Manual order controls ── */
+.qc-order-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.qc-order-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #e5e7eb;
+  border-radius: 5px;
+  background: #f9fafb;
+  color: #6b7280;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+
+  &:hover:not(:disabled) {
+    background: #e5e7eb;
+    color: #111827;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+/* ── Empty state ── */
+.qc-empty-row {
+  &:hover { background: transparent !important; }
+}
+
+.qc-empty-cell {
+  text-align: center;
+  padding: 56px 20px;
+  color: #9ca3af;
+  font-size: 14px;
+  font-weight: 400;
+}

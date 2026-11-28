@@ -1,0 +1,29 @@
+<div class="modality-card">
+  <div class="modality-title">SELECT MODALITY</div>
+  <div class="modality-rows">
+    <div class="modality-row modality-row--3">
+      @for (item of row1; track item.id) {
+        <button
+          type="button"
+          class="modality-button"
+          [class.modality-button--selected]="isSelected(item.id)"
+          (click)="onSelect(item.id)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </div>
+    <div class="modality-row modality-row--2">
+      @for (item of row2; track item.id) {
+        <button
+          type="button"
+          class="modality-button"
+          [class.modality-button--selected]="isSelected(item.id)"
+          (click)="onSelect(item.id)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </div>
+  </div>
+</div>

@@ -1,0 +1,158 @@
+<div class="cp-workspace-card">
+  <!-- Bio Break Active Banner -->
+  @if (isOnBioBreak) {
+    <div class="cp-bio-break-banner">
+      <div class="cp-break-left">
+        <span class="cp-break-icon-svg">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"></path>
+          </svg>
+        </span>
+        <div class="cp-break-info">
+          <strong class="cp-break-headline">Doctor on Bio Break</strong>
+          <span class="cp-break-sub">
+            Room and active queue are reserved. Scan actions paused.
+          </span>
+        </div>
+      </div>
+      <div class="cp-break-right">
+        <div class="cp-break-timer">
+          <span class="cp-timer-lbl">Time Remaining</span>
+          <span class="cp-timer-digits">{{ formatTimer(bioBreakSecondsLeft || 300) }}</span>
+        </div>
+        <button
+          type="button"
+          class="cp-btn-end-break"
+          (click)="endBioBreak.emit()"
+        >
+          End Break &amp; Resume
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Top Bar -->
+  <div class="cp-top-bar">
+    <div class="cp-title-wrap">
+      <span class="cp-kicker">WORKSTATION FOCUS</span>
+      <h2 class="cp-main-title">CURRENT PATIENT</h2>
+    </div>
+
+    <div class="cp-top-right">
+      <button
+        type="button"
+        class="cp-btn-collapse"
+        (click)="toggleCollapse()"
+      >
+        {{ isCollapsed ? 'Expand' : 'Collapse' }}
+      </button>
+
+      @if (isOnBioBreak) {
+        <span class="cp-badge cp-badge--break">
+          <span class="cp-badge-dot cp-badge-dot--amber"></span>
+          On Bio Break ({{ formatTimer(bioBreakSecondsLeft || 300) }})
+        </span>
+      } @else if (patient) {
+        <span class="cp-badge" [ngClass]="statusClass[patient.status] || ''">
+          <span class="cp-badge-dot"></span>
+          {{ patient.status === 'Active' ? 'Scanning Active' : patient.status }}
+        </span>
+      } @else {
+        <span class="cp-badge cp-badge--idle">
+          <span class="cp-badge-dot"></span>
+          No Active Patient
+        </span>
+      }
+    </div>
+  </div>
+
+  @if (!isCollapsed) {
+    @if (patient) {
+      <div class="cp-body-grid">
+        <!-- Left Column: Patient Identity & Scan Details -->
+        <div class="cp-identity-col">
+          <div class="cp-patient-hero">
+            <div class="cp-token-box">
+              <span class="cp-token-lbl">TOKEN</span>
+              <span class="cp-token-val">{{ patient.token }}</span>
+            </div>
+            <div class="cp-patient-info">
+              <h3 class="cp-patient-name">{{ patient.name }}</h3>
+              <span class="cp-patient-uhid">{{ patient.uhid }}</span>
+            </div>
+          </div>
+
+          <!-- Metrics & Parameters Grid -->
+          <div class="cp-details-grid">
+            <div class="cp-metric-box">
+              <span class="cp-metric-label">SCAN PROTOCOL</span>
+              <span class="cp-metric-val">{{ patient.protocol || 'Standard Scan' }}</span>
+            </div>
+            <div class="cp-metric-box">
+              <span class="cp-metric-label">TIME STARTED</span>
+              <span class="cp-metric-val">{{ patient.timeStarted || '--:--' }}</span>
+            </div>
+            <div class="cp-metric-box">
+              <span class="cp-metric-label">DURATION EST.</span>
+              <span class="cp-metric-val">{{ patient.estimatedDuration || '--' }}</span>
+            </div>
+            <div class="cp-metric-box">
+              <span class="cp-metric-label">ASSIGNED ROOM</span>
+              <span class="cp-metric-val">{{ patient.room || 'Room' }}</span>
+            </div>
+            <div class="cp-metric-box cp-metric-box--wide">
+              <span class="cp-metric-label">MACHINE / HARDWARE</span>
+              <span class="cp-metric-val">{{ patient.machine || 'Assigned Equipment' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Actions -->
+        <div class="cp-actions-col">
+          <span class="cp-actions-heading">
+            {{ isOnBioBreak ? 'ACTIONS (PAUSED ON BREAK)' : 'OPERATOR ACTIONS' }}
+          </span>
+          <app-action-panel
+            (call)="call.emit()"
+            (start)="start.emit()"
+            (complete)="complete.emit()"
+            (noShow)="noShow.emit()"
+            (break)="break.emit()"
+            [disabled]="isOnBioBreak ? { call: true, start: true, complete: true, noShow: true } : buttonDisabled"
+            [isOnBioBreak]="isOnBioBreak"
+          ></app-action-panel>
+        </div>
+      </div>
+    } @else {
+      <!-- Empty State -->
+      <div class="cp-empty-grid">
+        <div class="cp-empty-content">
+          <div class="cp-empty-icon-svg">
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+              <path d="M6 8h.01M9 8h.01M12 8h.01M15 8h.01M18 8h.01"></path>
+            </svg>
+          </div>
+          <h4 class="cp-empty-title">Ready for Next Examination</h4>
+          <p class="cp-empty-desc">
+            No patient is currently called or in the scan room. Click &ldquo;Call Patient&rdquo; to proceed with the next queued token.
+          </p>
+        </div>
+        <div class="cp-actions-col">
+          <span class="cp-actions-heading">OPERATOR ACTIONS</span>
+          <app-action-panel
+            (call)="call.emit()"
+            (start)="start.emit()"
+            (complete)="complete.emit()"
+            (noShow)="noShow.emit()"
+            (break)="break.emit()"
+            [disabled]="isOnBioBreak ? { call: true, start: true, complete: true, noShow: true } : buttonDisabled"
+            [isOnBioBreak]="isOnBioBreak"
+          ></app-action-panel>
+        </div>
+      </div>
+    }
+  }
+</div>

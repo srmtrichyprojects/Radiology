@@ -1,0 +1,197 @@
+.generate-token-card {
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.generate-token-title {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #475569;
+  text-transform: uppercase;
+  margin: 0 0 12px 0;
+}
+
+.generate-token-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary-green, #176B5B);
+  color: #ffffff;
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  outline: none;
+  box-shadow: 0 4px 12px rgba(23, 107, 91, 0.25);
+}
+
+.generate-token-button:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(23, 107, 91, 0.35);
+}
+
+.generate-token-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.generate-token-next-button {
+  margin-top: 16px;
+  width: 100%;
+  height: 44px;
+  border: 1.5px solid var(--primary-green, #176B5B);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--primary-green, #176B5B);
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(23, 107, 91, 0.08);
+}
+
+.generate-token-next-button:hover {
+  background: var(--primary-green, #176B5B);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(23, 107, 91, 0.2);
+}
+
+/* Result Receipt Card */
+.generate-token-result {
+  margin-top: 16px;
+  padding: 20px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  text-align: center;
+  width: 100%;
+  box-sizing: border-box;
+  animation: resultSlideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.generate-token-result::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--primary-green, #176B5B);
+}
+
+@keyframes resultSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.generate-token-result-label {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  text-transform: uppercase;
+  margin: 0 0 6px 0;
+}
+
+.generate-token-result-number {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--primary-green, #176B5B);
+  margin: 0 0 14px 0;
+  line-height: 1.1;
+}
+
+.generate-token-qr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 154px;
+  height: 154px;
+  margin: 0 auto 16px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 7px;
+  box-sizing: border-box;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.generate-token-qr-text {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 11px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+.generate-token-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.generate-token-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+}
+
+.generate-token-info-label {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.generate-token-info-value {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.generate-token-qr-anchor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.generate-token-qr-anchor:hover {
+  transform: scale(1.04);
+}

@@ -1,0 +1,89 @@
+<div class="dur-page">
+
+  <!-- Toolbar -->
+  <div class="dur-toolbar">
+    <button class="dur-create-btn" (click)="openCreate()">
+      <span class="dur-create-icon">+</span> Create Protocol
+    </button>
+  </div>
+
+  <!-- Modality Cards -->
+  <div class="dur-card" *ngFor="let section of sections">
+
+    <div class="dur-section-heading">{{ section.label }}</div>
+
+    <table class="dur-table">
+      <colgroup>
+        <col class="col-protocol">
+        <col class="col-pid">
+        <col class="col-duration">
+        <col class="col-actions">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>PROTOCOL</th>
+          <th>PROTOCOL ID</th>
+          <th>DURATION</th>
+          <th class="col-actions-h">ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of section.protocols">
+          <td class="dur-name">{{ p.name }}</td>
+          <td class="dur-protocol-id">{{ p.protocolId }}</td>
+          <td class="dur-duration-text">{{ p.duration }} min</td>
+          <td class="dur-actions">
+            <button class="dur-minus-btn" (click)="decrement(p)" title="Decrease by 5 min">−</button>
+            <span class="dur-dur-value">{{ p.duration }}</span>
+            <button class="dur-plus-btn"  (click)="increment(p)" title="Increase by 5 min">+</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+  </div>
+
+</div>
+
+<!-- Create Protocol Modal -->
+<div class="dur-modal-overlay" *ngIf="showCreateModal" (click)="closeCreate()">
+  <div class="dur-modal" (click)="$event.stopPropagation()">
+
+    <div class="dur-modal-header">
+      <h3>Create Protocol</h3>
+      <button class="dur-modal-close" (click)="closeCreate()">×</button>
+    </div>
+
+    <div class="dur-modal-body">
+
+      <div class="dur-field">
+        <label>Modality</label>
+        <select [(ngModel)]="createForm.modality">
+          <option *ngFor="let opt of modalityOptions" [value]="opt">{{ opt }}</option>
+        </select>
+      </div>
+
+      <div class="dur-field">
+        <label>Protocol Name</label>
+        <input type="text" [(ngModel)]="createForm.name" placeholder="e.g. CT Chest" />
+      </div>
+
+      <div class="dur-field">
+        <label>Protocol ID</label>
+        <input type="text" [(ngModel)]="createForm.protocolId" placeholder="e.g. P-CT-CHEST" />
+      </div>
+
+      <div class="dur-field">
+        <label>Duration (minutes)</label>
+        <input type="number" [(ngModel)]="createForm.duration" min="5" step="5" />
+      </div>
+
+    </div>
+
+    <div class="dur-modal-footer">
+      <button class="dur-btn-cancel" (click)="closeCreate()">Cancel</button>
+      <button class="dur-btn-save"   (click)="saveCreate()">Save Protocol</button>
+    </div>
+
+  </div>
+</div>

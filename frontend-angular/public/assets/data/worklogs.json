@@ -1,0 +1,169 @@
+{
+  "worklogs": [
+    {
+      "date": "2026-07-22",
+      "doctorId": "DOC001",
+      "doctorName": "Dr. Rajesh Kumar",
+      "loginTime": "08:40 AM",
+      "logoutTime": "05:45 PM",
+      "workingHours": "9h 05m",
+      "patientsHandled": 20,
+      "emergencyCases": 2,
+      "averageScanTime": "22 min"
+    },
+    {
+      "date": "2026-07-23",
+      "doctorId": "DOC001",
+      "doctorName": "Dr. Rajesh Kumar",
+      "loginTime": "08:50 AM",
+      "logoutTime": "05:20 PM",
+      "workingHours": "8h 30m",
+      "patientsHandled": 16,
+      "emergencyCases": 1,
+      "averageScanTime": "19 min"
+    },
+    {
+      "date": "2026-07-24",
+      "doctorId": "DOC001",
+      "doctorName": "Dr. Rajesh Kumar",
+      "loginTime": "08:42 AM",
+      "logoutTime": "05:37 PM",
+      "workingHours": "8h 55m",
+      "patientsHandled": 18,
+      "emergencyCases": 3,
+      "averageScanTime": "21 min"
+    },
+    {
+      "date": "2026-07-25",
+      "doctorId": "DOC002",
+      "doctorName": "Dr. Priya Sharma",
+      "loginTime": "09:00 AM",
+      "logoutTime": "05:00 PM",
+      "workingHours": "8h 00m",
+      "patientsHandled": 15,
+      "emergencyCases": 1,
+      "averageScanTime": "18 min"
+    },
+    {
+      "date": "2026-07-26",
+      "doctorId": "DOC002",
+      "doctorName": "Dr. Priya Sharma",
+      "loginTime": "09:00 AM",
+      "logoutTime": "05:00 PM",
+      "workingHours": "8h 00m",
+      "patientsHandled": 12,
+      "emergencyCases": 0,
+      "averageScanTime": "20 min"
+    },
+    {
+      "date": "2026-07-27",
+      "doctorId": "DOC002",
+      "doctorName": "Dr. Priya Sharma",
+      "loginTime": "08:55 AM",
+      "logoutTime": "05:15 PM",
+      "workingHours": "8h 20m",
+      "patientsHandled": 17,
+      "emergencyCases": 2,
+      "averageScanTime": "17 min"
+    },
+    {
+      "date": "2026-07-26",
+      "doctorId": "DOC003",
+      "doctorName": "Dr. Arun Patel",
+      "loginTime": "08:30 AM",
+      "logoutTime": "05:00 PM",
+      "workingHours": "8h 30m",
+      "patientsHandled": 10,
+      "emergencyCases": 2,
+      "averageScanTime": "30 min"
+    },
+    {
+      "date": "2026-07-27",
+      "doctorId": "DOC003",
+      "doctorName": "Dr. Arun Patel",
+      "loginTime": "08:30 AM",
+      "logoutTime": "05:00 PM",
+      "workingHours": "8h 30m",
+      "patientsHandled": 14,
+      "emergencyCases": 1,
+      "averageScanTime": "28 min"
+    },
+    {
+      "date": "2026-07-28",
+      "doctorId": "DOC003",
+      "doctorName": "Dr. Arun Patel",
+      "loginTime": "08:45 AM",
+      "logoutTime": "05:30 PM",
+      "workingHours": "8h 45m",
+      "patientsHandled": 19,
+      "emergencyCases": 4,
+      "averageScanTime": "25 min"
+    },
+    {
+      "date": "2026-07-23",
+      "doctorId": "DOC004",
+      "doctorName": "Dr. Anand",
+      "loginTime": "09:00 AM",
+      "logoutTime": "05:00 PM",
+      "workingHours": "8h 00m",
+      "patientsHandled": 8,
+      "emergencyCases": 1,
+      "averageScanTime": "8 min"
+    },
+    {
+      "date": "2026-07-24",
+      "doctorId": "DOC004",
+      "doctorName": "Dr. Anand",
+      "loginTime": "09:00 AM",
+      "logoutTime": "05:00 PM",
+      "workingHours": "8h 00m",
+      "patientsHandled": 7,
+      "emergencyCases": 0,
+      "averageScanTime": "10 min"
+    },
+    {
+      "date": "2026-07-28",
+      "doctorId": "DOC004",
+      "doctorName": "Dr. Anand",
+      "loginTime": "08:50 AM",
+      "logoutTime": "05:10 PM",
+      "workingHours": "8h 20m",
+      "patientsHandled": 11,
+      "emergencyCases": 1,
+      "averageScanTime": "12 min"
+    },
+    {
+      "date": "2026-07-25",
+      "doctorId": "DOC005",
+      "doctorName": "Dr. Meena Iyer",
+      "loginTime": "08:35 AM",
+      "logoutTime": "05:30 PM",
+      "workingHours": "8h 55m",
+      "patientsHandled": 13,
+      "emergencyCases": 2,
+      "averageScanTime": "24 min"
+    },
+    {
+      "date": "2026-07-26",
+      "doctorId": "DOC005",
+      "doctorName": "Dr. Meena Iyer",
+      "loginTime": "08:40 AM",
+      "logoutTime": "05:15 PM",
+      "workingHours": "8h 35m",
+      "patientsHandled": 15,
+      "emergencyCases": 1,
+      "averageScanTime": "21 min"
+    },
+    {
+      "date": "2026-07-29",
+      "doctorId": "DOC005",
+      "doctorName": "Dr. Meena Iyer",
+      "loginTime": "08:45 AM",
+      "logoutTime": "05:25 PM",
+      "workingHours": "8h 40m",
+      "patientsHandled": 18,
+      "emergencyCases": 3,
+      "averageScanTime": "23 min"
+    }
+  ]
+}

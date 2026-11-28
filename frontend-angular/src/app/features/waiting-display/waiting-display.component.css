@@ -1,0 +1,148 @@
+/* ============================================================
+   PATIENT-FACING WAITING AREA DISPLAY
+   Hospital Signage Theme (Deep SRM Sidebar Green #07251f)
+   ============================================================ */
+
+.waiting-display-page-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-height: calc(100vh - 68px);
+  background-color: #07251f;
+  box-sizing: border-box;
+}
+
+.waiting-display-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  flex: 1;
+  min-height: calc(100vh - 68px);
+  background-color: #07251f;
+  color: #ffffff;
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  box-sizing: border-box;
+}
+
+.waiting-display-container.is-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  min-height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+}
+
+/* ============================================================
+   ROOM SELECTION TABS (2-Row Exact Vercel Reference Match)
+   ============================================================ */
+
+.wd-room-tabs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 24px 10px;
+  width: 100%;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.wd-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wd-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 22px;
+  border-radius: 9999px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #ffffff;
+  background-color: #05201a;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  outline: none;
+  user-select: none;
+}
+
+.wd-tab-btn:hover {
+  background-color: #0a332a;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Highlighted Active State (Light Green / Teal Highlight) */
+.wd-tab-btn.wd-tab-active {
+  background-color: #176B5B;
+  border-color: #2dd4bf;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.25);
+}
+
+/* Main Display Body */
+.waiting-display-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 36px 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Rotating Room Viewport */
+.wd-room-viewport {
+  width: 100%;
+  max-width: 1060px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Subtle, dignified fade transition between room rotations */
+@keyframes wdFadeEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wd-fade-enter {
+  animation: wdFadeEnter 0.35s ease-out;
+}
+
+@media (max-width: 900px) {
+  .wd-room-tabs {
+    gap: 8px;
+    padding: 4px 12px 8px;
+  }
+  .wd-tabs-row {
+    gap: 8px;
+  }
+  .wd-tab-btn {
+    padding: 6px 16px;
+    font-size: 0.85rem;
+  }
+  .waiting-display-body {
+    padding: 6px 16px 10px;
+  }
+}

@@ -1,0 +1,224 @@
+﻿<div class="pp-page">
+  @if (loading) {
+    <div class="pp-container pp-loading-wrap">
+      <div class="pp-loading-spinner"></div>
+      <p class="pp-loading-text">Loading patient status...</p>
+    </div>
+  } @else if (error) {
+    <div class="pp-container">
+      <div class="pp-message-box pp-message-box--error">
+        <h2 class="pp-message-title">Unable to load patient information</h2>
+        <p class="pp-message-desc">{{ error }}</p>
+        <button
+          type="button"
+          class="pp-btn-action"
+          (click)="fetchPatientData(currentToken)"
+        >
+          Retry
+        </button>
+      </div>
+    </div>
+  } @else if (notFound || !patient) {
+    <div class="pp-container">
+      <app-patient-not-found
+        [token]="currentToken"
+        (selectToken)="handleTokenSelect($event)"
+      ></app-patient-not-found>
+    </div>
+  } @else {
+    <div class="pp-container">
+      <!-- Hospital Header -->
+      <header class="pp-header">
+        <div class="pp-header-hospital">
+          <span class="pp-hospital-name">Trichy SRM Medical College Hospital & Research Centre</span>
+          <span class="pp-dept-name">Radiology Department</span>
+        </div>
+        <div class="pp-header-meta">
+          <span class="pp-updated-time">{{ formattedUpdated }}</span>
+          <button
+            type="button"
+            class="pp-refresh-button"
+            [class.is-spinning]="refreshing"
+            title="Refresh status"
+            aria-label="Refresh status"
+            (click)="fetchPatientData(currentToken)"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 4v6h-6"></path>
+              <path d="M1 20v-6h6"></path>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content Sheet -->
+      <main class="pp-sheet">
+        <!-- Patient Identity -->
+        <section class="pp-patient-header">
+          <div class="pp-patient-primary">
+            <span class="pp-patient-label">Patient</span>
+            <h1 class="pp-patient-name">{{ patient.name }}</h1>
+          </div>
+          <div class="pp-token-badge">
+            <span class="pp-token-label">Token</span>
+            <span class="pp-token-number">{{ patient.token }}</span>
+          </div>
+        </section>
+
+        <!-- Patient Metadata -->
+        <div class="pp-patient-meta">
+          <span class="pp-meta-item">
+            <span class="pp-meta-label">UHID:</span> {{ patient.uhid }}
+          </span>
+          @if (patient.gender) {
+            <span class="pp-meta-item">
+              <span class="pp-meta-label">Gender:</span> {{ patient.gender }}
+            </span>
+          }
+          @if (patient.age) {
+            <span class="pp-meta-item">
+              <span class="pp-meta-label">Age:</span> {{ patient.age }} yrs
+            </span>
+          }
+          @if (patient.priority === 'P1') {
+            <span class="pp-priority-tag">Priority</span>
+          }
+        </div>
+
+        <!-- Urgent Status Banners -->
+        @if (patient.status === 'scheduled') {
+          <div class="pp-status-alert pp-status-alert--scheduled" style="border-left: 4px solid #2563eb; background: #eff6ff;">
+            <div class="pp-status-alert-heading">
+              <span class="pp-status-alert-dot" style="background: #2563eb;"></span>
+              <span class="pp-status-alert-title" style="color: #1e40af;">Scheduled Examination</span>
+            </div>
+            <p class="pp-status-alert-text" style="color: #1e3a8a;">
+              Your scan is scheduled for <strong>{{ patient.scheduledDate || 'the selected appointment date' }}</strong> in <strong>Room {{ patient.room }}</strong>.
+              Please check in at the reception desk on the day of your appointment to enter the operational queue.
+            </p>
+          </div>
+        }
+
+        @if (patient.status === 'called') {
+          <div class="pp-status-alert pp-status-alert--called">
+            <div class="pp-status-alert-heading">
+              <span class="pp-status-alert-dot"></span>
+              <span class="pp-status-alert-title">Your turn</span>
+            </div>
+            <p class="pp-status-alert-text">
+              Your token has been called. Please proceed to <strong>Room {{ patient.room }}</strong> immediately.
+            </p>
+          </div>
+        }
+
+        @if (patient.status === 'active') {
+          <div class="pp-status-alert pp-status-alert--active">
+            <div class="pp-status-alert-heading">
+              <span class="pp-status-alert-dot"></span>
+              <span class="pp-status-alert-title">Scan in progress</span>
+            </div>
+            <p class="pp-status-alert-text">
+              Your scan has started in <strong>Room {{ patient.room }}</strong>. Please follow the instructions from the radiology staff.
+            </p>
+          </div>
+        }
+
+        @if (patient.status === 'no-show') {
+          <div class="pp-status-alert pp-status-alert--noshow">
+            <div class="pp-status-alert-heading">
+              <span class="pp-status-alert-dot"></span>
+              <span class="pp-status-alert-title">Token marked as no show</span>
+            </div>
+            <p class="pp-status-alert-text">
+              Your token was called while you were away. Please speak with the reception desk to be added back to the queue.
+            </p>
+          </div>
+        }
+
+        <hr class="pp-divider" />
+
+        <!-- Live Queue Details -->
+        <section class="pp-queue-section">
+          <h3 class="pp-section-heading">Queue details</h3>
+
+          @if (patient.status === 'scheduled') {
+            <div class="pp-metrics-row" style="background: #f8fafc; border-color: #e2e8f0;">
+              <div class="pp-metric-item">
+                <span class="pp-metric-label">Appointment Status</span>
+                <span class="pp-metric-value" style="color: #2563eb;">Scheduled</span>
+              </div>
+              <div class="pp-metric-item">
+                <span class="pp-metric-label">Scheduled Date</span>
+                <span class="pp-metric-value" style="color: #1e293b;">{{ patient.scheduledDate || 'Planned Care' }}</span>
+              </div>
+            </div>
+          } @else {
+            <div class="pp-metrics-row">
+              <div class="pp-metric-item">
+                <span class="pp-metric-label">Estimated waiting time</span>
+                <span class="pp-metric-value">{{ patient.estimatedWait }}</span>
+              </div>
+              <div class="pp-metric-item">
+                <span class="pp-metric-label">Patients ahead</span>
+                <span class="pp-metric-value">{{ patient.patientsAhead }}</span>
+              </div>
+            </div>
+          }
+
+          <div class="pp-details-list">
+            <div class="pp-detail-row">
+              <span class="pp-detail-label">Room</span>
+              <span class="pp-detail-value pp-room-value">Room {{ patient.room }}</span>
+            </div>
+            <div class="pp-detail-row">
+              <span class="pp-detail-label">Machine</span>
+              <span class="pp-detail-value">{{ patient.machine }}</span>
+            </div>
+            <div class="pp-detail-row">
+              <span class="pp-detail-label">Modality</span>
+              <span class="pp-detail-value">{{ patient.modality }}</span>
+            </div>
+            <div class="pp-detail-row">
+              <span class="pp-detail-label">Scan</span>
+              <span class="pp-detail-value">{{ patient.protocol }}</span>
+            </div>
+            @if (patient.patientSource) {
+              <div class="pp-detail-row">
+                <span class="pp-detail-label">Patient source</span>
+                <span class="pp-detail-value">{{ patient.patientSource }}</span>
+              </div>
+            }
+            @if (patient.mobility) {
+              <div class="pp-detail-row">
+                <span class="pp-detail-label">Mobility</span>
+                <span class="pp-detail-value">{{ patient.mobility }}</span>
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Latest Updates -->
+        @if (patient.notifications && patient.notifications.length > 0) {
+          <hr class="pp-divider" />
+          <section class="pp-updates-section">
+            <h3 class="pp-section-heading">Latest updates</h3>
+            <ul class="pp-updates-list">
+              @for (item of patient.notifications; track item.id) {
+                <li class="pp-update-item">
+                  <span class="pp-update-time">{{ item.time }}</span>
+                  <span class="pp-update-message">{{ item.message }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </main>
+
+      <!-- Minimal Footer -->
+      <footer class="pp-footer">
+        <p class="pp-footer-text">Trichy SRM Medical College Hospital & Research Centre · Radiology Department</p>
+      </footer>
+    </div>
+  }
+</div>

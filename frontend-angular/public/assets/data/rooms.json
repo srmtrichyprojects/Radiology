@@ -1,0 +1,44 @@
+[
+  {
+    "id": "room-usg101",
+    "name": "USG101",
+    "modality": "ultrasound",
+    "status": "occupied",
+    "radiologist": "Dr. Rajesh Kumar"
+  },
+  {
+    "id": "room-xray201",
+    "name": "X-Ray Room 1",
+    "modality": "xray",
+    "status": "available",
+    "radiologist": "Dr. S. Karthikeyan"
+  },
+  {
+    "id": "room-ct301",
+    "name": "CT301",
+    "modality": "ct",
+    "status": "occupied",
+    "radiologist": "Dr. Arun Patel"
+  },
+  {
+    "id": "room-mri401",
+    "name": "MRI401",
+    "modality": "mri",
+    "status": "available",
+    "radiologist": "Dr. Meena Iyer"
+  },
+  {
+    "id": "room-mam501",
+    "name": "MAM501",
+    "modality": "mammogram",
+    "status": "available",
+    "radiologist": "Dr. Anand"
+  },
+  {
+    "id": "room-dop601",
+    "name": "DOP601",
+    "modality": "doppler",
+    "status": "available",
+    "radiologist": "Dr. Rajesh Kumar"
+  }
+]

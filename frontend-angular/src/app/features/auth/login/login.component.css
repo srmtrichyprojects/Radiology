@@ -1,0 +1,218 @@
+﻿.login-viewport-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  width: 100%;
+  background-color: #f8fafc;
+  font-family: sans-serif;
+}
+
+.login-card-container {
+  background-color: #f1f5ff;
+  /* Soft tinted background matching design */
+  border-radius: 28px;
+  padding: 44px 36px;
+  width: 420px;
+  box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.05), 0 8px 16px -8px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid #e2e8f0;
+}
+
+/* Horizontal logo grid matching design layout */
+.login-logo-container {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+  width: 100%;
+  justify-content: center;
+}
+
+/* Circular emblem PNG logo */
+.hospital-emblem-img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+
+/* Styled Hospital Text Blocks */
+.logo-text-block {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.logo-text-trichy {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #489d78;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+}
+
+.logo-text-srm {
+  font-size: 2.1rem;
+  font-weight: 900;
+  color: #2563eb;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.logo-text-subtitle {
+  font-size: 0.52rem;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.35;
+  margin-top: 3px;
+  letter-spacing: 0.01em;
+}
+
+.login-title-heading {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 28px;
+}
+
+.login-input-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.login-error-alert-banner {
+  background-color: #fef2f2;
+  border: 1.5px solid #fee2e2;
+  color: #dc2626;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  animation: slideInDown 0.2s ease;
+}
+
+.input-group-field {
+  width: 100%;
+  position: relative;
+}
+
+.input-group-field input {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #1e293b;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.input-group-field input::placeholder {
+  color: #94a3b8;
+}
+
+.input-group-field input:focus {
+  border-color: #8bb2f9;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+/* Password eye text toggle styling */
+.password-group input {
+  padding-right: 64px;
+}
+
+.password-toggle-link {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  padding: 4px;
+}
+
+.password-toggle-link:hover {
+  color: #2563eb;
+}
+
+.forgot-password-link-wrapper {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -6px;
+  margin-bottom: 8px;
+}
+
+.forgot-password-link-anchor {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: none;
+  transition: color 0.2s;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+}
+
+.forgot-password-link-anchor:hover {
+  color: #1e293b;
+}
+
+/* Light blue primary button */
+.login-submit-button {
+  width: 100%;
+  padding: 14px;
+  background-color: #89aef8;
+  /* Matching color from design button exactly */
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  letter-spacing: 0.05em;
+  transition: all 0.2s;
+}
+
+.login-submit-button:hover {
+  background-color: #6392f6;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+}
+
+.login-submit-button:active {
+  transform: scale(0.99);
+}
+
+.login-footer-signup-text {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+  margin-top: 24px;
+}
+
+
+
+@keyframes slideInDown {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

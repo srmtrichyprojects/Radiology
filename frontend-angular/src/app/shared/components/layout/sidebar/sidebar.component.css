@@ -1,0 +1,407 @@
+/* ============================================
+   SIDEBAR COMPONENT — Primary Green Theme (#176B5B)
+   SRM Radiology Department sidebar
+   ============================================ */
+
+.sidebar {
+  position: relative;
+  top: 0;
+  left: 0;
+  width: 260px;
+  height: 100vh;
+  background-color: #176B5B;
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s ease, opacity 0.2s ease;
+}
+
+:host-context(.sidebar-collapsed) .sidebar {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  border-right: none !important;
+}
+
+/* Custom scrollbar for primary green sidebar */
+.sidebar::-webkit-scrollbar {
+  width: 4px;
+}
+.sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+}
+
+/* ---- SRM Branding Section ---- */
+
+.sidebar-brand {
+  padding: 22px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.sidebar-brand-logo {
+  width: 175px;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  margin-bottom: 12px;
+  filter: brightness(0) invert(1);
+  opacity: 0.95;
+  transition: opacity 0.2s ease;
+}
+
+.sidebar-brand-logo:hover {
+  opacity: 1;
+}
+
+.sidebar-brand-title {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.3;
+  margin-bottom: 2px;
+}
+
+.sidebar-brand-subtitle {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 11.5px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.85);
+  line-height: 1.3;
+}
+
+/* ---- Navigation ---- */
+
+.sidebar-nav {
+  flex: 1;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sidebar-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md, 8px);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  text-decoration: none;
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  color: rgba(255, 255, 255, 0.9);
+  border-left: 3px solid transparent;
+}
+
+.sidebar-nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.sidebar-nav-item.active {
+  background-color: rgba(0, 0, 0, 0.16);
+  color: #ffffff;
+  border-left-color: #ffffff;
+  font-weight: 600;
+}
+
+.sidebar-nav-item.active .sidebar-nav-item-label {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sidebar-nav-item.active .sidebar-nav-item-icon {
+  color: #ffffff;
+}
+
+.sidebar-nav-item-icon {
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  color: rgba(255, 255, 255, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.sidebar-nav-item-icon svg {
+  display: block;
+}
+
+.sidebar-nav-item-label {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  transition: color 0.15s ease;
+}
+
+/* ---- Notification Count Badge ---- */
+.sidebar-nav-badge {
+  margin-left: auto;
+  background-color: #ef4444;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+  font-family: var(--font-family, 'Poppins', sans-serif);
+}
+
+/* ---- Collapsible Group ---- */
+
+.sidebar-group {
+  margin: 1px 0;
+}
+
+.sidebar-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  width: 100%;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: var(--radius-md, 8px);
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  text-align: left;
+  color: rgba(255, 255, 255, 0.9);
+  border-left: 3px solid transparent;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-group-toggle:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.sidebar-group-toggle--active {
+  background-color: rgba(0, 0, 0, 0.16);
+  border-left-color: #ffffff;
+  color: #ffffff;
+}
+
+.sidebar-group-toggle--active .sidebar-nav-item-label {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sidebar-group-toggle--active .sidebar-nav-item-icon {
+  color: #ffffff;
+}
+
+.sidebar-group-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.75);
+  transition: transform 0.25s ease;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.sidebar-group-chevron svg {
+  display: block;
+}
+
+.sidebar-group-chevron--open {
+  transform: rotate(90deg);
+}
+
+/* ---- Submenu Items ---- */
+
+.sidebar-group-subs {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-group-subs--open {
+  max-height: 420px;
+  padding: 4px 0;
+}
+
+.sidebar-sub-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8.5px 14px 8.5px 44px;
+  width: 100%;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: var(--radius-sm, 6px);
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.sidebar-sub-item:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.sidebar-sub-item.active {
+  background-color: rgba(0, 0, 0, 0.18);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sidebar-sub-item.active .sidebar-sub-item-icon {
+  color: #ffffff;
+}
+
+.sidebar-sub-item-icon {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+
+.sidebar-sub-item-icon svg {
+  display: block;
+}
+
+.sidebar-sub-item-label {
+  line-height: 1.3;
+}
+
+/* ---- Bottom User Profile ---- */
+
+.sidebar-user {
+  padding: 14px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.sidebar-user-avatar {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+}
+
+.sidebar-user-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-user-name {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-user-role {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: 1.3;
+}
+
+.sidebar-user-settings {
+  background: none;
+  border: none;
+  padding: 6px;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85);
+  border-radius: var(--radius-sm, 6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-user-settings:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+.sidebar-user-settings svg {
+  display: block;
+}
+
+/* ---- Mobile Overlay ---- */
+
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.35);
+  z-index: 99;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    transform: translateX(-100%);
+  }
+
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-overlay.sidebar-overlay-visible {
+    display: block;
+  }
+}

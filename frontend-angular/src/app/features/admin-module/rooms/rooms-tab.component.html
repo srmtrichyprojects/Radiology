@@ -1,0 +1,93 @@
+<div class="admin-section-shell">
+  <div class="admin-table-wrapper">
+    <div class="admin-table-header">
+      <h2 class="admin-table-title">Room Management</h2>
+      <button type="button" class="admin-action-btn admin-action-btn--primary" (click)="openCreate()">+ Create Room</button>
+    </div>
+    <div *ngIf="loading" class="um-loading">Loading rooms...</div>
+    <div class="admin-table-scroll" *ngIf="!loading">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th class="admin-th-sno">S.No</th>
+            <th>Room No</th><th>Modality</th><th>Radiologist</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of rooms; let i = index" class="admin-table-row">
+            <td>{{ i + 1 }}</td>
+            <td class="admin-table-cell-bold">{{ r.name }}</td>
+            <td>{{ r.modality }}</td>
+            <td>
+              <div class="rm-select-wrap">
+                <select class="rm-select" [value]="r.radiologist" (change)="changeRadiologist(r, $any($event.target).value)">
+                  <option value="">Unassigned</option>
+                  <option *ngFor="let doc of doctors" [value]="doc">{{ doc }}</option>
+                </select>
+              </div>
+            </td>
+            <td class="rm-td-actions">
+              <button type="button" class="rm-act-edit" (click)="openEdit(r)">Edit</button>
+              <button type="button" class="rm-act-delete" (click)="deletingId = r.id">Delete</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Room Modal -->
+<div class="admin-overlay" *ngIf="showRoomModal" (click)="showRoomModal=false">
+  <div class="admin-modal" (click)="$event.stopPropagation()">
+    <div class="admin-modal-header">
+      <h3>{{ editingRoom ? 'Edit Room' : 'Create Room' }}</h3>
+      <button type="button" class="admin-modal-close" (click)="showRoomModal=false">✕</button>
+    </div>
+    <div class="admin-modal-body">
+      <div class="admin-form-group">
+        <label class="admin-form-label">Room ID</label>
+        <input class="admin-form-input" [(ngModel)]="form.id" [disabled]="!!editingRoom" placeholder="e.g. R-105"/>
+      </div>
+      <div class="admin-form-group">
+        <label class="admin-form-label">Room Name</label>
+        <input class="admin-form-input" [(ngModel)]="form.name" placeholder="e.g. Room 105"/>
+      </div>
+      <div class="admin-form-group">
+        <label class="admin-form-label">Modality</label>
+        <select class="admin-form-select" [(ngModel)]="form.modality">
+          <option value="">Select modality</option>
+          <option *ngFor="let m of modalities" [value]="m">{{ m }}</option>
+        </select>
+      </div>
+      <div class="admin-form-group">
+        <label class="admin-form-label">Radiologist</label>
+        <select class="admin-form-select" [(ngModel)]="form.radiologist">
+          <option value="">Unassigned</option>
+          <option *ngFor="let doc of doctors" [value]="doc">{{ doc }}</option>
+        </select>
+      </div>
+    </div>
+    <div class="admin-modal-footer">
+      <button type="button" class="admin-btn-cancel" (click)="showRoomModal=false">Cancel</button>
+      <button type="button" class="admin-btn-save" (click)="saveRoom()">{{ editingRoom ? 'Update' : 'Create' }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirm -->
+<div class="admin-overlay" *ngIf="deletingId" (click)="deletingId=null">
+  <div class="admin-modal" style="width:400px" (click)="$event.stopPropagation()">
+    <div class="admin-modal-header">
+      <h3>Delete Room</h3>
+      <button type="button" class="admin-modal-close" (click)="deletingId=null">✕</button>
+    </div>
+    <div class="admin-modal-body">
+      <p>Are you sure you want to delete <strong>{{ deletingRoom?.name }}</strong>? This action cannot be undone.</p>
+    </div>
+    <div class="admin-modal-footer">
+      <button type="button" class="admin-btn-cancel" (click)="deletingId=null">Cancel</button>
+      <button type="button" class="admin-btn-save" style="background:#ef4444" (click)="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>

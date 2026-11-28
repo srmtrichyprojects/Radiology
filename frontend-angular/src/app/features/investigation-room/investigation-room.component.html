@@ -1,0 +1,141 @@
+<div class="ir-page">
+  <!-- Toast Banner -->
+  @if (notification) {
+    <div class="ir-toast">{{ notification }}</div>
+  }
+
+  <!-- 1. Not Logged In State -->
+  @if (!loggedInUser) {
+    <div class="ir-center-container">
+      <p style="font-size: 1.25rem; font-weight: 600; color: #64748b;">
+        Please login to access the Investigation Room.
+      </p>
+    </div>
+  }
+
+  <!-- 2. Loading State -->
+  @else if (isLoading) {
+    <div class="ir-center-container">
+      <div class="ir-loading-spinner"></div>
+      <p style="color: #64748b; font-size: 1.1rem; font-weight: 500; margin-top: 14px;">
+        Loading room assignment...
+      </p>
+    </div>
+  }
+
+  <!-- 3. Error State -->
+  @else if (loadError && !assignedRoom) {
+    <div class="ir-center-container">
+      <div class="ir-card ir-error-card">
+        <h2 style="font-size: 1.3rem; font-weight: 700; color: #dc2626; margin: 0 0 8px 0;">
+          Error Loading Assignment
+        </h2>
+        <p style="font-size: 0.95rem; color: #64748b; margin: 0 0 20px 0; line-height: 1.5;">
+          {{ loadError }}
+        </p>
+        <button
+          type="button"
+          class="ir-btn-action"
+          (click)="onCheckAssignment($event)"
+        >
+          Retry
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- 4. No Room Assigned Empty State -->
+  @else if (!assignedRoom) {
+    <div class="ir-center-container">
+      <div class="ir-card ir-no-room-card">
+        <div class="ir-no-room-icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+            <path d="M2 9h20"></path>
+          </svg>
+        </div>
+        <h2 style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin: 0 0 8px 0;">
+          No Room Assigned
+        </h2>
+        <p style="font-size: 0.95rem; color: #64748b; margin: 0 0 20px 0; line-height: 1.5;">
+          You currently have no room assigned. Please contact Admin or HOD.
+        </p>
+        <button
+          type="button"
+          class="ir-btn-action"
+          (click)="onCheckAssignment($event)"
+        >
+          Check Assignment
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- 5. Active Workspace with Assigned Room & Machine -->
+  @else {
+    <!-- Room Identity Banner -->
+    <div class="ir-banner">
+      <div class="ir-banner-left">
+        <span class="ir-banner-room">
+          {{ assignedRoom?.name?.toUpperCase() }}
+        </span>
+        <span class="ir-banner-machine">
+          {{ assignedMachine?.name || (assignedRoom?.name + ' Workstation') }}
+        </span>
+      </div>
+      <div class="ir-banner-live">
+        <span class="ir-banner-live-dot"></span>
+        Live
+      </div>
+    </div>
+
+    <!-- Main Workspace Layout -->
+    <div class="ir-content-layout">
+      <!-- 1. Primary Central Focus: Current Patient -->
+      <section class="ir-section-primary">
+        <app-current-patient
+          [patient]="currentPatient"
+          [buttonDisabled]="buttonDisabled"
+          [isOnBioBreak]="isOnBioBreak"
+          [bioBreakSecondsLeft]="bioBreakSecondsLeft"
+          (call)="handleCallPatient()"
+          (start)="handleStartScan()"
+          (complete)="handleCompleteScan()"
+          (noShow)="handleNoShow()"
+          (break)="showBreakModal = true"
+          (endBioBreak)="handleEndBioBreak()"
+        ></app-current-patient>
+      </section>
+
+      <!-- 2. Upcoming Queue Table -->
+      <section class="ir-section-secondary">
+        <app-upcoming-queue
+          [queue]="queueData"
+          [selectedTokenId]="selectedTokenId"
+          (selectToken)="selectedTokenId = $event"
+        ></app-upcoming-queue>
+      </section>
+    </div>
+
+    <!-- Break & Consultation Modal -->
+    <app-break-modal
+      [show]="showBreakModal"
+      [currentPatient]="currentPatient"
+      [selectedRoom]="assignedRoom"
+      [loggedInUser]="loggedInUser"
+      [doctorDbId]="resolvedDoctorDbId"
+      [activeToken]="currentToken?.status === 'active' ? currentToken : null"
+      [isOnBioBreak]="isOnBioBreak"
+      [bioBreakSecondsLeft]="bioBreakSecondsLeft"
+      [expertDiscussionDisabled]="expertDiscussionDisabled"
+      [expertDiscussionDisabledReason]="expertDiscussionDisabledReason"
+      (close)="showBreakModal = false"
+      (toast)="toast($event)"
+      (startBioBreak)="handleStartBioBreak()"
+      (endBioBreak)="handleEndBioBreak()"
+      (discussionRequestSent)="resolvedDoctorDbId && fetchDoctorDiscussionState(resolvedDoctorDbId)"
+    ></app-break-modal>
+  }
+</div>

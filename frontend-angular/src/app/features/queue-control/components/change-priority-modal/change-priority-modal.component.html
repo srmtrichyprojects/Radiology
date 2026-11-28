@@ -1,0 +1,110 @@
+@if (show && patient) {
+  <div class="cpm-overlay" (click)="onCloseModal()">
+    <div class="cpm-modal" (click)="$event.stopPropagation()">
+      <!-- Header -->
+      <div class="cpm-header">
+        <div class="cpm-header-titles">
+          <h3 class="cpm-title">Update Priority</h3>
+          <p class="cpm-subtitle">Modify the patient's queue priority and provide a reason for the change.</p>
+        </div>
+        <button type="button" class="cpm-close-btn" (click)="onCloseModal()" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Patient Information Bar -->
+      <div class="cpm-patient-info-bar">
+        <div class="cpm-patient-meta">
+          <h4 class="cpm-patient-name">{{ patient.patientName }}</h4>
+          <p class="cpm-patient-details">
+            {{ patient.tokenNumber }} · {{ patient.room }} · {{ patient.protocol }}
+          </p>
+        </div>
+        <div class="cpm-current-prio-group">
+          <span class="cpm-prio-meta-label">CURRENT PRIORITY</span>
+          <span class="cpm-current-badge cpm-badge--{{ (patient.priority || 'P3').toLowerCase() }}">
+            <strong class="cpm-badge-tag">[{{ patient.priority || 'P3' }}]</strong> {{ currentPriorityLabel }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Form Content -->
+      <form (ngSubmit)="handleSave()" class="cpm-body">
+        <!-- Priority Selection 2x2 Grid -->
+        <div class="cpm-field">
+          <label class="cpm-field-label">SELECT NEW PRIORITY</label>
+          <div class="cpm-grid-2x2">
+            @for (opt of priorityOptions; track opt.value) {
+              <button
+                type="button"
+                class="cpm-grid-card"
+                [class.cpm-grid-card--selected]="selectedPriority === opt.value"
+                [style.border-color]="selectedPriority === opt.value ? opt.color : null"
+                [style.background-color]="selectedPriority === opt.value ? opt.bg : null"
+                (click)="selectPriority(opt.value)"
+              >
+                <div class="cpm-card-header">
+                  <span
+                    class="cpm-card-tag"
+                    [style.color]="opt.color"
+                    [style.background-color]="opt.color + '15'"
+                    [style.border-color]="opt.border"
+                  >
+                    {{ opt.title }}
+                  </span>
+                  <span
+                    class="cpm-card-radio-dot"
+                    [class.cpm-card-radio-dot--active]="selectedPriority === opt.value"
+                    [style.border-color]="selectedPriority === opt.value ? opt.color : null"
+                    [style.background-color]="selectedPriority === opt.value ? opt.color : null"
+                  ></span>
+                </div>
+                <span class="cpm-card-subtitle">{{ opt.subtitle }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Reason Section -->
+        <div class="cpm-field">
+          <div class="cpm-reason-header">
+            <label class="cpm-field-label">
+              REASON FOR CHANGE <span class="cpm-required-star">*</span>
+            </label>
+            <span class="cpm-reason-hint">Why is this priority being changed?</span>
+          </div>
+          <textarea
+            class="cpm-textarea"
+            [class.cpm-textarea--error]="validationError"
+            rows="3"
+            placeholder="Enter clinical or operational reason..."
+            [(ngModel)]="reason"
+            name="changeReason"
+            (ngModelChange)="onReasonChange()"
+          ></textarea>
+          @if (validationError) {
+            <p class="cpm-error-msg">{{ validationError }}</p>
+          }
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="cpm-footer">
+          <button type="button" class="cpm-btn-cancel" (click)="onCloseModal()">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="cpm-btn-save"
+            [disabled]="isSaveDisabled"
+            [title]="isSamePriority ? 'Select a different priority to save' : !reason.trim() ? 'Enter a reason to save' : 'Save priority change'"
+          >
+            Save Priority
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

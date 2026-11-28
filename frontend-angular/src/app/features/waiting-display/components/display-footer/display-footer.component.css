@@ -1,0 +1,25 @@
+/* Patient-Facing Display Footer */
+
+.df-footer {
+  width: 100%;
+  padding: 12px 24px 18px;
+  background-color: transparent;
+  text-align: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.df-message {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+@media (max-width: 768px) {
+  .df-message {
+    font-size: 0.76rem;
+  }
+}

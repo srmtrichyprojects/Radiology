@@ -1,0 +1,181 @@
+.uq-card {
+  background: var(--white, #ffffff);
+  border-radius: var(--radius-lg, 14px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.uq-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.uq-title {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.uq-count {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.uq-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: auto;
+  max-height: 520px;
+}
+
+.uq-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 700px;
+}
+
+.uq-th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8fafc;
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 12px 18px;
+  white-space: nowrap;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.uq-th--pos {
+  width: 48px;
+  text-align: center;
+}
+
+.uq-row {
+  transition: background 0.12s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.uq-row:hover {
+  background: rgba(23, 107, 91, 0.04);
+}
+
+.uq-row--even {
+  background: rgba(0, 0, 0, 0.015);
+}
+
+.uq-row--even:hover {
+  background: rgba(23, 107, 91, 0.06);
+}
+
+.uq-row--p1 {
+  border-left: 3px solid #DC2626;
+}
+
+.uq-td {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 13.5px;
+  color: #1e293b;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
+}
+
+.uq-td--pos {
+  text-align: center;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.uq-td--token {
+  font-weight: 700;
+  color: var(--primary-green, #176B5B);
+}
+
+.uq-td--patient {
+  font-weight: 600;
+}
+
+/* Priority Badges */
+.uq-priority {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.uq-priority--p1 {
+  background: rgba(220, 38, 38, 0.1);
+  color: #B91C1C;
+}
+
+.uq-priority--p2 {
+  background: rgba(234, 88, 12, 0.1);
+  color: #C2410C;
+}
+
+.uq-priority--p3 {
+  background: rgba(100, 116, 139, 0.1);
+  color: #475569;
+}
+
+.uq-priority--p4 {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1D4ED8;
+}
+
+/* Status Badges */
+.uq-status {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.uq-status--waiting {
+  background: rgba(245, 158, 11, 0.1);
+  color: #B45309;
+}
+
+.uq-status--called {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1D4ED8;
+}
+
+.uq-status--active {
+  background: rgba(34, 197, 94, 0.1);
+  color: #15803D;
+}
+
+.uq-row--selected {
+  background: rgba(23, 107, 91, 0.12) !important;
+  outline: 2px solid var(--primary-green, #176B5B);
+  outline-offset: -2px;
+}

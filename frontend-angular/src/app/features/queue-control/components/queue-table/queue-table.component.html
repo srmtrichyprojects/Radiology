@@ -1,0 +1,206 @@
+<div class="qt-wrapper">
+  <div class="qt-scroll">
+    <table class="qt-table">
+      <thead>
+        <tr>
+          <th class="qt-th qt-th-check">
+            <input
+              type="checkbox"
+              [checked]="allSelected"
+              (change)="toggleSelectAll($any($event.target).checked)"
+            />
+          </th>
+          <th
+            class="qt-th qt-th-patient qt-th-sortable"
+            (click)="handleSort('patientName')"
+          >
+            PATIENT
+            <span class="qt-sort-icon">
+              @if (sortConfig.key !== 'patientName') {
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+              } @else if (sortConfig.direction === 'asc') {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5l7 12H5l7-12z"/></svg>
+              } @else {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19l-7-12h14l-7 12z"/></svg>
+              }
+            </span>
+          </th>
+          <th
+            class="qt-th qt-th-sortable"
+            (click)="handleSort('doctorName')"
+          >
+            DOCTOR
+            <span class="qt-sort-icon">
+              @if (sortConfig.key !== 'doctorName') {
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+              } @else if (sortConfig.direction === 'asc') {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5l7 12H5l7-12z"/></svg>
+              } @else {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19l-7-12h14l-7 12z"/></svg>
+              }
+            </span>
+          </th>
+          <th class="qt-th">PROTOCOL</th>
+          <th
+            class="qt-th qt-th-sortable"
+            (click)="handleSort('room')"
+          >
+            ROOM
+            <span class="qt-sort-icon">
+              @if (sortConfig.key !== 'room') {
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+              } @else if (sortConfig.direction === 'asc') {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5l7 12H5l7-12z"/></svg>
+              } @else {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19l-7-12h14l-7 12z"/></svg>
+              }
+            </span>
+          </th>
+          <th
+            class="qt-th qt-th-sortable"
+            (click)="handleSort('wait')"
+          >
+            WAIT
+            <span class="qt-sort-icon">
+              @if (sortConfig.key !== 'wait') {
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+              } @else if (sortConfig.direction === 'asc') {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5l7 12H5l7-12z"/></svg>
+              } @else {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19l-7-12h14l-7 12z"/></svg>
+              }
+            </span>
+          </th>
+          <th class="qt-th">PRIORITY</th>
+          <th
+            class="qt-th qt-th-sortable"
+            (click)="handleSort('statusDisplay')"
+          >
+            STATUS
+            <span class="qt-sort-icon">
+              @if (sortConfig.key !== 'statusDisplay') {
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+              } @else if (sortConfig.direction === 'asc') {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5l7 12H5l7-12z"/></svg>
+              } @else {
+                <svg class="qt-sort-active" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19l-7-12h14l-7 12z"/></svg>
+              }
+            </span>
+          </th>
+          <th class="qt-th qt-th-manual">MANUAL ORDER</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        @if (loading) {
+          <tr>
+            <td colspan="9" class="qt-empty">
+              Loading live queue...
+            </td>
+          </tr>
+        } @else if (sortedRows.length === 0) {
+          <tr>
+            <td colspan="9" class="qt-empty">
+              No patients found.
+            </td>
+          </tr>
+        } @else {
+          @for (row of sortedRows; track row.id) {
+            <tr
+              class="qt-row"
+              [class.qt-row-emergency]="row.priority === 'P1'"
+              [class.qt-row-selected]="selectedIds.includes(row.id)"
+            >
+              <td class="qt-td qt-td-check">
+                <input
+                  type="checkbox"
+                  [checked]="selectedIds.includes(row.id)"
+                  (change)="toggleSelect(row.id)"
+                />
+              </td>
+
+              <td class="qt-td qt-td-patient">
+                <div class="qt-patient-cell">
+                  <span class="qt-token-badge">
+                    {{ row.tokenNumber }}
+                  </span>
+                  <span class="qt-patient-name">
+                    {{ row.patientName }}
+                  </span>
+                  <span class="qt-patient-id">
+                    {{ row.patientUhid || (row.patientId ? 'PAT-' + (1000 + row.patientId) : '') }}
+                  </span>
+                </div>
+              </td>
+
+              <td class="qt-td qt-td-doctor">{{ row.doctorName }}</td>
+              <td class="qt-td qt-td-protocol">{{ row.protocol }}</td>
+              <td class="qt-td qt-td-room">{{ row.room }}</td>
+              <td class="qt-td">
+                <div class="qt-wait-cell">
+                  <span class="qt-wait-text">{{ row.wait || '-' }}</span>
+                  @if (row.isOverrun) {
+                    <span class="qt-overrun-tag">
+                      Over expected duration
+                    </span>
+                  }
+                </div>
+              </td>
+              <td class="qt-td">
+                <div class="qt-prio-cell">
+                  <span class="qt-prio-badge" [ngClass]="getPrioClass(row.priority)">
+                    {{ getPrioLabel(row.priority) }}
+                  </span>
+                  <button
+                    type="button"
+                    class="qt-prio-edit-btn"
+                    (click)="onPriorityEdit(row)"
+                    title="Change priority"
+                    aria-label="Change priority"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+                    </svg>
+                  </button>
+                </div>
+              </td>
+              <td class="qt-td">
+                <span class="qt-status-badge" [ngClass]="getStatusClass(row.queue)">
+                  {{ row.statusDisplay }}
+                </span>
+              </td>
+              <td class="qt-td qt-td-manual">
+                <div class="qt-move-controls">
+                  <button
+                    type="button"
+                    class="qt-move-btn"
+                    [disabled]="!canMoveUp(row, $index)"
+                    (click)="onMoveUp(row)"
+                    title="Move up within room and priority"
+                    aria-label="Move up"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="18 15 12 9 6 15"/>
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="qt-move-btn"
+                    [disabled]="!canMoveDown(row, $index)"
+                    (click)="onMoveDown(row)"
+                    title="Move down within room and priority"
+                    aria-label="Move down"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="6 9 12 15 18 9"/>
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -1,0 +1,105 @@
+<div class="admin-section-shell">
+  <div class="admin-table-wrapper">
+    <div class="admin-table-header">
+      <h2 class="admin-table-title">Machine Management</h2>
+      <button type="button" class="admin-action-btn admin-action-btn--primary" (click)="openCreate()">+ Create Machine</button>
+    </div>
+    <div *ngIf="loading" class="um-loading">Loading machines...</div>
+    <div class="admin-table-scroll" *ngIf="!loading">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Machine ID</th><th>Machine Name</th><th>Room</th>
+            <th>Modality</th><th>Status</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let m of machines" class="admin-table-row">
+            <td class="admin-table-cell-bold">{{ m.id.toUpperCase() }}</td>
+            <td>{{ m.name }}</td>
+            <td>{{ m.room }}</td>
+            <td>{{ m.modality }}</td>
+            <td>
+              <span class="admin-badge" [ngClass]="'admin-badge--' + statusTone(m.status)">
+                <span class="admin-badge-dot"></span>{{ m.status }}
+              </span>
+            </td>
+            <td>
+              <div class="admin-table-actions">
+                <button *ngIf="m.status === 'locked'" type="button" class="admin-link-btn admin-link-btn--primary" (click)="unlockMachine(m)">Unlock</button>
+                <button *ngIf="m.status !== 'locked'" type="button" class="admin-link-btn admin-link-btn--danger" (click)="lockMachine(m)">Lock</button>
+                <button type="button" class="admin-link-btn admin-link-btn--warning" (click)="openConfigure(m)">Configure</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Lock Modal -->
+<div class="admin-overlay" *ngIf="showLockModal" (click)="showLockModal=false">
+  <div class="admin-modal" (click)="$event.stopPropagation()">
+    <div class="admin-modal-header">
+      <h3>Lock Machine: {{ selectedMachine?.name }}</h3>
+      <button type="button" class="admin-modal-close" (click)="showLockModal=false">✕</button>
+    </div>
+    <div class="admin-modal-body">
+      <div class="admin-form-group">
+        <label class="admin-form-label">Reason for locking</label>
+        <input class="admin-form-input" [(ngModel)]="lockReason" placeholder="Enter reason..."/>
+      </div>
+    </div>
+    <div class="admin-modal-footer">
+      <button type="button" class="admin-btn-cancel" (click)="showLockModal=false">Cancel</button>
+      <button type="button" class="admin-btn-save" style="background:#ef4444" (click)="confirmLock()">Lock Machine</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create / Configure Modal -->
+<div class="admin-overlay" *ngIf="showMachineModal" (click)="showMachineModal=false">
+  <div class="admin-modal" (click)="$event.stopPropagation()">
+    <div class="admin-modal-header">
+      <h3>{{ editingMachine ? 'Configure Machine' : 'Create Machine' }}</h3>
+      <button type="button" class="admin-modal-close" (click)="showMachineModal=false">✕</button>
+    </div>
+    <div class="admin-modal-body">
+      <div class="admin-form-group">
+        <label class="admin-form-label">Machine ID</label>
+        <input class="admin-form-input" [(ngModel)]="form.id" [disabled]="!!editingMachine" placeholder="e.g. MRI-02"/>
+      </div>
+      <div class="admin-form-group">
+        <label class="admin-form-label">Machine Name</label>
+        <input class="admin-form-input" [(ngModel)]="form.name" placeholder="Machine name"/>
+      </div>
+      <div class="admin-form-group">
+        <label class="admin-form-label">Room</label>
+        <select class="admin-form-select" [(ngModel)]="form.room">
+          <option value="">Select room</option>
+          <option *ngFor="let r of rooms" [value]="r">{{ r }}</option>
+        </select>
+      </div>
+      <div class="admin-form-group">
+        <label class="admin-form-label">Modality</label>
+        <select class="admin-form-select" [(ngModel)]="form.modality">
+          <option value="">Select modality</option>
+          <option *ngFor="let mod of modalities" [value]="mod">{{ mod }}</option>
+        </select>
+      </div>
+      <div class="admin-form-group">
+        <label class="admin-form-label">Status</label>
+        <select class="admin-form-select" [(ngModel)]="form.status">
+          <option value="active">Active</option>
+          <option value="idle">Idle</option>
+          <option value="maintenance">Maintenance</option>
+        </select>
+      </div>
+    </div>
+    <div class="admin-modal-footer">
+      <button type="button" class="admin-btn-cancel" (click)="showMachineModal=false">Cancel</button>
+      <button type="button" class="admin-btn-save" (click)="saveMachine()">{{ editingMachine ? 'Update' : 'Create' }}</button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,203 @@
+﻿@if (show) {
+  <div class="break-modal-overlay" (click)="handleClose()">
+    <div class="break-modal-card" (click)="$event.stopPropagation()">
+      <!-- Modal Header -->
+      <div class="break-modal-header">
+        <div class="break-header-text">
+          <h3 class="break-modal-title">Doctor Break &amp; Consultation</h3>
+          <p class="break-modal-sub">
+            Select an action to temporarily take a personal break or request expert clinical collaboration.
+          </p>
+        </div>
+        <button type="button" class="break-close-btn" (click)="handleClose()">
+          &times;
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="break-modal-body">
+        @if (isOnBioBreak) {
+          <!-- Active Bio Break Screen -->
+          <div class="break-active-view">
+            <div class="break-active-icon-svg">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"></path>
+              </svg>
+            </div>
+            <h4 class="break-active-title">You are currently on a Bio Break</h4>
+            <div class="break-countdown-badge">
+              Time Remaining: <strong>{{ formatTimer(bioBreakSecondsLeft || 300) }}</strong>
+            </div>
+            <p class="break-active-desc">
+              Room <strong>{{ selectedRoom?.name }}</strong> and your active patient queue remain strictly preserved.
+            </p>
+            <button
+              type="button"
+              class="break-action-btn break-btn--end"
+              (click)="endBioBreak.emit(); handleClose()"
+            >
+              End Bio Break &amp; Resume Scanning
+            </button>
+          </div>
+        } @else if (!selectedOption) {
+          <!-- Step 1: 2 Distinct Options -->
+          <div class="break-options-grid">
+            <!-- Option 1: Bio Break -->
+            <div
+              class="break-option-card"
+              (click)="selectedOption = 'bio'"
+            >
+              <div class="break-opt-icon-box break-opt-icon--bio">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"></path>
+                </svg>
+              </div>
+              <div class="break-opt-content">
+                <h4 class="break-opt-title">1. Bio Break</h4>
+                <p class="break-opt-desc">
+                  Take a short 5-minute personal break. Keeps your current room and active queue intact with zero reassignments.
+                </p>
+              </div>
+              <div class="break-opt-arrow">&rarr;</div>
+            </div>
+
+            <!-- Option 2: Expert Discussion -->
+            <div
+              class="break-option-card"
+              [class.break-option-card--disabled]="expertDiscussionDisabled"
+              (click)="expertDiscussionDisabled ? (expertDiscussionDisabledReason && toast.emit(expertDiscussionDisabledReason)) : (selectedOption = 'expert')"
+              [title]="expertDiscussionDisabledReason || ''"
+            >
+              <div class="break-opt-icon-box break-opt-icon--expert">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 00-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 010 7.75"></path>
+                </svg>
+              </div>
+              <div class="break-opt-content">
+                <h4 class="break-opt-title">2. Expert Discussion</h4>
+                <p class="break-opt-desc">
+                  Request clinical assistance or second opinion from another specialist doctor for this active case.
+                </p>
+                @if (expertDiscussionDisabled && expertDiscussionDisabledReason) {
+                  <div class="break-opt-disabled-badge">
+                    {{ expertDiscussionDisabledReason }}
+                  </div>
+                }
+              </div>
+              @if (!expertDiscussionDisabled) {
+                <div class="break-opt-arrow">&rarr;</div>
+              }
+            </div>
+          </div>
+        } @else if (selectedOption === 'bio') {
+          <!-- Bio Break Confirmation Step -->
+          <div class="break-form-view">
+            <div class="break-info-box">
+              <p>
+                Taking a <strong>Bio Break</strong> starts a <strong>5-minute countdown</strong>.
+              </p>
+              <p class="break-sub-note">
+                Your room <strong>{{ selectedRoom?.name }}</strong> and patient {{ currentPatient?.token ? '(' + currentPatient.token + ' — ' + currentPatient.name + ')' : '' }} remain reserved exclusively for you.
+              </p>
+            </div>
+            <div class="break-form-actions">
+              <button
+                type="button"
+                class="break-btn-secondary"
+                (click)="selectedOption = null"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                class="break-action-btn break-btn--confirm"
+                (click)="handleBioBreakConfirm()"
+              >
+                Start 5-Min Bio Break
+              </button>
+            </div>
+          </div>
+        } @else {
+          <!-- Expert Discussion Form Step -->
+          <form (submit)="handleSendExpertRequest($event)" class="break-form-view">
+            <!-- Case Context Pill -->
+            <div class="break-case-pill">
+              <span class="case-label">ACTIVE CASE:</span>
+              <span class="case-value">
+                <strong>{{ currentPatient?.token || 'T-003' }}</strong> • {{ currentPatient?.name || 'Patient' }} ({{ currentPatient?.protocol || 'Scan' }}) in {{ selectedRoom?.name }}
+              </span>
+            </div>
+
+            <!-- Requesting Doctor Info -->
+            <div class="break-doctor-info">
+              <span class="case-label">REQUESTING DOCTOR:</span>
+              <span class="case-value"><strong>{{ loggedInUser?.name }}</strong> ({{ selectedRoom?.name }})</span>
+            </div>
+
+            <!-- Target Doctor Selection -->
+            <div class="break-form-group">
+              <label class="break-label">Select Specialist / Doctor to Request *</label>
+              <select
+                class="break-select"
+                [(ngModel)]="targetDoctorId"
+                name="targetDoctor"
+                [disabled]="isLoadingSpecialists || isSubmitting"
+                required
+              >
+                <option value="">
+                  @if (isLoadingSpecialists) {
+                    -- Loading available specialists... --
+                  } @else if (availableSpecialists.length === 0) {
+                    -- No specialists available --
+                  } @else {
+                    -- Select Specialist Doctor --
+                  }
+                </option>
+                @for (doc of availableSpecialists; track doc.id) {
+                  <option [value]="doc.id">
+                    {{ doc.name }} — {{ doc.specialization }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <!-- Clinical Notes -->
+            <div class="break-form-group">
+              <label class="break-label">Clinical Query / Notes (Optional)</label>
+              <textarea
+                class="break-textarea"
+                rows="3"
+                placeholder="e.g. Seeking second opinion on atypical findings or nuchal fold thickness..."
+                [(ngModel)]="clinicalNotes"
+                name="clinicalNotes"
+                [disabled]="isSubmitting"
+              ></textarea>
+            </div>
+
+            <!-- Actions -->
+            <div class="break-form-actions">
+              <button
+                type="button"
+                class="break-btn-secondary"
+                (click)="selectedOption = null"
+                [disabled]="isSubmitting"
+              >
+                Back
+              </button>
+              <button
+                type="submit"
+                class="break-action-btn break-btn--confirm"
+                [disabled]="isSubmitting || isLoadingSpecialists"
+              >
+                {{ isSubmitting ? 'Sending Request...' : 'Send Discussion Request' }}
+              </button>
+            </div>
+          </form>
+        }
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,7 @@
+[
+  { "id": "DOC001", "name": "Dr. Rajesh Kumar", "specialization": "Radiology" },
+  { "id": "DOC002", "name": "Dr. Priya Sharma", "specialization": "Radiology" },
+  { "id": "DOC003", "name": "Dr. Arun Patel", "specialization": "Radiology" },
+  { "id": "DOC004", "name": "Dr. Anand", "specialization": "Radiology" },
+  { "id": "DOC005", "name": "Dr. Meena Iyer", "specialization": "Radiology (HOD)" }
+]

@@ -1,0 +1,46 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radiology.Domain", "Radiology.Domain\Radiology.Domain.csproj", "{EDF5A20A-E6A0-495B-880A-B8F05432C8DC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radiology.Application", "Radiology.Application\Radiology.Application.csproj", "{DEE74C4A-309C-479A-86E5-D722C3845CE8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radiology.Infrastructure", "Radiology.Infrastructure\Radiology.Infrastructure.csproj", "{195166D4-639C-4899-A562-A036F20CC820}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radiology.Api", "Radiology.Api\Radiology.Api.csproj", "{FF1EED83-E4BF-4A6B-91D0-ABFB5263DB56}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radiology.Tests", "Radiology.Tests\Radiology.Tests.csproj", "{042B2B05-3E65-472B-8BE3-4D1D06954517}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{EDF5A20A-E6A0-495B-880A-B8F05432C8DC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EDF5A20A-E6A0-495B-880A-B8F05432C8DC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EDF5A20A-E6A0-495B-880A-B8F05432C8DC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EDF5A20A-E6A0-495B-880A-B8F05432C8DC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DEE74C4A-309C-479A-86E5-D722C3845CE8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DEE74C4A-309C-479A-86E5-D722C3845CE8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DEE74C4A-309C-479A-86E5-D722C3845CE8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DEE74C4A-309C-479A-86E5-D722C3845CE8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{195166D4-639C-4899-A562-A036F20CC820}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{195166D4-639C-4899-A562-A036F20CC820}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{195166D4-639C-4899-A562-A036F20CC820}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{195166D4-639C-4899-A562-A036F20CC820}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FF1EED83-E4BF-4A6B-91D0-ABFB5263DB56}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FF1EED83-E4BF-4A6B-91D0-ABFB5263DB56}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FF1EED83-E4BF-4A6B-91D0-ABFB5263DB56}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FF1EED83-E4BF-4A6B-91D0-ABFB5263DB56}.Release|Any CPU.Build.0 = Release|Any CPU
+		{042B2B05-3E65-472B-8BE3-4D1D06954517}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{042B2B05-3E65-472B-8BE3-4D1D06954517}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{042B2B05-3E65-472B-8BE3-4D1D06954517}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{042B2B05-3E65-472B-8BE3-4D1D06954517}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

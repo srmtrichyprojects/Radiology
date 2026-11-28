@@ -1,0 +1,174 @@
+{
+  "rooms": [
+    {
+      "id": 1,
+      "roomName": "101",
+      "currentToken": "T-001",
+      "nextToken": "T-003",
+      "waitingCount": 4,
+      "emergency": false
+    },
+    {
+      "id": 2,
+      "roomName": "102",
+      "currentToken": "T-002",
+      "nextToken": "T-005",
+      "waitingCount": 3,
+      "emergency": false
+    },
+    {
+      "id": 3,
+      "roomName": "103",
+      "currentToken": "—",
+      "nextToken": "T-008",
+      "waitingCount": 2,
+      "emergency": false
+    },
+    {
+      "id": 4,
+      "roomName": "104",
+      "currentToken": "T-004",
+      "nextToken": "T-009",
+      "waitingCount": 5,
+      "emergency": false
+    },
+    {
+      "id": 5,
+      "roomName": "CT1",
+      "currentToken": "T-006",
+      "nextToken": "T-011",
+      "waitingCount": 2,
+      "emergency": false
+    },
+    {
+      "id": 6,
+      "roomName": "CT2",
+      "currentToken": "T-007",
+      "nextToken": "T-012",
+      "waitingCount": 4,
+      "emergency": true
+    }
+  ],
+  "patients": [
+    {
+      "token": "T-003",
+      "name": "Rahul Gupta",
+      "protocol": "NT Scan",
+      "room": "103",
+      "status": "Waiting",
+      "emergency": false
+    },
+    {
+      "token": "T-007",
+      "name": "SANJAY RAO",
+      "protocol": "CT Brain",
+      "room": "CT2",
+      "status": "Emergency",
+      "emergency": true
+    },
+    {
+      "token": "T-001",
+      "name": "Priya Sharma",
+      "protocol": "USG Abdomen",
+      "room": "101",
+      "status": "Active",
+      "emergency": false
+    },
+    {
+      "token": "T-002",
+      "name": "Amit Kumar",
+      "protocol": "Growth Scan",
+      "room": "102",
+      "status": "Active",
+      "emergency": false
+    },
+    {
+      "token": "T-004",
+      "name": "Sunita Devi",
+      "protocol": "Anomaly Scan",
+      "room": "104",
+      "status": "Active",
+      "emergency": false
+    },
+    {
+      "token": "T-006",
+      "name": "Kavita Singh",
+      "protocol": "Knee X-Ray",
+      "room": "CT1",
+      "status": "Active",
+      "emergency": false
+    },
+    {
+      "token": "T-005",
+      "name": "Rajesh Patel",
+      "protocol": "Chest X-Ray",
+      "room": "102",
+      "status": "Waiting",
+      "emergency": false
+    },
+    {
+      "token": "T-008",
+      "name": "Ravi Kumar",
+      "protocol": "Pelvis USG",
+      "room": "103",
+      "status": "Waiting",
+      "emergency": false
+    },
+    {
+      "token": "T-009",
+      "name": "Ananya Sen",
+      "protocol": "Brain MRI",
+      "room": "104",
+      "status": "Waiting",
+      "emergency": false
+    },
+    {
+      "token": "T-011",
+      "name": "Vikram Singh",
+      "protocol": "Thyroid USG",
+      "room": "CT1",
+      "status": "Waiting",
+      "emergency": false
+    },
+    {
+      "token": "T-012",
+      "name": "Neha Sharma",
+      "protocol": "Cardiac CT",
+      "room": "CT2",
+      "status": "Waiting",
+      "emergency": false
+    },
+    {
+      "token": "T-013",
+      "name": "Meera Nair",
+      "protocol": "Mammography",
+      "room": "101",
+      "status": "Waiting",
+      "emergency": false
+    },
+    {
+      "token": "T-010",
+      "name": "James Watson",
+      "protocol": "Lumbar Spine MRI",
+      "room": "104",
+      "status": "Completed",
+      "emergency": false
+    },
+    {
+      "token": "T-014",
+      "name": "Arjun Varma",
+      "protocol": "Abdomen CT",
+      "room": "CT2",
+      "status": "Completed",
+      "emergency": false
+    },
+    {
+      "token": "T-015",
+      "name": "Lisa Marie",
+      "protocol": "OB-GYN USG",
+      "room": "101",
+      "status": "Completed",
+      "emergency": false
+    }
+  ]
+}

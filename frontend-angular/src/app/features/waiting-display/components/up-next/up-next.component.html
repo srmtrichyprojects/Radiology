@@ -1,0 +1,21 @@
+﻿@if (displayTokens.length > 0) {
+  <section class="un-container">
+    <div class="un-cards-grid">
+      @for (t of displayTokens; track t.id || getTokenNumber(t)) {
+        <div class="un-card" [class.un-card--emergency]="t.priority === 'P1'">
+          @if (t.priority === 'P1') {
+            <div class="un-emergency-badge">
+              <span class="un-emergency-dot"></span>
+              <span>EMERGENCY</span>
+            </div>
+          }
+          <div class="un-token-value">{{ getTokenNumber(t) }}</div>
+          @if (t.wait) {
+            <div class="un-wait-time">{{ t.wait }}</div>
+          }
+          <div class="un-instruction-phrase">PLEASE WAIT</div>
+        </div>
+      }
+    </div>
+  </section>
+}

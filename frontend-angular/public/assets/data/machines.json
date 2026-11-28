@@ -1,0 +1,74 @@
+[
+  {
+    "id": "MCH-USG-01",
+    "name": "GE Voluson E10 Ultrasound",
+    "modality": "ultrasound",
+    "room": "room-usg101",
+    "status": "active",
+    "doctor": "Dr. Rajesh Kumar",
+    "nurse": "Anita Desai",
+    "assistant": "Suresh Menon",
+    "maxPatients": 20,
+    "queueCapacity": 8
+  },
+  {
+    "id": "MCH-XR-01",
+    "name": "Siemens Digital X-Ray",
+    "modality": "xray",
+    "room": "room-xray201",
+    "status": "active",
+    "doctor": "Dr. S. Karthikeyan",
+    "nurse": "Anita Desai",
+    "assistant": "Suresh Menon",
+    "maxPatients": 30,
+    "queueCapacity": 10
+  },
+  {
+    "id": "MCH-CT-01",
+    "name": "Siemens SOMATOM Force 128-Slice CT",
+    "modality": "ct",
+    "room": "room-ct301",
+    "status": "active",
+    "doctor": "Dr. Arun Patel",
+    "nurse": "Deepa Krishnan",
+    "assistant": "Suresh Menon",
+    "maxPatients": 15,
+    "queueCapacity": 5
+  },
+  {
+    "id": "MCH-MRI-01",
+    "name": "Siemens MAGNETOM Vida 3T MRI",
+    "modality": "mri",
+    "room": "room-mri401",
+    "status": "active",
+    "doctor": "Dr. Meena Iyer",
+    "nurse": "Deepa Krishnan",
+    "assistant": "Anita Desai",
+    "maxPatients": 12,
+    "queueCapacity": 4
+  },
+  {
+    "id": "MCH-MAM-01",
+    "name": "Hologic Selenia Dimensions 3D Mammography",
+    "modality": "mammogram",
+    "room": "room-mam501",
+    "status": "active",
+    "doctor": "Dr. Anand",
+    "nurse": "Anita Desai",
+    "assistant": "Deepa Krishnan",
+    "maxPatients": 16,
+    "queueCapacity": 6
+  },
+  {
+    "id": "MCH-DOP-01",
+    "name": "GE Logiq E10 Color Doppler",
+    "modality": "doppler",
+    "room": "room-dop601",
+    "status": "active",
+    "doctor": "Dr. Rajesh Kumar",
+    "nurse": "Anita Desai",
+    "assistant": "Suresh Menon",
+    "maxPatients": 18,
+    "queueCapacity": 6
+  }
+]

@@ -1,0 +1,98 @@
+<div class="admin-section-shell">
+  <div class="admin-table-wrapper">
+    <div class="admin-table-header">
+      <h2 class="admin-table-title">Machine Lock Requests</h2>
+    </div>
+
+    <div *ngIf="loading" style="padding: 24px; text-align: center; color: var(--gray-text);">
+      Loading lock requests...
+    </div>
+
+    <div class="admin-table-scroll" *ngIf="!loading">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Req ID</th>
+            <th>Machine ID</th>
+            <th>Name</th>
+            <th>Reason</th>
+            <th>Requested By</th>
+            <th>Requested Date</th>
+            <th>Status</th>
+            <th>Remarks</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let req of lockRequests" class="admin-table-row">
+            <td>{{ req.requestId || req.id }}</td>
+            <td class="admin-table-cell-bold">{{ (req.targetId || req.target_id || '').toUpperCase() }}</td>
+            <td>{{ req.targetName || req.target_name }}</td>
+            <td>{{ req.reason }}</td>
+            <td>{{ req.requestedBy || req.requested_by }}</td>
+            <td>{{ req.requestedDate || req.created_at }}</td>
+            <td>
+              <span class="res-badge" [ngClass]="getStatusClass(req.status)">
+                {{ req.status }}
+              </span>
+            </td>
+            <td>{{ req.remarks || '-' }}</td>
+            <td>
+              <div class="admin-table-actions" *ngIf="req.status === 'Pending Approval'">
+                <button
+                  type="button"
+                  class="admin-link-btn admin-link-btn--primary"
+                  (click)="handleApprove(req)"
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  class="admin-link-btn admin-link-btn--danger"
+                  (click)="openRejectModal(req)"
+                >
+                  Reject
+                </button>
+              </div>
+              <span *ngIf="req.status !== 'Pending Approval'" style="color: var(--gray-text); font-size: 13px;">
+                Completed
+              </span>
+            </td>
+          </tr>
+          <tr *ngIf="lockRequests.length === 0">
+            <td colspan="9" style="text-align: center; padding: 24px; color: var(--gray-text);">
+              No lock requests pending or recorded.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Reject Reason Modal -->
+  <div class="um-overlay" *ngIf="showRejectModal" (click)="showRejectModal = false" style="position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 1000;">
+    <div class="um-modal um-modal--small" (click)="$event.stopPropagation()" style="background: var(--white); border-radius: var(--radius-lg); width: 440px; max-width: 95vw; box-shadow: 0 20px 60px rgba(0,0,0,0.2);">
+      <div class="um-modal-header" style="display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--gray-light);">
+        <h3 style="margin: 0; font-size: 18px; font-weight: 700;">Reject Lock Request</h3>
+        <button (click)="showRejectModal = false" style="background: none; border: none; font-size: 20px; cursor: pointer; color: var(--gray-text);">&times;</button>
+      </div>
+      <div class="um-modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+        <p style="margin: 0; font-size: 14px; color: var(--black);">
+          Provide a reason for rejecting the lock request for <strong>{{ targetRequest?.targetName || targetRequest?.target_name }}</strong>:
+        </p>
+        <textarea
+          [(ngModel)]="rejectionReason"
+          rows="3"
+          placeholder="e.g., Modality queue is currently full, reschedule to tomorrow..."
+          style="font-family: inherit; font-size: 14px; padding: 10px 14px; border: 1px solid var(--gray-border); border-radius: var(--radius-md); outline: none;"
+        ></textarea>
+      </div>
+      <div class="um-modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--gray-light);">
+        <button type="button" (click)="showRejectModal = false" style="padding: 10px 24px; border-radius: var(--radius-md); border: none; background: var(--gray-light); color: var(--gray-text); font-weight: 600; cursor: pointer;">Cancel</button>
+        <button type="button" (click)="confirmReject()" style="padding: 10px 24px; border-radius: var(--radius-md); border: none; background: var(--red, #ef4444); color: var(--white); font-weight: 600; cursor: pointer;">
+          Reject Request
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

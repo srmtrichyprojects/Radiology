@@ -1,0 +1,102 @@
+<div class="opd-booking-page">
+  <div class="opd-two-column-workspace">
+    <!-- Left Column: Patient Registration -->
+    <div class="opd-col-patient-registration">
+      <app-patient-information
+        [patientData]="patientData"
+        [errors]="errors"
+        (fieldChange)="onFieldChange($event)"
+      ></app-patient-information>
+    </div>
+
+    <!-- Right Column: Clinical Information & Modality Cards -->
+    <div class="opd-col-investigation-booking">
+      <!-- Card 1: Clinical Information -->
+      <div class="opd-clinical-card">
+        <div class="opd-card-header">
+          <h2 class="opd-card-title">CLINICAL INFORMATION</h2>
+        </div>
+
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>Purpose of scan / clinical indication</span>
+          </label>
+          <textarea
+            class="opd-textarea"
+            rows="3"
+            placeholder="Add the relevant clinical indication for this examination"
+            [ngModel]="patientData.purposeOfScan"
+            (ngModelChange)="onFieldChange({ field: 'purposeOfScan', value: $event })"
+          ></textarea>
+        </div>
+
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>Priority level</span>
+          </label>
+          <div class="opd-select-wrap">
+            <select
+              class="opd-select"
+              [ngModel]="patientData.priority || 'P3'"
+              (ngModelChange)="onFieldChange({ field: 'priority', value: $event })"
+            >
+              @for (opt of priorityOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        @if (patientData.priority === 'P4') {
+          <div class="opd-field" style="margin-top: 10px;">
+            <label class="opd-label">
+              <span>Scheduled Date</span>
+              <span class="opd-req">*</span>
+            </label>
+            <input
+              type="date"
+              class="opd-input"
+              [class.opd-input--error]="errors['scheduledDate']"
+              [ngModel]="patientData.scheduledDate"
+              (ngModelChange)="onFieldChange({ field: 'scheduledDate', value: $event })"
+              [min]="todayDate"
+            />
+            @if (errors['scheduledDate']) {
+              <span class="opd-field-error">{{ errors['scheduledDate'] }}</span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Card 2: Select Modality, Scan Protocol & Generate Token -->
+      <div class="opd-modality-protocol-card">
+        @if (errors['modality']) {
+          <div class="opd-validation-error">{{ errors['modality'] }}</div>
+        }
+        <app-modality-selector
+          [modalities]="modalities"
+          [selectedModality]="selectedModality"
+          (selectModality)="onSelectModality($event)"
+        ></app-modality-selector>
+
+        @if (errors['protocol']) {
+          <div class="opd-validation-error">{{ errors['protocol'] }}</div>
+        }
+        <app-scan-protocol
+          [protocols]="filteredProtocols"
+          [selectedProtocol]="selectedProtocol"
+          [selectedModality]="selectedModality"
+          (selectProtocol)="onSelectProtocol($event)"
+        ></app-scan-protocol>
+
+        <app-generate-token
+          [tokenData]="tokenData"
+          [isGenerated]="isTokenGenerated"
+          [isSubmitting]="isSubmitting"
+          (generateToken)="onGenerateToken()"
+          (bookNextPatient)="onBookNextPatient()"
+        ></app-generate-token>
+      </div>
+    </div>
+  </div>
+</div>

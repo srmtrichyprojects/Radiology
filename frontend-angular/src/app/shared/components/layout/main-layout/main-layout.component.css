@@ -1,0 +1,117 @@
+/* ============================================
+   LAYOUT COMPONENT
+   Grid layout: sidebar + main content area
+   Sticky global AppHeader at top of main area
+   ============================================ */
+
+.layout {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--gray-light, #f5f5f5);
+}
+
+/* ---- Fixed Left Sidebar Host ---- */
+app-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 260px;
+  height: 100vh;
+  z-index: 100;
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.2s ease,
+              visibility 0.25s ease;
+}
+
+/* ---- Main Content Area (Normal Mode: offset by sidebar width) ---- */
+.layout-main {
+  margin-left: 260px;
+  width: calc(100% - 260px);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background-color: var(--gray-light, #f5f5f5);
+  transition: margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+}
+
+.layout-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ============================================
+   COLLAPSED MODE: Full-width main content
+   Sidebar width: 0, hidden, zero layout space
+   Main content: width 100%, margin-left: 0
+   ============================================ */
+
+.layout.sidebar-collapsed app-sidebar {
+  transform: translateX(-100%);
+  width: 0 !important;
+  max-width: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.layout.sidebar-collapsed .layout-main {
+  margin-left: 0 !important;
+  width: 100% !important;
+}
+
+/* ---- Fullscreen Display Mode ---- */
+.layout.layout--fullscreen {
+  display: block;
+  width: 100vw;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  background-color: var(--gray-light, #f5f5f5);
+}
+
+.layout-main.layout-main--fullscreen {
+  width: 100vw;
+  min-height: 100vh;
+  padding: 0;
+  margin: 0;
+}
+
+.layout-content.layout-content--fullscreen {
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width: 768px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .layout.sidebar-collapsed {
+    grid-template-columns: 1fr;
+  }
+
+  .layout.sidebar-collapsed app-sidebar {
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+}
+.layout-main.layout-main--waiting-display {
+  background-color: #07251f;
+  min-height: 100vh;
+}

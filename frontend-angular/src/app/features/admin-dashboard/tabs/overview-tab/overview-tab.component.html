@@ -1,0 +1,181 @@
+<div class="ot-container">
+  <!-- Date Filter Toolbar -->
+  <div class="ot-filter-bar">
+    <div class="ot-date-group">
+      <div class="ot-date-input-wrap">
+        <span class="ot-date-label">From:</span>
+        <input
+          type="date"
+          class="ot-date-input"
+          [(ngModel)]="fromDate"
+          (change)="onDateChange()"
+        />
+      </div>
+      <div class="ot-date-input-wrap">
+        <span class="ot-date-label">To:</span>
+        <input
+          type="date"
+          class="ot-date-input"
+          [(ngModel)]="toDate"
+          (change)="onDateChange()"
+        />
+      </div>
+      <span class="ot-loading-text" *ngIf="loading">Updating...</span>
+    </div>
+  </div>
+
+  <!-- Section 1 & Section 2: Modality Mix and Patient Throughput -->
+  <div class="ot-grid-top">
+    <!-- Modality Mix Card -->
+    <div class="ot-card">
+      <div class="ot-card-header">
+        <h3 class="ot-card-title">Modality Mix</h3>
+        <span class="ot-card-badge">{{ modalityData.total }} Scans</span>
+      </div>
+
+      <div class="ot-modality-wrap">
+        <!-- SVG Donut Chart -->
+        <div class="ot-donut-box">
+          <svg viewBox="0 0 100 100" class="ot-donut-svg">
+            <circle
+              cx="50"
+              cy="50"
+              r="38"
+              fill="transparent"
+              stroke="#f1f5f9"
+              strokeWidth="8"
+            />
+            <circle
+              *ngFor="let seg of modalityData.segments"
+              cx="50"
+              cy="50"
+              r="38"
+              fill="transparent"
+              [attr.stroke]="seg.color"
+              strokeWidth="8"
+              [attr.stroke-dasharray]="seg.array"
+              [attr.stroke-dashoffset]="seg.offset"
+            >
+              <title>{{ seg.name }}: {{ seg.count }} ({{ seg.percentage }}%)</title>
+            </circle>
+          </svg>
+          <div class="ot-donut-center">
+            <span class="ot-donut-total">{{ modalityData.total }}</span>
+            <span class="ot-donut-lbl">TOTAL</span>
+          </div>
+        </div>
+
+        <!-- Donut Legend -->
+        <div class="ot-modality-legend">
+          <div *ngFor="let item of modalityData.items" class="ot-legend-item">
+            <span class="ot-legend-dot" [style.backgroundColor]="item.color"></span>
+            <div class="ot-legend-details">
+              <span class="ot-legend-name">{{ item.name }}</span>
+              <span class="ot-legend-val">
+                {{ item.count }}
+                <span style="font-size: 11px; color: #64748b; font-weight: 600;">
+                  ({{ item.percentage }}%)
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Patient Throughput Card -->
+    <div class="ot-card">
+      <div class="ot-card-header">
+        <h3 class="ot-card-title">Patient Throughput</h3>
+        <span class="ot-card-badge">
+          {{ throughputData.isHourly ? 'Hourly Activity' : 'Daily Trend' }}
+        </span>
+      </div>
+
+      <div class="ot-throughput-wrap">
+        <svg *ngIf="tpCoords.length > 0" viewBox="0 0 490 170" class="ot-throughput-svg">
+          <defs>
+            <linearGradient id="otThroughputGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#176B5B" stop-opacity="0.18" />
+              <stop offset="100%" stop-color="#176B5B" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
+
+          <!-- Y-axis gridlines -->
+          <g *ngFor="let val of gridSteps">
+            <line x1="45" [attr.y1]="getGridY(val)" x2="475" [attr.y2]="getGridY(val)" class="ot-tp-gridline" />
+            <text x="36" [attr.y]="getGridY(val) + 3.5" text-anchor="end" class="ot-tp-axis-text">
+              {{ val }}
+            </text>
+          </g>
+
+          <!-- Shaded Area -->
+          <path *ngIf="tpAreaPath" [attr.d]="tpAreaPath" fill="url(#otThroughputGrad)" />
+
+          <!-- Trend Line -->
+          <path
+            *ngIf="tpLinePath"
+            [attr.d]="tpLinePath"
+            fill="none"
+            stroke="#176B5B"
+            stroke-width="2.5"
+          />
+
+          <!-- Node Points -->
+          <circle
+            *ngFor="let pt of tpCoords"
+            [attr.cx]="pt.x"
+            [attr.cy]="pt.y"
+            r="4.5"
+            fill="#ffffff"
+            stroke="#176B5B"
+            stroke-width="2.5"
+            class="ot-tp-point"
+          >
+            <title>{{ pt.label }}: {{ pt.count }} patient{{ pt.count === 1 ? '' : 's' }}</title>
+          </circle>
+
+          <!-- X Axis Labels -->
+          <ng-container *ngFor="let pt of tpCoords; let i = index">
+            <text
+              *ngIf="shouldShowLabel(pt, i)"
+              [attr.x]="pt.x"
+              y="164"
+              text-anchor="middle"
+              class="ot-tp-axis-text"
+            >
+              {{ pt.label }}
+            </text>
+          </ng-container>
+        </svg>
+
+        <div *ngIf="tpCoords.length === 0" class="ot-empty-msg">
+          No throughput activity recorded for this period.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 3: Registration Overview -->
+  <div class="ot-registration-section">
+    <h3 class="ot-section-heading">Registration Overview</h3>
+    <div class="ot-kpi-grid">
+      <div class="ot-kpi-card">
+        <span class="ot-kpi-label">Total Registrations</span>
+        <div class="ot-kpi-val">{{ metrics.total }}</div>
+      </div>
+      <div class="ot-kpi-card">
+        <span class="ot-kpi-label">Completed</span>
+        <div class="ot-kpi-val">{{ metrics.completed }}</div>
+      </div>
+      <div class="ot-kpi-card">
+        <span class="ot-kpi-label">Emergency</span>
+        <div class="ot-kpi-val">{{ metrics.emergency }}</div>
+      </div>
+      <div class="ot-kpi-card">
+        <span class="ot-kpi-label">No-show</span>
+        <div class="ot-kpi-val">{{ metrics.noshow }}</div>
+      </div>
+    </div>
+  </div>
+</div>

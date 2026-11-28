@@ -1,0 +1,101 @@
+/* ============================================================
+   PATIENT-FACING UP NEXT SECTION
+   Spacious, prominent upcoming cards filling the viewport
+   ============================================================ */
+
+.un-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.un-cards-grid {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  width: 100%;
+}
+
+.un-card {
+  flex: 1 1 240px;
+  max-width: 285px;
+  min-width: 200px;
+  min-height: 155px;
+  background-color: rgba(23, 107, 91, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.un-card--emergency {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.un-emergency-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #ef4444;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.un-emergency-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #ef4444;
+}
+
+.un-token-value {
+  font-family: inherit;
+  font-size: clamp(2rem, 2.8vw, 2.6rem);
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+
+.un-wait-time {
+  font-size: clamp(1.15rem, 1.6vw, 1.4rem);
+  font-weight: 700;
+  color: #7de2d1;
+  letter-spacing: 0.04em;
+  margin: 2px 0;
+}
+
+.un-instruction-phrase {
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.75);
+  text-transform: uppercase;
+}
+
+@media (max-width: 900px) {
+  .un-cards-grid {
+    gap: 14px;
+  }
+  .un-card {
+    flex: 1 1 160px;
+    padding: 16px 12px;
+    min-height: 125px;
+  }
+  .un-token-value {
+    font-size: 1.6rem;
+  }
+}

@@ -1,0 +1,145 @@
+<div class="sci-page">
+  <!-- Toast Notification -->
+  @if (toastMessage) {
+    <div class="sci-toast" role="status">
+      <span>{{ toastMessage }}</span>
+    </div>
+  }
+
+  <!-- Controls Bar: Search (flex: 1) on Left, Date Selector on Right -->
+  <div class="sci-controls-bar">
+    <div class="sci-search-wrap">
+      <input
+        type="text"
+        class="sci-search-input"
+        placeholder="Search by token, UHID, or patient name"
+        [(ngModel)]="searchQuery"
+      />
+      @if (searchQuery) {
+        <button
+          type="button"
+          class="sci-search-clear"
+          (click)="searchQuery = ''"
+          aria-label="Clear search"
+        >
+          ×
+        </button>
+      }
+    </div>
+    <div class="sci-date-wrap">
+      <input
+        type="date"
+        class="sci-date-input-hidden"
+        [(ngModel)]="selectedDate"
+        (change)="onDateChange()"
+        #dateInput
+      />
+      <div class="sci-date-display" (click)="openDatePicker(dateInput)">
+        <span class="sci-date-text">{{ formatDisplayDate(selectedDate) }}</span>
+        <svg class="sci-calendar-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error Message if any -->
+  @if (error) {
+    <div class="sci-error-banner">
+      <span>{{ error }}</span>
+      <button type="button" (click)="fetchScheduledTokens()" class="sci-retry-btn">
+        Retry
+      </button>
+    </div>
+  }
+
+  <!-- Main Table Container -->
+  <div class="sci-table-container">
+    @if (loading) {
+      <div class="sci-loading-state">
+        <span>Loading scheduled patients...</span>
+      </div>
+    } @else if (filteredTokens.length === 0) {
+      <div class="sci-empty-state">
+        <p class="sci-empty-text">
+          No scheduled patients found for {{ formatDisplayDate(selectedDate) }}.
+        </p>
+      </div>
+    } @else {
+      <table class="sci-table">
+        <thead>
+          <tr>
+            <th>Token</th>
+            <th>Patient</th>
+            <th>Modality</th>
+            <th>Assigned Room</th>
+            <th>Scheduled Date</th>
+            <th>Priority</th>
+            <th style="text-align: right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (token of filteredTokens; track token.id) {
+            <tr>
+              <td>
+                <span class="sci-token-cell">{{ token.token_number || token.tokenNumber || token.id }}</span>
+              </td>
+
+              <td>
+                <div class="sci-patient-cell">
+                  <span class="sci-patient-name">
+                    {{ (token.patient || token.patients)?.name || 'Unknown Patient' }}
+                  </span>
+                  <span class="sci-patient-uhid">
+                    {{ (token.patient || token.patients)?.uhid || '—' }}
+                  </span>
+                </div>
+              </td>
+
+              <td>
+                <span class="sci-modality-cell">{{ formatModality(token) }}</span>
+              </td>
+
+              <td>
+                <span class="sci-room-cell">
+                  {{ getRoomName(token) }}
+                </span>
+              </td>
+
+              <td>
+                <span class="sci-date-cell">{{ formatDisplayDate(token.scheduled_date || token.sequence_date) }}</span>
+              </td>
+
+              <td>
+                <span class="sci-priority-cell">
+                  {{ token.priority === 'P4' ? 'Elective' : (token.priority || 'Elective') }}
+                </span>
+              </td>
+
+              <td style="text-align: right;">
+                <div class="sci-action-cell">
+                  @if (token.status === 'waiting' || token.status === 'called' || token.status === 'active') {
+                    <span class="sci-checkedin-text">Checked In</span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="sci-btn-checkin"
+                      [disabled]="checkingInId === token.id || isFutureDate(token)"
+                      (click)="onCheckIn(token)"
+                      [title]="isFutureDate(token) ? 'Scheduled for future date. Only today\'s bookings can check in.' : ''"
+                    >
+                      {{ checkingInId === token.id ? 'Checking In...' : 'Check In' }}
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+</div>

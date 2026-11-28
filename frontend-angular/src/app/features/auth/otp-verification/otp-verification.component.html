@@ -1,0 +1,59 @@
+﻿<div class="login-viewport-container">
+  <div class="login-card-container">
+    <!-- SRM Hospital Logo -->
+    <div class="login-logo-container">
+      <img src="assets/images/hospital-logo.png" alt="SRM Emblem" class="hospital-emblem-img" />
+      <div class="logo-text-block">
+        <span class="logo-text-trichy">TRICHY</span>
+        <span class="logo-text-srm">SRM</span>
+        <span class="logo-text-subtitle">
+          MEDICAL COLLEGE HOSPITAL<br />&amp; RESEARCH CENTRE
+        </span>
+      </div>
+    </div>
+
+    <h2 class="login-title-heading">Verify OTP</h2>
+    <p class="auth-subtitle">Enter the 6-digit code sent to your email</p>
+
+    <form class="login-input-form" (ngSubmit)="onSubmit()">
+      @if (error) {
+        <div class="login-error-alert-banner">{{ error }}</div>
+      }
+
+      <div class="otp-input-group">
+        @for (digit of otp; track $index) {
+          <input
+            #otpInput
+            type="text"
+            inputmode="numeric"
+            maxlength="1"
+            class="otp-input-box"
+            [value]="otp[$index]"
+            (input)="onInput($event, $index)"
+            (keydown)="onKeyDown($event, $index)"
+          />
+        }
+      </div>
+
+      <button type="submit" class="login-submit-button">
+        VERIFY
+      </button>
+    </form>
+
+    <div class="auth-footer-actions">
+      <button
+        type="button"
+        class="otp-resend-link"
+        [class.otp-resend-disabled]="countdown > 0"
+        (click)="onResend()"
+        [disabled]="countdown > 0"
+      >
+        {{ countdown > 0 ? 'Resend OTP in ' + countdown + 's' : 'Resend OTP' }}
+      </button>
+
+      <a routerLink="/login" class="auth-back-link">
+        &larr; Back to Login
+      </a>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,75 @@
+/* Minimal, Unobtrusive Display Header */
+
+.dh-minimal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 16px 36px;
+  background-color: transparent;
+  box-sizing: border-box;
+}
+
+.dh-status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.7);
+  text-transform: uppercase;
+}
+
+.dh-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #34d399;
+  box-shadow: 0 0 8px #34d399;
+}
+
+.dh-controls {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.dh-time-display {
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  letter-spacing: 0.05em;
+}
+
+.dh-fullscreen-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background-color: #176B5B;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dh-fullscreen-btn:hover {
+  background-color: #125548;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.dh-fs-icon {
+  font-size: 0.8rem;
+}
+
+@media (max-width: 768px) {
+  .dh-minimal-bar {
+    padding: 12px 18px;
+  }
+}

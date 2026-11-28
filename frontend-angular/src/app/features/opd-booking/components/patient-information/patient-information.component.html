@@ -1,0 +1,259 @@
+<div class="opd-patient-card">
+  <div class="opd-card-master-header">
+    <h2 class="opd-master-title">PATIENT INFORMATION</h2>
+  </div>
+
+  <div class="opd-sections-container">
+    <!-- PATIENT DETAILS -->
+    <div class="opd-form-section">
+      <div class="opd-section-header">
+        <h3 class="opd-section-title">PATIENT DETAILS</h3>
+      </div>
+
+      <div class="opd-grid-2col">
+        <!-- Row 1: Patient Name -->
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>Patient Name</span>
+            <span class="opd-req">*</span>
+          </label>
+          <input
+            class="opd-input"
+            [class.opd-input--error]="errors['name']"
+            type="text"
+            placeholder="Full legal name"
+            [ngModel]="patientData.name"
+            (ngModelChange)="onField('name', $event)"
+          />
+          @if (errors['name']) {
+            <span class="opd-field-error">{{ errors['name'] }}</span>
+          }
+        </div>
+
+        <!-- Row 1: UHID -->
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>UHID</span>
+            <span class="opd-req">*</span>
+          </label>
+          <input
+            class="opd-input"
+            [class.opd-input--error]="errors['uhid']"
+            type="text"
+            placeholder="UHID-2024-XXX"
+            [ngModel]="patientData.uhid"
+            (ngModelChange)="onUhidInput($event)"
+          />
+          @if (errors['uhid']) {
+            <span class="opd-field-error">{{ errors['uhid'] }}</span>
+          }
+        </div>
+
+        <!-- Row 2: Age -->
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>Age</span>
+            <span class="opd-req">*</span>
+          </label>
+          <input
+            class="opd-input"
+            [class.opd-input--error]="errors['age']"
+            type="number"
+            placeholder="Years (e.g. 35)"
+            [ngModel]="patientData.age"
+            (ngModelChange)="onField('age', $event)"
+            min="0"
+            max="150"
+          />
+          @if (errors['age']) {
+            <span class="opd-field-error">{{ errors['age'] }}</span>
+          }
+        </div>
+
+        <!-- Row 2: Gender -->
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>Gender</span>
+            <span class="opd-req">*</span>
+          </label>
+          <div class="opd-gender-pills">
+            @for (opt of genderOptions; track opt) {
+              <button
+                type="button"
+                class="opd-gender-btn"
+                [class.opd-gender-btn--active]="patientData.gender === opt"
+                (click)="onField('gender', opt)"
+              >
+                {{ opt }}
+              </button>
+            }
+          </div>
+          @if (errors['gender']) {
+            <span class="opd-field-error">{{ errors['gender'] }}</span>
+          }
+        </div>
+
+        <!-- Row 3: Mobile Number -->
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>Mobile Number</span>
+          </label>
+          <input
+            class="opd-input"
+            type="tel"
+            placeholder="Patient or caregiver contact"
+            [ngModel]="patientData.mobile"
+            (ngModelChange)="onField('mobile', $event)"
+          />
+        </div>
+
+        <!-- Row 3: Email for QR Link -->
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>Email for QR Link</span>
+          </label>
+          <input
+            class="opd-input"
+            type="email"
+            placeholder="name@example.com"
+            [ngModel]="patientData.email"
+            (ngModelChange)="onField('email', $event)"
+          />
+        </div>
+
+        <!-- Row 4: Patient Source -->
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>Patient Source</span>
+          </label>
+          <div class="opd-select-wrap">
+            <select
+              class="opd-select"
+              [ngModel]="patientData.patientSource || 'Outpatient (OP)'"
+              (ngModelChange)="onField('patientSource', $event)"
+            >
+              @for (opt of patientSourceOptions; track opt) {
+                <option [value]="opt">{{ opt }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <!-- Row 4: Mobility -->
+        <div class="opd-field">
+          <label class="opd-label">
+            <span>Mobility</span>
+          </label>
+          <div class="opd-select-wrap">
+            <select
+              class="opd-select"
+              [ngModel]="patientData.mobility || 'Ambulatory'"
+              (ngModelChange)="onField('mobility', $event)"
+            >
+              @for (opt of mobilityOptions; track opt) {
+                <option [value]="opt">{{ opt }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BILLING & PAYMENT (COLLAPSIBLE ACCORDION) -->
+    <div class="opd-accordion-wrap">
+      <button
+        type="button"
+        class="opd-accordion-btn"
+        (click)="toggleBilling()"
+        [attr.aria-expanded]="billingOpen"
+      >
+        <span class="opd-accordion-icon">{{ billingOpen ? '▼' : '►' }}</span>
+        <span>Billing &amp; payment (optional)</span>
+      </button>
+
+      @if (billingOpen) {
+        <div class="opd-accordion-content">
+          <div class="opd-grid-1col" style="margin-top: 14px;">
+            <div class="opd-field">
+              <label class="opd-label">
+                <span>Bill / Invoice Number</span>
+              </label>
+              <input
+                class="opd-input"
+                type="text"
+                placeholder="Enter hospital bill reference (e.g. BILL-2024-8891)"
+                [ngModel]="patientData.billNumber"
+                (ngModelChange)="onField('billNumber', $event)"
+              />
+            </div>
+
+            <!-- Payment Receipt Upload -->
+            <div class="opd-field">
+              <label class="opd-label">
+                <span>Payment Receipt / Bill Document (Optional)</span>
+              </label>
+              <div
+                class="opd-dropzone"
+                [class.opd-dropzone--dragover]="dragOver"
+                (dragover)="onDragOver($event)"
+                (dragleave)="onDragLeave()"
+                (drop)="onDrop($event)"
+              >
+                <div class="opd-dropzone-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary-green, #176B5B)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                </div>
+                <p class="opd-dropzone-text">Drag &amp; drop payment receipt here or</p>
+                <button type="button" class="opd-dropzone-browse-btn" (click)="triggerFileInput()">
+                  Browse Receipt File (JPG, PNG, PDF)
+                </button>
+                <input
+                  #fileInput
+                  type="file"
+                  style="display: none"
+                  accept=".jpg,.jpeg,.png,.pdf"
+                  (change)="onFileSelected($event)"
+                />
+              </div>
+
+              @if (uploadError) {
+                <span class="opd-field-error">{{ uploadError }}</span>
+              }
+
+              @if (patientData.uploadedBill) {
+                <div class="opd-uploaded-file-card">
+                  <div class="opd-file-row">
+                    <span class="opd-file-check">✓ Receipt Attached:</span>
+                    <strong class="opd-file-name">{{ patientData.uploadedBill.name }}</strong>
+                    <span class="opd-file-size">({{ (patientData.uploadedBill.size / 1024 / 1024).toFixed(2) }} MB)</span>
+                  </div>
+                  <div class="opd-file-meta">
+                    <span>Uploaded at {{ patientData.uploadedBill.time }}</span>
+                    <span>Type: {{ patientData.uploadedBill.type?.toUpperCase() }}</span>
+                  </div>
+                  <div class="opd-file-actions">
+                    <button type="button" class="opd-file-btn opd-file-btn--replace" (click)="triggerFileInput()">
+                      Replace
+                    </button>
+                    <button type="button" class="opd-file-btn opd-file-btn--remove" (click)="removeFile()">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+
+  <app-uhid-scanner-modal
+    [isOpen]="isScannerOpen"
+    (close)="isScannerOpen = false"
+    (scanSuccess)="handleScanSuccess($event)"
+  ></app-uhid-scanner-modal>
+</div>

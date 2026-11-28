@@ -1,0 +1,66 @@
+.qcp-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 24px 28px;
+  background: var(--bg-main, #f8fafc);
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  position: relative;
+}
+
+.qcp-toast {
+  position: absolute;
+  top: 24px;
+  right: 28px;
+  background: #1e293b;
+  color: #ffffff;
+  padding: 12px 24px;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  font-size: 0.88rem;
+  font-weight: 500;
+  z-index: 1100;
+  animation: qcp-slide 0.3s ease;
+}
+
+@keyframes qcp-slide {
+  from { transform: translateY(-12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.qcp-error-banner {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qcp-error-retry-btn {
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.qcp-error-retry-btn:hover {
+  background: #b91c1c;
+}
+.qcp-info-text {
+  font-size: 0.8125rem;
+  color: #64748b;
+  line-height: 1.5;
+  margin: 14px 0 16px 2px;
+}

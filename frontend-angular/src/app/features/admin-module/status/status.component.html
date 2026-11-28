@@ -1,0 +1,68 @@
+<div class="st-page">
+
+  <div class="st-card">
+
+    <div class="st-card-header">
+      <h2 class="st-heading">Resource Access Requests</h2>
+    </div>
+
+    <div class="st-divider"></div>
+
+    <div class="st-table-wrapper">
+      <table class="st-table">
+        <colgroup>
+          <col class="col-reqid">
+          <col class="col-macid">
+          <col class="col-name">
+          <col class="col-request">
+          <col class="col-reason">
+          <col class="col-reqby">
+          <col class="col-reqdate">
+          <col class="col-status">
+          <col class="col-remarks">
+          <col class="col-action">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>REQ ID</th>
+            <th>MACHINE ID</th>
+            <th>NAME</th>
+            <th>REQUEST</th>
+            <th>REASON</th>
+            <th>REQUESTED BY</th>
+            <th>REQUESTED DATE</th>
+            <th>STATUS</th>
+            <th>REMARKS</th>
+            <th>ACTION</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of requests">
+            <td class="st-reqid">{{ row.reqId }}</td>
+            <td class="st-macid">{{ row.machineId }}</td>
+            <td>{{ row.name }}</td>
+            <td>{{ row.request }}</td>
+            <td>{{ row.reason }}</td>
+            <td>{{ row.requestedBy }}</td>
+            <td>{{ row.requestedDate }}</td>
+            <td>
+              <span class="st-badge" [ngClass]="badgeClass(row.status)">
+                <span class="st-badge-dot">●</span>{{ row.status }}
+              </span>
+            </td>
+            <td class="st-remarks">{{ row.remarks }}</td>
+            <td class="st-actions">
+              <ng-container *ngIf="row.status === 'Pending Approval'">
+                <button class="st-btn-approve" (click)="approve(row)">Approve</button>
+                <button class="st-btn-reject"  (click)="reject(row)">Reject</button>
+              </ng-container>
+              <span *ngIf="row.status !== 'Pending Approval'" class="st-acted">—</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+</div>

@@ -1,0 +1,211 @@
+<div class="res-page">
+
+  <!-- ── Toolbar ─────────────────────────────────── -->
+  <div class="res-toolbar">
+    <span class="res-count">{{ filtered.length }} Resources</span>
+
+    <div class="res-toolbar-right">
+      <!-- Modality filter -->
+      <div class="res-select-wrap">
+        <select class="res-select" [(ngModel)]="selectedModality">
+          <option *ngFor="let m of modalityOptions" [value]="m">{{ m }}</option>
+        </select>
+        <span class="res-select-arrow">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </span>
+      </div>
+
+      <!-- Create Resource button -->
+      <button class="res-create-btn" type="button" (click)="openCreate()">
+        + Create Resource
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Table panel ─────────────────────────────── -->
+  <div class="res-table-panel">
+    <table class="res-table">
+      <thead>
+        <tr>
+          <th class="res-th">ROOM</th>
+          <th class="res-th">MODALITY</th>
+          <th class="res-th">MACHINE ID</th>
+          <th class="res-th">MACHINE NAME</th>
+          <th class="res-th">ASSIGNED DOCTOR</th>
+          <th class="res-th">STATUS</th>
+          <th class="res-th">ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of filtered" class="res-tr">
+
+          <!-- Room — teal pill -->
+          <td class="res-td">
+            <span class="res-room-pill">{{ r.room }}</span>
+          </td>
+
+          <!-- Modality -->
+          <td class="res-td res-td-mono">{{ r.modality === 'CT' ? 'M-CT' : r.modality === 'Mammography' ? 'M-MAM' : r.modality === 'MRI' ? 'M-MRI' : r.modality === 'Ultrasound' ? 'M-USG' : 'M-XRAY' }}</td>
+
+          <!-- Machine ID -->
+          <td class="res-td res-td-mono">{{ r.machineId }}</td>
+
+          <!-- Machine Name -->
+          <td class="res-td">{{ r.machineName }}</td>
+
+          <!-- Assigned Doctor -->
+          <td class="res-td res-td-doctor">{{ r.assignedDoctor }}</td>
+
+          <!-- Status -->
+          <td class="res-td">
+            <span class="res-status" [ngClass]="statusClass(r.status)">{{ r.status }}</span>
+          </td>
+
+          <!-- Actions -->
+          <td class="res-td res-td-actions">
+            <button class="res-btn res-btn-edit"   type="button" (click)="openEdit(r)">Edit</button>
+            <button class="res-btn res-btn-assign" type="button" (click)="openAssign(r)">Assign</button>
+            <button
+              *ngIf="!r.locked"
+              class="res-btn res-btn-lock"
+              type="button"
+              (click)="toggleLock(r)"
+            >Lock</button>
+            <button
+              *ngIf="r.locked"
+              class="res-btn res-btn-unlock"
+              type="button"
+              (click)="toggleLock(r)"
+            >Unlock</button>
+          </td>
+
+        </tr>
+
+        <!-- Empty state -->
+        <tr *ngIf="filtered.length === 0">
+          <td colspan="7" class="res-empty">No resources found.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════
+     CREATE RESOURCE MODAL
+══════════════════════════════════════ -->
+<div class="res-overlay" *ngIf="showCreateModal" (click)="showCreateModal=false">
+  <div class="res-modal" (click)="$event.stopPropagation()">
+    <div class="res-modal-header">
+      <h3 class="res-modal-title">Create Resource</h3>
+      <button class="res-modal-close" type="button" (click)="showCreateModal=false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="res-modal-body">
+      <div class="res-form-group">
+        <label class="res-form-label">Room Name <span class="res-required">*</span></label>
+        <input class="res-form-input" [(ngModel)]="createForm.room" placeholder="e.g. CT Scan Room 2"/>
+      </div>
+      <div class="res-form-group">
+        <label class="res-form-label">Modality <span class="res-required">*</span></label>
+        <select class="res-form-select" [(ngModel)]="createForm.modality">
+          <option value="">Select modality</option>
+          <option *ngFor="let m of modalityList" [value]="m">{{ m }}</option>
+        </select>
+      </div>
+      <div class="res-form-group">
+        <label class="res-form-label">Machine ID <span class="res-required">*</span></label>
+        <input class="res-form-input" [(ngModel)]="createForm.machineId" placeholder="e.g. MAC-CT-2"/>
+      </div>
+      <div class="res-form-group">
+        <label class="res-form-label">Machine Name</label>
+        <input class="res-form-input" [(ngModel)]="createForm.machineName" placeholder="e.g. Philips 64 Slice CT"/>
+      </div>
+      <div class="res-form-group">
+        <label class="res-form-label">Assigned Doctor</label>
+        <select class="res-form-select" [(ngModel)]="createForm.assignedDoctor">
+          <option value="">Select doctor</option>
+          <option *ngFor="let d of doctorList" [value]="d">{{ d }}</option>
+        </select>
+      </div>
+    </div>
+    <div class="res-modal-footer">
+      <button class="res-modal-cancel" type="button" (click)="showCreateModal=false">Cancel</button>
+      <button class="res-modal-save"   type="button" (click)="saveCreate()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     EDIT RESOURCE MODAL
+══════════════════════════════════════ -->
+<div class="res-overlay" *ngIf="showEditModal" (click)="showEditModal=false">
+  <div class="res-modal" (click)="$event.stopPropagation()">
+    <div class="res-modal-header">
+      <h3 class="res-modal-title">Edit Resource</h3>
+      <button class="res-modal-close" type="button" (click)="showEditModal=false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="res-modal-body">
+      <div class="res-form-group">
+        <label class="res-form-label">Room Name</label>
+        <input class="res-form-input" [(ngModel)]="editForm.room"/>
+      </div>
+      <div class="res-form-group">
+        <label class="res-form-label">Modality</label>
+        <select class="res-form-select" [(ngModel)]="editForm.modality">
+          <option *ngFor="let m of modalityList" [value]="m">{{ m }}</option>
+        </select>
+      </div>
+      <div class="res-form-group">
+        <label class="res-form-label">Machine ID</label>
+        <input class="res-form-input" [(ngModel)]="editForm.machineId"/>
+      </div>
+      <div class="res-form-group">
+        <label class="res-form-label">Machine Name</label>
+        <input class="res-form-input" [(ngModel)]="editForm.machineName"/>
+      </div>
+      <div class="res-form-group">
+        <label class="res-form-label">Assigned Doctor</label>
+        <select class="res-form-select" [(ngModel)]="editForm.assignedDoctor">
+          <option *ngFor="let d of doctorList" [value]="d">{{ d }}</option>
+        </select>
+      </div>
+    </div>
+    <div class="res-modal-footer">
+      <button class="res-modal-cancel" type="button" (click)="showEditModal=false">Cancel</button>
+      <button class="res-modal-save"   type="button" (click)="saveEdit()">Update</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     ASSIGN DOCTOR MODAL
+══════════════════════════════════════ -->
+<div class="res-overlay" *ngIf="showAssignModal" (click)="showAssignModal=false">
+  <div class="res-modal res-modal--sm" (click)="$event.stopPropagation()">
+    <div class="res-modal-header">
+      <h3 class="res-modal-title">Assign Doctor</h3>
+      <button class="res-modal-close" type="button" (click)="showAssignModal=false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="res-modal-body">
+      <div class="res-form-group">
+        <label class="res-form-label">Select Doctor</label>
+        <select class="res-form-select" [(ngModel)]="assignDoctor">
+          <option value="">Unassigned</option>
+          <option *ngFor="let d of doctorList" [value]="d">{{ d }}</option>
+        </select>
+      </div>
+    </div>
+    <div class="res-modal-footer">
+      <button class="res-modal-cancel" type="button" (click)="showAssignModal=false">Cancel</button>
+      <button class="res-modal-save"   type="button" (click)="saveAssign()">Assign</button>
+    </div>
+  </div>
+</div>

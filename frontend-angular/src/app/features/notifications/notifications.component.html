@@ -1,0 +1,203 @@
+﻿<div class="notif-page">
+  <!-- Toast Notification -->
+  @if (toastMsg) {
+    <div class="notif-toast">{{ toastMsg }}</div>
+  }
+
+  <!-- Header Bar -->
+  <div class="notif-header">
+    <div>
+      <h2 class="notif-title">Doctor Consultation &amp; Discussion Requests</h2>
+      <p class="notif-subtitle">
+        Authenticated as <strong>{{ loggedInUser?.name || 'Doctor' }}</strong> ({{ loggedInUser?.role || 'Radiologist' }})
+      </p>
+    </div>
+
+    <div class="notif-tabs">
+      <button
+        type="button"
+        class="notif-tab"
+        [class.notif-tab--active]="activeTab === 'incoming'"
+        (click)="activeTab = 'incoming'"
+      >
+        Incoming for You ({{ pendingIncomingRequests.length }})
+      </button>
+      <button
+        type="button"
+        class="notif-tab"
+        [class.notif-tab--active]="activeTab === 'active'"
+        (click)="activeTab = 'active'"
+      >
+        Active Consultation ({{ activeConsultations.length }})
+      </button>
+      <button
+        type="button"
+        class="notif-tab"
+        [class.notif-tab--active]="activeTab === 'outgoing'"
+        (click)="activeTab = 'outgoing'"
+      >
+        Sent by You ({{ outgoingRequests.length }})
+      </button>
+      <button
+        type="button"
+        class="notif-tab"
+        [class.notif-tab--active]="activeTab === 'all'"
+        (click)="activeTab = 'all'"
+      >
+        All Requests ({{ requests.length }})
+      </button>
+    </div>
+  </div>
+
+  <!-- Active Consultation Alert Banner -->
+  @if (hasActiveConsultation && activeTab === 'incoming') {
+    <div class="notif-active-banner">
+      <div class="notif-active-banner-content">
+        <span class="notif-live-dot"></span>
+        <div>
+          <strong>Active Consultation In Progress:</strong> Currently collaborating with
+          <strong>{{ activeConsultations[0].fromDoctorName }}</strong> in
+          <strong>{{ activeConsultations[0].fromRoomName }}</strong>
+          @if (activeConsultations[0].tokenNumber && activeConsultations[0].tokenNumber !== 'N/A') {
+            (Case {{ activeConsultations[0].tokenNumber }})
+          }. You cannot accept another consultation request until this session concludes.
+        </div>
+      </div>
+      <button
+        type="button"
+        class="notif-btn-view-active"
+        (click)="activeTab = 'active'"
+      >
+        View Active Consultation &rarr;
+      </button>
+    </div>
+  }
+
+  <!-- Requests List -->
+  <div class="notif-list">
+    @if (displayedRequests.length > 0) {
+      @for (req of displayedRequests; track req.id) {
+        <div class="notif-card notif-card--{{ req.status }}">
+          <div class="notif-card-header">
+            <div class="notif-card-badge-row">
+              <span class="notif-type-tag">Expert Clinical Consultation</span>
+              <span class="notif-status-badge status--{{ req.status }}">
+                {{ req.status === 'in_consultation' ? 'IN CONSULTATION' : (req.status | uppercase) }}
+              </span>
+            </div>
+            <span class="notif-time">
+              {{ req.createdAt ? (req.createdAt | date:'short') : '' }}
+            </span>
+          </div>
+
+          <div class="notif-card-body">
+            <div class="notif-info-block">
+              <span class="notif-info-label">REQUESTING DOCTOR</span>
+              <span class="notif-info-val">
+                <strong>{{ req.fromDoctorName }}</strong>
+                @if (req.fromDoctorEmployeeId) {
+                  ({{ req.fromDoctorEmployeeId }})
+                }
+                @if (req.fromRoomName) {
+                  — Room: {{ req.fromRoomName }}
+                }
+              </span>
+            </div>
+
+            <div class="notif-info-block">
+              <span class="notif-info-label">TARGET SPECIALIST</span>
+              <span class="notif-info-val">
+                <strong>{{ req.toDoctorName }}</strong>
+                @if (req.toDoctorEmployeeId) {
+                  ({{ req.toDoctorEmployeeId }})
+                }
+              </span>
+            </div>
+
+            <div class="notif-info-block">
+              <span class="notif-info-label">PATIENT / EXAMINATION</span>
+              <span class="notif-info-val">
+                @if (req.tokenNumber && req.tokenNumber !== 'N/A') {
+                  <strong>{{ req.tokenNumber }}</strong> — {{ req.patientName }} ({{ req.protocolName || 'Scan Protocol' }})
+                } @else {
+                  <em>General Clinical Consultation (No Active Patient)</em>
+                }
+              </span>
+            </div>
+          </div>
+
+          @if (req.notes) {
+            <div class="notif-notes">
+              <span class="notif-notes-label">CLINICAL INQUIRY:</span>
+              <p class="notif-notes-text">{{ req.notes }}</p>
+            </div>
+          }
+
+          <!-- Pending Actions for Target Doctor -->
+          @if (req.status === 'pending' && (req.toDoctorId === currentDoctorDbId || req.toDoctorName?.toLowerCase() === loggedInUser?.name?.toLowerCase())) {
+            <div class="notif-card-actions">
+              <button
+                type="button"
+                class="notif-btn notif-btn--accept"
+                (click)="handleAcceptClick(req)"
+                [disabled]="hasActiveConsultation || isProcessing"
+                [title]="hasActiveConsultation ? 'You are already engaged in an active consultation' : 'Accept Consultation'"
+              >
+                {{ isProcessing ? 'Processing...' : 'Accept Consultation' }}
+              </button>
+              <button
+                type="button"
+                class="notif-btn notif-btn--decline"
+                (click)="handleRejectClick(req.id)"
+                [disabled]="isProcessing"
+              >
+                Reject
+              </button>
+            </div>
+          }
+
+          <!-- In Consultation Controls -->
+          @if (req.status === 'in_consultation') {
+            <div class="notif-consult-active-bar">
+              <div class="notif-consult-status">
+                <span class="notif-live-dot"></span>
+                <span>
+                  @if (req.toDoctorId === currentDoctorDbId) {
+                    Active clinical discussion ongoing in <strong>{{ req.fromRoomName }}</strong> with <strong>{{ req.fromDoctorName }}</strong>
+                  } @else {
+                    Active clinical discussion ongoing in <strong>{{ req.fromRoomName }}</strong> with specialist <strong>{{ req.toDoctorName }}</strong>
+                  }
+                </span>
+              </div>
+              @if (req.toDoctorId === currentDoctorDbId) {
+                <button
+                  type="button"
+                  class="notif-btn notif-btn--complete"
+                  (click)="handleCompleteClick(req)"
+                  [disabled]="isProcessing"
+                  title="Conclude and complete this clinical consultation"
+                >
+                  {{ isProcessing ? 'Completing...' : 'Complete Consultation' }}
+                </button>
+              } @else {
+                <span class="notif-in-consult-indicator">
+                  In Consultation
+                </span>
+              }
+            </div>
+          }
+        </div>
+      }
+    } @else {
+      <div class="notif-empty">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 01-3.46 0"></path>
+        </svg>
+        <p class="notif-empty-text">
+          {{ isLoading ? 'Loading consultation requests from database...' : 'No discussion requests in this view.' }}
+        </p>
+      </div>
+    }
+  </div>
+</div>

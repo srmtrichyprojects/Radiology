@@ -1,0 +1,20 @@
+{
+  "summary": {
+    "todayRegistrations": 47,
+    "emergencyRegistrations": 5,
+    "completedRegistrations": 32,
+    "totalPatients": 1284
+  },
+  "daily": [
+    { "date": "2026-07-10", "total": 47, "emergency": 5, "completed": 32, "pending": 10 },
+    { "date": "2026-07-09", "total": 52, "emergency": 3, "completed": 48, "pending": 1 },
+    { "date": "2026-07-08", "total": 41, "emergency": 7, "completed": 38, "pending": 3 },
+    { "date": "2026-07-07", "total": 55, "emergency": 4, "completed": 50, "pending": 1 },
+    { "date": "2026-07-06", "total": 38, "emergency": 2, "completed": 35, "pending": 1 },
+    { "date": "2026-07-05", "total": 60, "emergency": 8, "completed": 55, "pending": 5 },
+    { "date": "2026-07-04", "total": 44, "emergency": 1, "completed": 42, "pending": 1 },
+    { "date": "2026-07-03", "total": 36, "emergency": 3, "completed": 34, "pending": 2 },
+    { "date": "2026-07-02", "total": 49, "emergency": 6, "completed": 46, "pending": 3 },
+    { "date": "2026-07-01", "total": 51, "emergency": 4, "completed": 48, "pending": 3 }
+  ]
+}

@@ -1,0 +1,153 @@
+/* ============================================
+   ADMIN DASHBOARD PAGE
+   ============================================ */
+
+/* ---- Page Shell ---- */
+
+.admin-page {
+  min-height: 100%;
+  padding: 0;
+  background: var(--gray-light);
+  color: var(--black);
+  font-family: var(--font-family);
+}
+
+.admin-page *,
+.admin-page *::before,
+.admin-page *::after {
+  box-sizing: border-box;
+}
+
+.admin-page-inner {
+  padding: 24px 28px;
+}
+
+/* ---- Tab Panel ---- */
+
+.admin-tab-panel {
+  animation: adminFadeIn 0.2s ease;
+}
+
+@keyframes adminFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* =========================================================
+   ADMIN OPERATIONAL STATUS DASHBOARD PANEL
+   ========================================================= */
+
+.admin-operational-container {
+  width: 100%;
+  font-family: var(--font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+}
+
+.admin-operational-panel {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid rgba(23, 107, 91, 0.16);
+  padding: 26px 28px 30px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 4px 16px rgba(23, 107, 91, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+}
+
+.aop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 2px;
+}
+
+.aop-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #1e293b;
+  margin: 0;
+}
+
+.aop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.aop-metric-card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e7eee9;
+  padding: 22px 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 2px 8px rgba(23, 107, 91, 0.04);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 125px;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.aop-metric-card:hover {
+  border-color: rgba(23, 107, 91, 0.32);
+  box-shadow: 0 4px 14px rgba(23, 107, 91, 0.08), 0 1px 3px rgba(0, 0, 0, 0.03);
+  transform: translateY(-2px);
+}
+
+.aop-metric-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aop-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: -0.01em;
+}
+
+.aop-metric-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: rgba(23, 107, 91, 0.07);
+  color: var(--primary-green, #176B5B);
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.aop-icon-alert {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.aop-value {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--black, #1e293b);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  margin-top: 14px;
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width: 1024px) {
+  .aop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-page-inner {
+    padding: 16px;
+  }
+  .aop-grid {
+    grid-template-columns: 1fr;
+  }
+}

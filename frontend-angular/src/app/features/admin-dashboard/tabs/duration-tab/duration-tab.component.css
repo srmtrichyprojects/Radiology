@@ -1,0 +1,286 @@
+/* Durations Tab — Table Layout */
+
+.admin-duration-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+/* ---- Section & Title ---- */
+
+.admin-duration-section {
+  padding: 24px;
+}
+
+.admin-duration-section-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--primary-green);
+  margin-bottom: 16px;
+  border-bottom: 2px solid var(--primary-green-lighter);
+  padding-bottom: 8px;
+}
+
+/* ---- Table ---- */
+
+.admin-duration-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-duration-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-family);
+}
+
+.admin-duration-th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  padding: 10px 16px;
+  background: #F8FAFB;
+  border-bottom: 1px solid rgba(76, 175, 147, 0.15);
+  white-space: nowrap;
+}
+
+.admin-duration-th--center {
+  text-align: center;
+}
+
+.admin-duration-tr {
+  transition: background-color 150ms ease;
+}
+
+.admin-duration-tr:hover {
+  background: rgba(76, 175, 147, 0.04);
+}
+
+.admin-duration-tr:not(:last-child) .admin-duration-td {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.admin-duration-td {
+  padding: 12px 16px;
+  font-size: 14px;
+  color: #1F2937;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.admin-duration-td--name {
+  font-weight: 600;
+}
+
+.admin-duration-td--id {
+  color: #94A3B8;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.admin-duration-td--dur {
+  text-align: center;
+  font-weight: 600;
+  color: var(--primary-green);
+}
+
+.admin-duration-td--actions {
+  text-align: center;
+}
+
+/* ---- Duration Controls (reused from cards, same look) ---- */
+
+.admin-duration-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.admin-duration-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: var(--font-family);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: filter 0.15s;
+}
+
+.admin-duration-btn:hover {
+  filter: brightness(1.08);
+}
+
+.admin-duration-btn--minus {
+  background: #E6F4F1;
+  color: var(--primary-green);
+}
+
+.admin-duration-btn--plus {
+  background: var(--primary-green);
+  color: #fff;
+}
+
+.admin-duration-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1F2937;
+  min-width: 28px;
+  text-align: center;
+}
+
+/* ---- Create Modality Button ---- */
+
+.admin-duration-header-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.admin-duration-create-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-family);
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 9px 20px;
+  border-radius: var(--radius-md, 6px);
+  cursor: pointer;
+  border: none;
+  background: var(--primary-green);
+  color: #fff;
+  transition: filter 0.15s;
+}
+
+.admin-duration-create-btn:hover {
+  filter: brightness(1.08);
+}
+
+/* ---- Modal Variants ---- */
+
+.admin-modal--wide {
+  width: 500px;
+}
+
+.admin-overlay--top {
+  z-index: 1001;
+}
+
+/* ---- Required Asterisk ---- */
+
+.admin-required {
+  color: var(--red, #c62828);
+}
+
+/* ---- Input Error State ---- */
+
+.admin-input--error {
+  border-color: #ef4444;
+}
+
+.admin-duration-field-error {
+  font-size: 12px;
+  font-weight: 500;
+  color: #ef4444;
+  margin-top: 2px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* ---- Confirmation Details ---- */
+
+.admin-duration-confirm-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #F8FAFB;
+  border-radius: var(--radius-md, 6px);
+  padding: 16px;
+  border: 1px solid rgba(76, 175, 147, 0.12);
+}
+
+.admin-duration-confirm-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-duration-confirm-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.admin-duration-confirm-value {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1F2937;
+  text-align: right;
+}
+
+.admin-duration-confirm-msg {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #475467;
+  line-height: 1.5;
+}
+
+/* ---- Success Message ---- */
+
+.admin-duration-success {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  border-radius: var(--radius-md, 6px);
+  color: #15803D;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: var(--font-family);
+  animation: adminModalFadeIn 0.25s ease-out;
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width: 640px) {
+  .admin-duration-section {
+    padding: 16px;
+  }
+
+  .admin-duration-td,
+  .admin-duration-th {
+    padding: 10px 10px;
+    font-size: 12px;
+  }
+
+  .admin-duration-td--name {
+    font-size: 13px;
+  }
+
+  .admin-duration-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 16px;
+  }
+
+  .admin-duration-value {
+    font-size: 15px;
+    min-width: 22px;
+  }
+
+  .admin-duration-controls {
+    gap: 6px;
+  }
+}

@@ -1,0 +1,27 @@
+﻿<header class="dh-minimal-bar">
+  <div class="dh-status-indicator">
+    <span class="dh-live-dot"></span>
+    <span class="dh-live-text">LIVE</span>
+  </div>
+
+  <div class="dh-controls">
+    <span class="dh-time-display">{{ timeStr }}</span>
+
+    @if (!isFullScreen) {
+      <button
+        type="button"
+        class="dh-fullscreen-btn"
+        (click)="onFullscreenClick()"
+        title="Open Waiting Display in Full Screen Mode"
+      >
+        <svg class="dh-fs-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <span>Full Screen Display</span>
+      </button>
+    }
+  </div>
+</header>

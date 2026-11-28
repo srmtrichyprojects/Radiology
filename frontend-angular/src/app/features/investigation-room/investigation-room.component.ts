@@ -1,0 +1,876 @@
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Subscription } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
+import { SupabaseService } from '../../core/services/supabase.service';
+import { TokenService } from '../../core/services/token.service';
+import { calculateRoomWaitTimes } from '../../core/utils/wait-calculation.util';
+import { environment } from '../../../environments/environment';
+import { CurrentPatientComponent } from './components/current-patient/current-patient.component';
+import { UpcomingQueueComponent } from './components/upcoming-queue/upcoming-queue.component';
+import { BreakModalComponent } from './components/break-modal/break-modal.component';
+import patientsData from '../../../assets/data/patients.json';
+import modalitiesData from '../../../assets/data/modalities.json';
+
+const mockProtocolsList: Array<{ id: string; name: string }> = (modalitiesData?.modalities || []).flatMap(
+  (m: any) => m.protocols || []
+);
+
+function capitalize(str: string): string {
+  if (!str) return '';
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+function getTodayLocalDateString(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Checks whether Supabase is configured with active credentials.
+ * If pointing to placeholder endpoints, returns false to bypass failing network calls.
+ */
+function isSupabaseConfigured(): boolean {
+  const url = environment.supabaseUrl || '';
+  const key = environment.supabaseKey || '';
+  return !url.includes('placeholder') && !key.includes('placeholder') && url.startsWith('http');
+}
+
+/**
+ * Timeout wrapper for remote asynchronous requests to ensure the UI
+ * never stalls when network resolution is slow or offline.
+ */
+function withTimeout<T>(promise: any, timeoutMs: number = 1500, fallbackValue: T): Promise<T> {
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallbackValue), timeoutMs)),
+  ]).catch(() => fallbackValue);
+}
+
+const DEV_DATABASE_USERS = [
+  { id: 1, employee_id: 'EMP-001', name: 'Dr. S. Karthikeyan', role: 'Radiologist', active: true },
+  { id: 10, employee_id: 'EMP-010', name: 'Pradeep', role: 'Radiologist', active: true },
+  { id: 37, employee_id: 'EMP-037', name: 'Dr. L. Meenakshi', role: 'HOD', active: true },
+  { id: 38, employee_id: 'EMP-038', name: 'System Admin', role: 'Admin', active: true },
+];
+
+function resolveDoctorDbId(userObj: any, staffList: any[]): number | null {
+  if (!userObj) return null;
+
+  const candidateUsers = [
+    ...(staffList || []),
+    ...DEV_DATABASE_USERS.filter((devU) => !(staffList || []).some((u) => Number(u.id) === Number(devU.id))),
+  ];
+
+  if (userObj.employee_id) {
+    const match = candidateUsers.find(
+      (u) => u.employee_id && String(u.employee_id).toLowerCase() === String(userObj.employee_id).toLowerCase()
+    );
+    if (match) return match.id;
+  }
+
+  if (userObj.email) {
+    const match = candidateUsers.find(
+      (u) => u.email && u.email.toLowerCase() === userObj.email.toLowerCase()
+    );
+    if (match) return match.id;
+  }
+
+  if (userObj.id && !isNaN(Number(userObj.id))) {
+    const match = candidateUsers.find((u) => Number(u.id) === Number(userObj.id));
+    if (match) return match.id;
+  }
+
+  const nameToMatch = (userObj.name || userObj.doctorName || '').trim().toLowerCase();
+  if (nameToMatch) {
+    const cleanName = (n: string) => (n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const targetClean = cleanName(nameToMatch);
+    const match = candidateUsers.find((u) => cleanName(u.name) === targetClean);
+    if (match) return match.id;
+  }
+
+  const docIdStr = String(userObj.doctorId || userObj.userId || '');
+  const numMatch = docIdStr.match(/\d+/);
+  if (numMatch) {
+    const num = parseInt(numMatch[0], 10);
+    const match = candidateUsers.find((u) => Number(u.id) === num);
+    if (match) return match.id;
+  }
+
+  return userObj.id ? Number(userObj.id) : 1;
+}
+
+@Component({
+  selector: 'app-investigation-room',
+  standalone: true,
+  imports: [
+    CommonModule,
+    CurrentPatientComponent,
+    UpcomingQueueComponent,
+    BreakModalComponent
+  ],
+  templateUrl: './investigation-room.component.html',
+  styleUrls: ['./investigation-room.component.css']
+})
+export class InvestigationRoomComponent implements OnInit, OnDestroy {
+  private cdr = inject(ChangeDetectorRef);
+  private authService = inject(AuthService);
+  private supabase = inject(SupabaseService);
+  private tokenService = inject(TokenService);
+
+  loggedInUser: any = null;
+  assignedRoom: any = null;
+  assignedMachine: any = null;
+  isLoading: boolean = true;
+  loadError: string | null = null;
+
+  notification: string | null = null;
+  showBreakModal: boolean = false;
+  isOnBioBreak: boolean = false;
+  bioBreakSecondsLeft: number = 300;
+  bioBreakStartedAt: string | null = null;
+  resolvedDoctorDbId: number | null = null;
+  discussionRequests: any[] = [];
+
+  tokens: any[] = [];
+  selectedTokenId: any = null;
+  isMutating: boolean = false;
+
+  private authSub?: Subscription;
+  private bioBreakTimer: any = null;
+  private tokenPollTimer: any = null;
+  private toastTimer: any = null;
+
+  ngOnInit(): void {
+    this.authSub = this.authService.currentUser$.subscribe((user: any) => {
+      this.loggedInUser = user;
+      if (user) {
+        this.fetchRoomAssignment();
+      } else {
+        this.isLoading = false;
+        this.assignedRoom = null;
+        this.assignedMachine = null;
+        this.cdr.markForCheck();
+      }
+    });
+
+    this.tokenPollTimer = setInterval(() => {
+      if (this.assignedRoom?.id) {
+        this.fetchRoomTokens();
+      }
+    }, 4000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.authSub) this.authSub.unsubscribe();
+    if (this.bioBreakTimer) clearInterval(this.bioBreakTimer);
+    if (this.tokenPollTimer) clearInterval(this.tokenPollTimer);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+  }
+
+  toast(msg: string): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.notification = msg;
+    this.cdr.markForCheck();
+    this.toastTimer = setTimeout(() => {
+      this.notification = null;
+      this.cdr.markForCheck();
+    }, 4000);
+  }
+
+  /**
+   * Handles clicking the "Check Assignment" or "Retry" button.
+   * Explicitly stops event propagation and prevents navigation to guarantee
+   * the user remains on /investigation-room and does not redirect to /radiology-dashboard.
+   */
+  onCheckAssignment(event?: Event): void {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    void this.fetchRoomAssignment();
+  }
+
+  async fetchRoomAssignment(): Promise<void> {
+    if (!this.loggedInUser) {
+      this.isLoading = false;
+      this.assignedRoom = null;
+      this.assignedMachine = null;
+      this.cdr.detectChanges();
+      return;
+    }
+
+    this.isLoading = true;
+    this.loadError = null;
+    this.cdr.detectChanges();
+
+    try {
+      let resolvedAssignment: { room: any; machine: any } | null = null;
+
+      // 1. When Supabase is configured, query remote room assignment with strict timeout
+      if (isSupabaseConfigured()) {
+        try {
+          const client = this.supabase.client;
+          const staffPromise = client
+            .rpc('get_active_staff')
+            .then((r: any) => (!r.error && r.data ? r.data : []));
+
+          const staffList = await withTimeout<any[]>(staffPromise, 1500, []);
+          const doctorDbId = resolveDoctorDbId(this.loggedInUser, staffList);
+          this.resolvedDoctorDbId = doctorDbId;
+
+          if (doctorDbId) {
+            const assignPromise = client
+              .rpc('get_room_assignments')
+              .then((r: any) => (!r.error && Array.isArray(r.data) ? r.data : []));
+
+            const assignments = await withTimeout<any[]>(assignPromise, 1500, []);
+            const assignment = assignments.find((a: any) => Number(a.radiologist_id) === Number(doctorDbId));
+
+            if (assignment && assignment.room_id) {
+              const detailsPromise = Promise.all([
+                client.from('rooms').select('*').eq('id', assignment.room_id).maybeSingle(),
+                client.from('machines').select('*').eq('room', assignment.room_id).maybeSingle(),
+              ]).then(([roomRes, machRes]: [any, any]) => ({
+                room: roomRes?.data || null,
+                machine: machRes?.data || null,
+              }));
+
+              const details = await withTimeout(detailsPromise, 1500, { room: null, machine: null });
+              if (details.room) {
+                resolvedAssignment = {
+                  room: details.room,
+                  machine: details.machine || this.createDefaultMachineForRoom(details.room),
+                };
+              }
+            }
+          }
+        } catch (supaErr) {
+          console.warn('[InvestigationRoom] Supabase assignment error, using local fallback:', supaErr);
+        }
+      }
+
+      // 2. If Supabase is unconfigured or returned no assignment, resolve from mock database
+      if (!resolvedAssignment) {
+        resolvedAssignment = this.resolveMockRoomAssignment(this.loggedInUser);
+      }
+
+      if (resolvedAssignment) {
+        this.assignedRoom = resolvedAssignment.room;
+        this.assignedMachine = resolvedAssignment.machine;
+
+        if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
+          await withTimeout(this.checkActiveBioBreak(this.resolvedDoctorDbId), 800, undefined);
+          await withTimeout(this.fetchDoctorDiscussionState(this.resolvedDoctorDbId), 800, undefined);
+        }
+
+        await this.fetchRoomTokens();
+      } else {
+        // Legitimate state: Radiologist has NO assigned room
+        this.assignedRoom = null;
+        this.assignedMachine = null;
+        this.tokens = [];
+      }
+    } catch (err: any) {
+      console.error('[InvestigationRoom] Room assignment loading error:', err);
+      this.loadError = err.message || 'An error occurred loading room assignment.';
+      this.assignedRoom = null;
+      this.assignedMachine = null;
+    } finally {
+      this.isLoading = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  private resolveMockRoomAssignment(user: any): { room: any; machine: any } | null {
+    const allRooms = this.tokenService.getAllRooms();
+    const allMachines = this.tokenService.getAllMachines();
+
+    // Priority 1: User session directly defines assignedRoom (id or name)
+    if (user.assignedRoom) {
+      const room = allRooms.find(
+        (r) => r.id === user.assignedRoom || r.name?.toLowerCase() === String(user.assignedRoom).toLowerCase()
+      );
+      if (room) {
+        const machine = allMachines.find((m) => m.room === room.id) || this.createDefaultMachineForRoom(room);
+        return { room, machine };
+      }
+    }
+
+    // Priority 2: Room lists this radiologist's name
+    const docName = (user.name || user.doctorName || '').trim().toLowerCase();
+    if (docName) {
+      const matched = allRooms.find(
+        (r) => r.radiologist && (r.radiologist.toLowerCase().includes(docName) || docName.includes(r.radiologist.toLowerCase()))
+      );
+      if (matched) {
+        const machine = allMachines.find((m) => m.room === matched.id) || this.createDefaultMachineForRoom(matched);
+        return { room: matched, machine };
+      }
+    }
+
+    // Priority 3: Room assigned by doctor ID / radiologist_id
+    if (user.id) {
+      const matched = allRooms.find(
+        (r) => (r as any).radiologist_id && Number((r as any).radiologist_id) === Number(user.id)
+      );
+      if (matched) {
+        const machine = allMachines.find((m) => m.room === matched.id) || this.createDefaultMachineForRoom(matched);
+        return { room: matched, machine };
+      }
+    }
+
+    return null;
+  }
+
+  private createDefaultMachineForRoom(room: any): any {
+    return {
+      id: `MCH-${room.id.replace(/^room-/, '').toUpperCase()}`,
+      name: `${room.name} Workstation`,
+      modality: room.modality,
+      room: room.id,
+      status: 'active',
+    };
+  }
+
+  async checkActiveBioBreak(doctorDbId: number): Promise<void> {
+    try {
+      const { data: activeBreak } = await this.supabase.client.rpc('get_active_doctor_bio_break', {
+        p_doctor_id: doctorDbId,
+      });
+
+      if (activeBreak && activeBreak.started_at) {
+        const startedMs = new Date(activeBreak.started_at).getTime();
+        const elapsedSec = Math.floor((Date.now() - startedMs) / 1000);
+        const remaining = Math.max(0, 300 - elapsedSec);
+
+        if (remaining > 0) {
+          this.isOnBioBreak = true;
+          this.bioBreakStartedAt = activeBreak.started_at;
+          this.bioBreakSecondsLeft = remaining;
+          this.startBioBreakTicker();
+        } else {
+          this.isOnBioBreak = false;
+          this.bioBreakStartedAt = null;
+          this.bioBreakSecondsLeft = 300;
+        }
+      }
+      this.cdr.markForCheck();
+    } catch (err) {}
+  }
+
+  async fetchDoctorDiscussionState(doctorDbId: number): Promise<void> {
+    try {
+      const { data, error } = await this.supabase.client.rpc('get_doctor_discussion_requests', {
+        p_doctor_id: doctorDbId,
+      });
+      if (!error && Array.isArray(data)) {
+        this.discussionRequests = data;
+        this.cdr.markForCheck();
+      }
+    } catch (err) {}
+  }
+
+  async fetchRoomTokens(): Promise<void> {
+    if (!this.assignedRoom?.id) {
+      this.tokens = [];
+      this.cdr.markForCheck();
+      return;
+    }
+
+    try {
+      let data: any[] | null = null;
+      if (isSupabaseConfigured()) {
+        const currentDate = getTodayLocalDateString();
+        const tokensPromise = this.supabase.client
+          .from('tokens')
+          .select(`
+            id,
+            token_number,
+            patient_id,
+            room_id,
+            machine_id,
+            modality_id,
+            protocol_id,
+            priority,
+            status,
+            sequence_date,
+            time_started,
+            estimated_duration,
+            created_at,
+            queue_entered_at,
+            patients ( id, name, uhid ),
+            protocols ( id, name ),
+            modalities ( id, name )
+          `)
+          .eq('room_id', this.assignedRoom.id)
+          .eq('sequence_date', currentDate)
+          .in('status', ['waiting', 'called', 'active'])
+          .then((r: any) => (!r.error && r.data ? r.data : null));
+
+        data = await withTimeout<any[] | null>(tokensPromise, 1200, null);
+      }
+
+      if (!data || data.length === 0) {
+        // Fallback to TokenService
+        const allToks = this.tokenService.getAllTokens();
+        this.tokens = allToks.filter(
+          (t) =>
+            (t.room_id === this.assignedRoom.id || t.roomId === this.assignedRoom.id) &&
+            ['waiting', 'called', 'active'].includes(t.status)
+        );
+      } else {
+        this.tokens = data;
+      }
+    } catch (err) {
+      const allToks = this.tokenService.getAllTokens();
+      this.tokens = allToks.filter(
+        (t) =>
+          (t.room_id === this.assignedRoom.id || t.roomId === this.assignedRoom.id) &&
+          ['waiting', 'called', 'active'].includes(t.status)
+      );
+    } finally {
+      this.cdr.markForCheck();
+    }
+  }
+
+  get currentToken(): any {
+    if (!this.assignedRoom) return null;
+    const active = this.tokens.find((t) => t.status === 'active');
+    if (active) return active;
+    const called = this.tokens.find((t) => t.status === 'called');
+    if (called) return called;
+    return null;
+  }
+
+  get currentPatient(): any {
+    if (!this.currentToken || !this.assignedRoom) return null;
+
+    let patient = Array.isArray(this.currentToken.patients) ? this.currentToken.patients[0] : (this.currentToken.patients || this.currentToken.patient);
+    if (!patient) {
+      const pId = this.currentToken.patient_id ?? this.currentToken.patientId;
+      patient = (patientsData as any[]).find((p) => p.id === pId);
+    }
+
+    let protocol = Array.isArray(this.currentToken.protocols) ? this.currentToken.protocols[0] : (this.currentToken.protocols || this.currentToken.protocol);
+    if (!protocol) {
+      const prId = this.currentToken.protocol_id ?? this.currentToken.protocolId;
+      protocol = mockProtocolsList.find((pr) => pr.id === prId);
+    }
+
+    const room = this.assignedRoom;
+    const machine = this.assignedMachine;
+
+    const formatTime = (timeStr?: string) => {
+      if (!timeStr) return '--:--';
+      try {
+        const d = new Date(timeStr);
+        if (isNaN(d.getTime())) return timeStr;
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        return timeStr;
+      }
+    };
+
+    return {
+      id: this.currentToken.patient_id,
+      token: this.currentToken.token_number || this.currentToken.tokenNumber,
+      name: patient?.name || 'Unknown Patient',
+      uhid: patient?.uhid || 'UHID-2024-XXX',
+      room: room.name,
+      machine: machine?.name || `${room.name} Workstation`,
+      protocol: protocol?.name || 'Scan Protocol',
+      status: this.currentToken.status === 'active' ? 'Active' : 'Called',
+      timeStarted: formatTime(this.currentToken.time_started || this.currentToken.timeStarted),
+      estimatedDuration: this.currentToken.estimated_duration ? `${this.currentToken.estimated_duration} min` : '30 min',
+    };
+  }
+
+  get queueData(): any[] {
+    if (!this.assignedRoom) return [];
+
+    const upcoming = this.tokens.filter(
+      (t) => t.status === 'waiting' || t.status === 'called'
+    );
+
+    const waitMap = calculateRoomWaitTimes(this.tokens);
+    const PRIORITY_ORDER: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
+
+    const sorted = [...upcoming].sort((a, b) => {
+      if (a.status === 'called' && b.status !== 'called') return -1;
+      if (b.status === 'called' && a.status !== 'called') return 1;
+
+      const pa = PRIORITY_ORDER[a.priority] ?? 3;
+      const pb = PRIORITY_ORDER[b.priority] ?? 3;
+      if (pa !== pb) return pa - pb;
+
+      const timeA = a.queue_entered_at
+        ? new Date(a.queue_entered_at).getTime()
+        : (a.created_at ? new Date(a.created_at).getTime() : 0);
+      const timeB = b.queue_entered_at
+        ? new Date(b.queue_entered_at).getTime()
+        : (b.created_at ? new Date(b.created_at).getTime() : 0);
+
+      return timeA - timeB;
+    });
+
+    return sorted.map((token, index) => {
+      let patient = Array.isArray(token.patients) ? token.patients[0] : (token.patients || token.patient);
+      if (!patient) {
+        const pId = token.patient_id ?? token.patientId;
+        patient = (patientsData as any[]).find((p) => p.id === pId);
+      }
+
+      let protocol = Array.isArray(token.protocols) ? token.protocols[0] : (token.protocols || token.protocol);
+      if (!protocol) {
+        const prId = token.protocol_id ?? token.protocolId;
+        protocol = mockProtocolsList.find((pr) => pr.id === prId);
+      }
+
+      const waitInfo = waitMap.get(token.id);
+
+      return {
+        id: token.id,
+        position: index + 1,
+        token: token.token_number || token.tokenNumber,
+        patient: patient?.name || 'Unknown Patient',
+        protocol: protocol?.name || 'Scan Protocol',
+        estimatedWait: waitInfo?.wait || (index === 0 ? 'Next' : '~15 min'),
+        priority: token.priority || 'P3',
+        status: capitalize(token.status),
+      };
+    });
+  }
+
+  get hasWaitingPatients(): boolean {
+    return this.tokens.some((t) => t.status === 'waiting');
+  }
+
+  get buttonDisabled(): { call: boolean; start: boolean; complete: boolean; noShow: boolean } {
+    if (this.isMutating) {
+      return { call: true, start: true, complete: true, noShow: true };
+    }
+
+    if (!this.currentToken) {
+      return { call: !this.hasWaitingPatients, start: true, complete: true, noShow: true };
+    }
+
+    if (this.currentToken.status === 'called') {
+      return { call: true, start: false, complete: true, noShow: false };
+    }
+
+    if (this.currentToken.status === 'active') {
+      return { call: true, start: true, complete: false, noShow: true };
+    }
+
+    return { call: !this.hasWaitingPatients, start: true, complete: true, noShow: true };
+  }
+
+  get hasPendingOutgoingDiscussion(): boolean {
+    if (!this.resolvedDoctorDbId || !Array.isArray(this.discussionRequests)) return false;
+    return this.discussionRequests.some(
+      (req) => Number(req.fromDoctorId) === Number(this.resolvedDoctorDbId) && req.status === 'pending'
+    );
+  }
+
+  get hasActiveDiscussion(): boolean {
+    if (!this.resolvedDoctorDbId || !Array.isArray(this.discussionRequests)) return false;
+    return this.discussionRequests.some(
+      (req) =>
+        (Number(req.fromDoctorId) === Number(this.resolvedDoctorDbId) ||
+          Number(req.toDoctorId) === Number(this.resolvedDoctorDbId)) &&
+        (req.status === 'accepted' || req.status === 'in_consultation')
+    );
+  }
+
+  get expertDiscussionDisabled(): boolean {
+    return this.hasPendingOutgoingDiscussion || this.hasActiveDiscussion;
+  }
+
+  get expertDiscussionDisabledReason(): string {
+    if (this.hasPendingOutgoingDiscussion) {
+      return "Expert Discussion request pending. Please wait for specialist's response.";
+    }
+    if (this.hasActiveDiscussion) {
+      return "You are currently in an Expert Discussion.";
+    }
+    return '';
+  }
+
+  private startBioBreakTicker(): void {
+    if (this.bioBreakTimer) clearInterval(this.bioBreakTimer);
+
+    this.bioBreakTimer = setInterval(async () => {
+      if (!this.bioBreakStartedAt) return;
+      const startMs = new Date(this.bioBreakStartedAt).getTime();
+      const elapsedSec = Math.floor((Date.now() - startMs) / 1000);
+      const remaining = 300 - elapsedSec;
+
+      if (remaining <= 0) {
+        clearInterval(this.bioBreakTimer);
+        this.isOnBioBreak = false;
+        this.bioBreakStartedAt = null;
+        this.bioBreakSecondsLeft = 300;
+
+        if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
+          try {
+            await withTimeout<any>(
+              this.supabase.client.rpc('end_doctor_bio_break', {
+                p_doctor_id: this.resolvedDoctorDbId,
+              }),
+              1000,
+              null
+            );
+          } catch (e) {}
+        }
+
+        this.toast('Bio break ended. Welcome back to active scanning.');
+      } else {
+        this.bioBreakSecondsLeft = remaining;
+      }
+      this.cdr.markForCheck();
+    }, 1000);
+  }
+
+  async handleCallPatient(): Promise<void> {
+    if (!this.assignedRoom?.id) return;
+
+    const activeToken = this.tokens.find((t) => t.status === 'active');
+    if (activeToken) {
+      this.toast('Cannot call patient: A scan is currently in progress.');
+      return;
+    }
+
+    const calledToken = this.tokens.find((t) => t.status === 'called');
+    if (calledToken) {
+      this.toast(`Patient ${calledToken.token_number || calledToken.tokenNumber} is already called.`);
+      return;
+    }
+
+    let targetToken = null;
+    if (this.selectedTokenId) {
+      targetToken = this.tokens.find(
+        (t) => t.id === this.selectedTokenId && t.status === 'waiting'
+      );
+    }
+
+    if (!targetToken) {
+      const waitingTokens = this.tokens.filter((t) => t.status === 'waiting');
+      if (waitingTokens.length === 0) {
+        this.toast('No waiting patients available in queue.');
+        return;
+      }
+
+      const PRIORITY_ORDER: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
+      const sortedWaiting = [...waitingTokens].sort((a, b) => {
+        const pa = PRIORITY_ORDER[a.priority] ?? 3;
+        const pb = PRIORITY_ORDER[b.priority] ?? 3;
+        if (pa !== pb) return pa - pb;
+        const timeA = new Date(a.queue_entered_at || a.created_at || 0).getTime();
+        const timeB = new Date(b.queue_entered_at || b.created_at || 0).getTime();
+        return timeA - timeB;
+      });
+
+      targetToken = sortedWaiting[0];
+    }
+
+    if (!targetToken) return;
+
+    try {
+      this.isMutating = true;
+      let remoteSuccess = false;
+
+      if (isSupabaseConfigured()) {
+        const { error } = await withTimeout<any>(
+          this.supabase.client.rpc('call_radiology_patient', {
+            p_token_id: targetToken.id,
+          }),
+          1500,
+          { error: new Error('timeout') }
+        );
+        remoteSuccess = !error;
+      }
+
+      if (!remoteSuccess) {
+        this.tokenService.callPatient(targetToken.id, this.assignedRoom?.id || 'room-xray201');
+      }
+
+      this.selectedTokenId = null;
+      await this.fetchRoomTokens();
+      const patName = targetToken.patients?.name || targetToken.token_number || targetToken.tokenNumber;
+      this.toast(`Patient ${patName} called.`);
+    } catch (err: any) {
+      this.tokenService.callPatient(targetToken.id, this.assignedRoom?.id || 'room-xray201');
+      await this.fetchRoomTokens();
+      this.toast('Patient called.');
+    } finally {
+      this.isMutating = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  async handleStartScan(): Promise<void> {
+    if (!this.currentToken || this.currentToken.status !== 'called') return;
+
+    try {
+      this.isMutating = true;
+      let remoteSuccess = false;
+
+      if (isSupabaseConfigured()) {
+        const { error } = await withTimeout<any>(
+          this.supabase.client.rpc('start_radiology_scan', {
+            p_token_id: this.currentToken.id,
+          }),
+          1500,
+          { error: new Error('timeout') }
+        );
+        remoteSuccess = !error;
+      }
+
+      if (!remoteSuccess) {
+        this.tokenService.startScan(this.currentToken.id);
+      }
+
+      await this.fetchRoomTokens();
+      this.toast(`Scan started for ${this.currentPatient?.name || this.currentToken.token_number || this.currentToken.tokenNumber}.`);
+    } catch (err) {
+      this.tokenService.startScan(this.currentToken.id);
+      await this.fetchRoomTokens();
+      this.toast('Scan started.');
+    } finally {
+      this.isMutating = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  async handleCompleteScan(): Promise<void> {
+    if (!this.currentToken || this.currentToken.status !== 'active') return;
+
+    try {
+      this.isMutating = true;
+      let remoteSuccess = false;
+
+      if (isSupabaseConfigured()) {
+        const { error } = await withTimeout<any>(
+          this.supabase.client.rpc('complete_radiology_scan', {
+            p_token_id: this.currentToken.id,
+          }),
+          1500,
+          { error: new Error('timeout') }
+        );
+        remoteSuccess = !error;
+      }
+
+      if (!remoteSuccess) {
+        this.tokenService.completeScan(this.currentToken.id);
+      }
+
+      await this.fetchRoomTokens();
+      this.toast('Scan completed successfully.');
+    } catch (err) {
+      this.tokenService.completeScan(this.currentToken.id);
+      await this.fetchRoomTokens();
+      this.toast('Scan completed.');
+    } finally {
+      this.isMutating = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  async handleNoShow(): Promise<void> {
+    if (!this.currentToken || this.currentToken.status !== 'called') return;
+
+    try {
+      this.isMutating = true;
+      let remoteSuccess = false;
+
+      if (isSupabaseConfigured()) {
+        const { error } = await withTimeout<any>(
+          this.supabase.client.rpc('no_show_radiology_patient', {
+            p_token_id: this.currentToken.id,
+          }),
+          1500,
+          { error: new Error('timeout') }
+        );
+        remoteSuccess = !error;
+      }
+
+      if (!remoteSuccess) {
+        this.tokenService.markNoShow(this.currentToken.id);
+      }
+
+      await this.fetchRoomTokens();
+      this.toast('Token marked as No Show.');
+    } catch (err) {
+      this.tokenService.markNoShow(this.currentToken.id);
+      await this.fetchRoomTokens();
+      this.toast('Token marked as No Show.');
+    } finally {
+      this.isMutating = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  async handleStartBioBreak(): Promise<void> {
+    if (!this.assignedRoom) return;
+
+    const activeToken = this.tokens.find((t) => t.status === 'active');
+    const activeTokenId = activeToken ? activeToken.id : null;
+
+    try {
+      if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
+        const result = await withTimeout<any>(
+          this.supabase.client.rpc('start_doctor_bio_break', {
+            p_doctor_id: this.resolvedDoctorDbId,
+            p_room_id: this.assignedRoom.id,
+            p_token_id: activeTokenId,
+          }),
+          1500,
+          { data: null }
+        );
+
+        const startedAt = result?.data?.break?.started_at || new Date().toISOString();
+        this.bioBreakStartedAt = startedAt;
+      } else {
+        this.bioBreakStartedAt = new Date().toISOString();
+      }
+
+      this.isOnBioBreak = true;
+      this.bioBreakSecondsLeft = 300;
+      this.startBioBreakTicker();
+      this.toast('Bio break started (5-minute countdown).');
+    } catch (err) {
+      this.isOnBioBreak = true;
+      this.bioBreakStartedAt = new Date().toISOString();
+      this.bioBreakSecondsLeft = 300;
+      this.startBioBreakTicker();
+      this.toast('Bio break started.');
+    } finally {
+      this.cdr.markForCheck();
+    }
+  }
+
+  async handleEndBioBreak(): Promise<void> {
+    if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
+      try {
+        await withTimeout<any>(
+          this.supabase.client.rpc('end_doctor_bio_break', {
+            p_doctor_id: this.resolvedDoctorDbId,
+          }),
+          1000,
+          null
+        );
+      } catch (e) {}
+    }
+
+    if (this.bioBreakTimer) clearInterval(this.bioBreakTimer);
+    this.isOnBioBreak = false;
+    this.bioBreakStartedAt = null;
+    this.bioBreakSecondsLeft = 300;
+    this.toast('Bio break ended. Welcome back to active scanning.');
+    this.cdr.markForCheck();
+  }
+}

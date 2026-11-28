@@ -1,0 +1,77 @@
+<div class="landing-page">
+  <header class="landing-header">
+    <div class="header-container">
+      <a class="brand" routerLink="/" aria-label="Trichy SRM Medical College home">
+        <img
+          src="assets/images/hospital-logo.png"
+          alt="Trichy SRM Medical College logo"
+          class="hospital-logo"
+        />
+        <span class="hospital-info">
+          <span class="hospital-name">TRICHY SRM MEDICAL COLLEGE</span>
+          <span class="hospital-subtitle">Hospital &amp; Research Centre</span>
+        </span>
+      </a>
+
+      <button class="staff-login header-login" type="button" (click)="onStaffLogin()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 17l5-5-5-5M15 12H3"></path>
+          <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"></path>
+        </svg>
+        <span>Staff Login</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="landing-main">
+    <div class="main-container">
+      <section class="content-left">
+        <div class="hospital-badge">
+          Trichy SRM Medical College Hospital &amp; Research Centre
+        </div>
+
+        <h1 class="main-heading">
+          Radiology Queue<br />
+          Management System
+        </h1>
+
+        <p class="main-description">
+          Department of Radiology &amp; Imaging Sciences. Next-generation
+          clinical workflow, intelligent patient queue telemetry, and
+          automated modality coordination.
+        </p>
+
+        <button class="staff-login cta-login" type="button" (click)="onStaffLogin()">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 17l5-5-5-5M15 12H3"></path>
+            <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"></path>
+          </svg>
+          <span>Staff Login</span>
+        </button>
+
+        <div class="feature-list" aria-label="System features">
+          <span class="feature-pill">Real-Time Queue Telemetry</span>
+          <span class="feature-pill">5 Diagnostic Suites</span>
+          <span class="feature-pill">Audited Clinical Workflow</span>
+        </div>
+      </section>
+
+      <section class="content-right" aria-label="Radiology department image">
+        <div class="radiology-image-frame">
+          <img
+            src="assets/images/radiology-room.jpg"
+            alt="Radiology imaging and diagnostic command centre"
+            class="radiology-image"
+          />
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="landing-footer">
+    <p>
+      © 2026 <strong>Trichy SRM Medical College Hospital &amp; Research Centre</strong>.
+      All rights reserved.
+    </p>
+  </footer>
+</div>

@@ -1,0 +1,13 @@
+@if (room) {
+  <section class="ra-display">
+    <div class="ra-main-card">
+      <div class="ra-idle-container">
+        <div class="ra-status-badge">PLEASE WAIT</div>
+        <div class="ra-idle-text">The next patient will be called shortly.</div>
+        @if (roomName) {
+          <div class="ra-room-name">{{ roomName }}</div>
+        }
+      </div>
+    </div>
+  </section>
+}

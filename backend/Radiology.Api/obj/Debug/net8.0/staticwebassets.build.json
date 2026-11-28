@@ -1,0 +1,11 @@
+{
+  "Version": 1,
+  "Hash": "2aSltibHnEZ+KusqfdCiBCoug9CthhSESNW1+kSAFuk=",
+  "Source": "Radiology.Api",
+  "BasePath": "_content/Radiology.Api",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": []
+}

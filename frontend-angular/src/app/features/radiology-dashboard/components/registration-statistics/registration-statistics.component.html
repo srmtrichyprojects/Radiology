@@ -1,0 +1,292 @@
+<div class="rs-wrap">
+  <!-- Top 4 KPI Metrics Grid -->
+  <div class="rs-kpi-grid">
+    <!-- Card 1: Total Registrations (with green border accent) -->
+    <div class="rs-kpi-card rs-card-accent">
+      <span class="rs-kpi-label">TOTAL REGISTRATIONS</span>
+      <span class="rs-kpi-value">{{ totals.total }}</span>
+      <span class="rs-kpi-desc">All registered patients</span>
+    </div>
+
+    <!-- Card 2: Completed -->
+    <div class="rs-kpi-card">
+      <span class="rs-kpi-label">COMPLETED</span>
+      <span class="rs-kpi-value rs-val-completed">{{ totals.completed }}</span>
+      <span class="rs-kpi-desc">{{ totals.completedPercent }}% completion rate</span>
+    </div>
+
+    <!-- Card 3: Emergency Cases -->
+    <div class="rs-kpi-card">
+      <span class="rs-kpi-label rs-label-emergency">EMERGENCY CASES</span>
+      <span class="rs-kpi-value rs-val-emergency">{{ totals.emergency }}</span>
+      <span class="rs-kpi-desc">{{ totals.emergencyPercent }}% of total volume</span>
+    </div>
+
+    <!-- Card 4: No-Shows -->
+    <div class="rs-kpi-card">
+      <span class="rs-kpi-label">NO-SHOWS</span>
+      <span class="rs-kpi-value rs-val-noshow">{{ totals.noshow }}</span>
+      <span class="rs-kpi-desc">{{ totals.noshowPercent }}% missed appointments</span>
+    </div>
+  </div>
+
+  <!-- Visual Analytics Chart Panel -->
+  <div class="rs-analytics-panel">
+    <!-- Registration Breakdown Donut Chart -->
+    <div class="rs-analytics-card rs-analytics-donut-card">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h3 class="rs-chart-title">REGISTRATION BREAKDOWN</h3>
+        @if (loading) {
+          <span style="font-size: 11px; color: var(--gray-text, #64748b); font-weight: 500;">
+            Loading...
+          </span>
+        }
+      </div>
+
+      <div class="rs-donut-container">
+        <svg width="150" height="150" viewBox="0 0 100 100" class="rs-donut-chart">
+          <!-- Base Track Circle -->
+          <circle
+            cx="50"
+            cy="50"
+            [attr.r]="radius"
+            fill="transparent"
+            stroke="var(--gray-light, #f1f5f9)"
+            stroke-width="10"
+          />
+          @if (totals.total > 0) {
+            <!-- Completed Segment (SRM Green) -->
+            @if (completedDash > 0) {
+              <circle
+                cx="50"
+                cy="50"
+                [attr.r]="radius"
+                fill="transparent"
+                stroke="var(--primary-green, #005f59)"
+                stroke-width="10"
+                [attr.stroke-dasharray]="completedDash + ' ' + circumference"
+                stroke-dashoffset="0"
+                transform="rotate(-90 50 50)"
+                class="rs-donut-slice"
+              />
+            }
+            <!-- Emergency Segment (Red) -->
+            @if (emergencyDash > 0) {
+              <circle
+                cx="50"
+                cy="50"
+                [attr.r]="radius"
+                fill="transparent"
+                stroke="var(--red, #dc2626)"
+                stroke-width="10"
+                [attr.stroke-dasharray]="emergencyDash + ' ' + circumference"
+                [attr.stroke-dashoffset]="emergencyOffset"
+                transform="rotate(-90 50 50)"
+                class="rs-donut-slice"
+              />
+            }
+            <!-- No-Show Segment (Yellow/Amber) -->
+            @if (noshowDash > 0) {
+              <circle
+                cx="50"
+                cy="50"
+                [attr.r]="radius"
+                fill="transparent"
+                stroke="#EAB308"
+                stroke-width="10"
+                [attr.stroke-dasharray]="noshowDash + ' ' + circumference"
+                [attr.stroke-dashoffset]="noshowOffset"
+                transform="rotate(-90 50 50)"
+                class="rs-donut-slice"
+              />
+            }
+          }
+          <text x="50" y="47" text-anchor="middle" class="rs-donut-val">
+            {{ totals.total }}
+          </text>
+          <text x="50" y="63" text-anchor="middle" class="rs-donut-lbl">
+            TOTAL
+          </text>
+        </svg>
+
+        <!-- Donut Legend -->
+        <div class="rs-donut-legend">
+          <div class="rs-legend-item">
+            <span class="rs-legend-dot" style="background-color: var(--primary-green, #005f59);"></span>
+            <div class="rs-legend-info">
+              <span class="rs-legend-label">COMPLETED</span>
+              <span class="rs-legend-value">
+                {{ totals.completed }} ({{ totals.completedPercent }}%)
+              </span>
+            </div>
+          </div>
+          <div class="rs-legend-item">
+            <span class="rs-legend-dot" style="background-color: var(--red, #dc2626);"></span>
+            <div class="rs-legend-info">
+              <span class="rs-legend-label">EMERGENCY</span>
+              <span class="rs-legend-value">
+                {{ totals.emergency }} ({{ totals.emergencyPercent }}%)
+              </span>
+            </div>
+          </div>
+          <div class="rs-legend-item">
+            <span class="rs-legend-dot" style="background-color: #EAB308;"></span>
+            <div class="rs-legend-info">
+              <span class="rs-legend-label">NO-SHOW</span>
+              <span class="rs-legend-value">
+                {{ totals.noshow }} ({{ totals.noshowPercent }}%)
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Registration Trend Line Graph -->
+    <div class="rs-analytics-card rs-analytics-trend-card">
+      <h3 class="rs-chart-title">DAILY REGISTRATION TREND</h3>
+      <div class="rs-trend-container">
+        @if (points.length > 0) {
+          <svg viewBox="0 0 400 200" class="rs-trend-chart">
+            <defs>
+              <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--primary-green, #005f59)" stop-opacity="0.25" />
+                <stop offset="100%" stop-color="var(--primary-green, #005f59)" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+
+            <!-- Y-axis gridlines -->
+            @for (tick of yTicks; track tick.y) {
+              <g>
+                <line x1="40" [attr.y1]="tick.y" x2="380" [attr.y2]="tick.y" class="rs-trend-gridline" />
+                <text x="32" [attr.y]="tick.y + 4" text-anchor="end" class="rs-trend-axis-lbl">
+                  {{ tick.value }}
+                </text>
+              </g>
+            }
+
+            <!-- Gradient Fill under the trend line -->
+            @if (points.length > 1 && areaPath) {
+              <path [attr.d]="areaPath" fill="url(#trendGrad)" />
+            }
+
+            <!-- Primary Trend Polyline -->
+            @if (points.length > 1 && trendPath) {
+              <polyline
+                fill="none"
+                stroke="var(--primary-green, #005f59)"
+                stroke-width="3"
+                [attr.points]="trendPath"
+              />
+            }
+
+            <!-- Interactive Points -->
+            @for (p of points; track p.label) {
+              <g class="rs-trend-point-group">
+                <circle [attr.cx]="p.x" [attr.cy]="p.y" r="5" class="rs-trend-point-outer" />
+                <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3" class="rs-trend-point-inner" />
+
+                <!-- Hover Tooltip Box -->
+                <g class="rs-trend-tooltip">
+                  <rect
+                    [attr.x]="p.x - 22"
+                    [attr.y]="p.y - 28"
+                    width="44"
+                    height="20"
+                    rx="4"
+                    class="rs-trend-tooltip-bg"
+                  />
+                  <text [attr.x]="p.x" [attr.y]="p.y - 14" text-anchor="middle" class="rs-trend-tooltip-text">
+                    {{ p.value }}
+                  </text>
+                </g>
+              </g>
+            }
+
+            <!-- X-axis labels -->
+            @for (p of points; track p.label) {
+              <text
+                [attr.x]="p.x"
+                y="180"
+                text-anchor="middle"
+                class="rs-trend-axis-lbl rs-trend-axis-lbl-x"
+              >
+                {{ formatDate(p.label, false) }}
+              </text>
+            }
+          </svg>
+        } @else {
+          <div class="rs-no-data">No registration data found in this range.</div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Registration Data Grid Table Section -->
+  <div class="rs-table-section">
+    <div class="rs-table-header">
+      <div>
+        <h2 class="rs-table-title">Registration Data</h2>
+        <div style="font-size: 13px; color: var(--gray-text, #64748b); margin-top: 4px;">
+          Showing {{ dailyRows.length }} active day{{ dailyRows.length === 1 ? '' : 's' }} ({{ formatDate(fromDate) }} to {{ formatDate(toDate) }})
+        </div>
+      </div>
+
+      <!-- Date Picker Range Selectors -->
+      <div class="rs-date-picker-group">
+        <div class="rs-date-input-wrap">
+          <span class="rs-date-label">From:</span>
+          <input
+            class="rs-date-input"
+            type="date"
+            [(ngModel)]="fromDate"
+            (change)="onDateChange()"
+          />
+        </div>
+        <div class="rs-date-input-wrap">
+          <span class="rs-date-label">To:</span>
+          <input
+            class="rs-date-input"
+            type="date"
+            [(ngModel)]="toDate"
+            (change)="onDateChange()"
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="rs-table-wrap">
+      <table class="rs-table">
+        <thead>
+          <tr>
+            <th>DATE</th>
+            <th>TOTAL</th>
+            <th>EMERGENCY</th>
+            <th>COMPLETED</th>
+            <th>NO-SHOW</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of dailyRows; track row.date) {
+            <tr>
+              <td class="rs-td-date">{{ formatDate(row.date) }}</td>
+              <td class="rs-td-bold">{{ row.total }}</td>
+              <td>
+                <span class="rs-emergency-badge">{{ row.emergency }}</span>
+              </td>
+              <td>{{ row.completed }}</td>
+              <td>{{ row.noshow }}</td>
+            </tr>
+          }
+          @if (dailyRows.length === 0) {
+            <tr>
+              <td colspan="5" class="rs-td-empty">
+                No records found for the selected range.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

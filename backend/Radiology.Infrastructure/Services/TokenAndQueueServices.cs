@@ -1,0 +1,520 @@
+using Microsoft.EntityFrameworkCore;
+using Radiology.Application.Common;
+using Radiology.Application.DTOs;
+using Radiology.Application.Interfaces;
+using Radiology.Domain.Entities;
+using Radiology.Domain.Enums;
+using Radiology.Infrastructure.Data;
+
+namespace Radiology.Infrastructure.Services;
+
+public class TokenService : ITokenService
+{
+    private readonly RadiologyDbContext _db;
+
+    public TokenService(RadiologyDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> GetAllTokensAsync(string? date = null, string? roomId = null, string? status = null)
+    {
+        var query = _db.Tokens
+            .Include(t => t.Patient)
+            .Include(t => t.Room)
+            .Include(t => t.Machine)
+            .AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(date))
+        {
+            query = query.Where(t => t.SequenceDate == date);
+        }
+
+        if (!string.IsNullOrWhiteSpace(roomId) && roomId != "all")
+        {
+            query = query.Where(t => t.RoomId == roomId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && status != "all")
+        {
+            var stLower = status.ToLower();
+            query = query.Where(t => t.Status.ToString().ToLower() == stLower);
+        }
+
+        var tokens = await query.OrderByDescending(t => t.CreatedAt).ToListAsync();
+        var dtos = tokens.Select(MapToDto).ToList();
+        return ApiResponse<List<TokenDto>>.Ok(dtos);
+    }
+
+    public async Task<ApiResponse<TokenDto>> GetTokenByIdAsync(string id)
+    {
+        var token = await _db.Tokens
+            .Include(t => t.Patient)
+            .Include(t => t.Room)
+            .Include(t => t.Machine)
+            .FirstOrDefaultAsync(t => t.Id == id);
+
+        if (token == null)
+        {
+            return ApiResponse<TokenDto>.Fail("Token not found.");
+        }
+
+        return ApiResponse<TokenDto>.Ok(MapToDto(token));
+    }
+
+    public async Task<ApiResponse<TokenDto>> GetTokenByNumberAsync(string tokenNumber)
+    {
+        var clean = tokenNumber.Trim().ToLower();
+        var token = await _db.Tokens
+            .Include(t => t.Patient)
+            .Include(t => t.Room)
+            .Include(t => t.Machine)
+            .FirstOrDefaultAsync(t => t.TokenNumber.ToLower() == clean);
+
+        if (token == null)
+        {
+            return ApiResponse<TokenDto>.Fail("Token not found.");
+        }
+
+        return ApiResponse<TokenDto>.Ok(MapToDto(token));
+    }
+
+    public async Task<ApiResponse<TokenDto>> GenerateTokenAsync(GenerateTokenRequestDto request)
+    {
+        if (string.IsNullOrWhiteSpace(request.PatientName))
+        {
+            return ApiResponse<TokenDto>.Fail("Patient name is required.");
+        }
+
+        // 1. Resolve or create Patient
+        Patient? patient = null;
+        if (!string.IsNullOrWhiteSpace(request.Uhid))
+        {
+            patient = await _db.Patients.FirstOrDefaultAsync(p => p.Uhid.ToLower() == request.Uhid.Trim().ToLower());
+        }
+
+        if (patient == null)
+        {
+            var uhid = !string.IsNullOrWhiteSpace(request.Uhid)
+                ? request.Uhid.Trim()
+                : $"UHID-{DateTime.UtcNow.Year}-{new Random().Next(100, 999)}";
+
+            patient = new Patient
+            {
+                Uhid = uhid,
+                Name = request.PatientName.Trim(),
+                Age = request.Age,
+                Gender = request.Gender,
+                Mobile = request.Mobile,
+                Email = request.Email,
+                PatientSource = string.IsNullOrWhiteSpace(request.PatientSource) ? "Outpatient (OP)" : request.PatientSource,
+                Mobility = string.IsNullOrWhiteSpace(request.Mobility) ? "Ambulatory" : request.Mobility,
+                ReferringDoctor = request.ReferringDoctor,
+                ClinicalNotes = request.ClinicalNotes,
+                CreatedAt = DateTime.UtcNow
+            };
+            _db.Patients.Add(patient);
+            await _db.SaveChangesAsync();
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(request.PatientSource)) patient.PatientSource = request.PatientSource;
+            if (!string.IsNullOrWhiteSpace(request.Mobility)) patient.Mobility = request.Mobility;
+            await _db.SaveChangesAsync();
+        }
+
+        // 2. Resolve Room and Machine for Modality
+        var modalityLower = request.ModalityId.Trim().ToLower();
+        var matchedRoom = await _db.Rooms
+            .FirstOrDefaultAsync(r => r.Modality.ToLower() == modalityLower ||
+                                      (modalityLower.Contains("mam") && r.Modality.ToLower().Contains("mam")) ||
+                                      (modalityLower.Contains("usg") && r.Modality.ToLower().Contains("ultrasound")) ||
+                                      (modalityLower.Contains("xray") && r.Modality.ToLower().Contains("xray")));
+
+        var matchedMachine = matchedRoom != null
+            ? await _db.Machines.FirstOrDefaultAsync(m => m.AssignedRoomId == matchedRoom.Id || m.Room == matchedRoom.Id || m.Room == matchedRoom.Name)
+            : await _db.Machines.FirstOrDefaultAsync(m => m.Modality.ToLower() == modalityLower);
+
+        // 3. Resolve Protocol
+        var protocol = await _db.ScanProtocols.FindAsync(request.ProtocolId);
+
+        // 4. Generate Token Number (e.g. MAM-003, CT-001)
+        string prefix = modalityLower switch
+        {
+            "mammogram" or "mammography" or "mam" => "MAM",
+            "ct" or "ct scan" or "ctscan" => "CT",
+            "mri" => "MRI",
+            "ultrasound" or "usg" => "USG",
+            "xray" or "x-ray" => "XR",
+            _ => (request.ModalityId.Length >= 3 ? request.ModalityId.Substring(0, 3) : request.ModalityId).ToUpper()
+        };
+
+        var now = DateTime.UtcNow;
+        var todayStr = now.ToString("yyyy-MM-dd");
+        var existingCount = await _db.Tokens
+            .CountAsync(t => t.TokenNumber.StartsWith(prefix + "-") && t.SequenceDate == todayStr);
+
+        int nextSeq = existingCount + 1;
+        var tokenNum = $"{prefix}-{nextSeq:D3}";
+        while (await _db.Tokens.AnyAsync(t => t.TokenNumber == tokenNum))
+        {
+            nextSeq++;
+            tokenNum = $"{prefix}-{nextSeq:D3}";
+        }
+
+        var isScheduled = request.Priority?.ToUpper() == "P4";
+        var status = isScheduled ? TokenStatus.Scheduled : TokenStatus.Waiting;
+
+        DateTime? scheduledDateVal = null;
+        if (!string.IsNullOrWhiteSpace(request.ScheduledDate) && DateTime.TryParse(request.ScheduledDate, out var parsedSched))
+        {
+            scheduledDateVal = DateTime.SpecifyKind(parsedSched, DateTimeKind.Utc);
+        }
+
+        var token = new Token
+        {
+            Id = $"tok-{Guid.NewGuid():N}".Substring(0, 8),
+            TokenNumber = tokenNum,
+            PatientId = patient.Id,
+            RoomId = matchedRoom?.Id,
+            MachineId = matchedMachine?.Id,
+            ModalityId = request.ModalityId,
+            ProtocolId = request.ProtocolId,
+            DoctorId = matchedRoom?.Radiologist ?? "DOC001",
+            Priority = ParsePriority(request.Priority),
+            Status = status,
+            EstimatedWait = isScheduled ? "Scheduled" : "15 min",
+            ScheduledDate = scheduledDateVal,
+            SequenceDate = now.ToString("yyyy-MM-dd"),
+            CreatedAt = now
+        };
+
+        _db.Tokens.Add(token);
+        await _db.SaveChangesAsync();
+
+        // Load navigations
+        token.Patient = patient;
+        token.Room = matchedRoom;
+        token.Machine = matchedMachine;
+
+        return ApiResponse<TokenDto>.Ok(MapToDto(token, protocol), "Token generated successfully.");
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> GetScheduledTokensAsync(string? date = null)
+    {
+        var query = _db.Tokens
+            .Include(t => t.Patient)
+            .Include(t => t.Room)
+            .Include(t => t.Machine)
+            .Where(t => t.Status == TokenStatus.Scheduled || (t.Priority == PriorityLevel.P4 && t.Status != TokenStatus.Completed && t.Status != TokenStatus.NoShow));
+
+        if (!string.IsNullOrWhiteSpace(date))
+        {
+            query = query.Where(t => t.SequenceDate == date);
+        }
+
+        var tokens = await query.OrderByDescending(t => t.CreatedAt).ToListAsync();
+        return ApiResponse<List<TokenDto>>.Ok(tokens.Select(MapToDto).ToList());
+    }
+
+    public async Task<ApiResponse<TokenDto>> CheckInScheduledTokenAsync(string tokenId)
+    {
+        var token = await _db.Tokens
+            .Include(t => t.Patient)
+            .Include(t => t.Room)
+            .Include(t => t.Machine)
+            .FirstOrDefaultAsync(t => t.Id == tokenId);
+
+        if (token == null)
+        {
+            return ApiResponse<TokenDto>.Fail("Token not found.");
+        }
+
+        token.Status = TokenStatus.Waiting;
+        token.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return ApiResponse<TokenDto>.Ok(MapToDto(token), "Appointment checked in successfully.");
+    }
+
+    public static TokenDto MapToDto(Token t) => MapToDto(t, null);
+
+    public static TokenDto MapToDto(Token t, ScanProtocol? protocol)
+    {
+        return new TokenDto
+        {
+            Id = t.Id,
+            TokenNumber = t.TokenNumber,
+            PatientId = t.PatientId,
+            RoomId = t.RoomId,
+            MachineId = t.MachineId,
+            ModalityId = t.ModalityId,
+            ProtocolId = t.ProtocolId,
+            DoctorId = t.DoctorId,
+            DoctorName = t.Room?.Radiologist,
+            Priority = t.Priority.ToString(),
+            Status = t.Status.ToString().ToLower(),
+            TimeStarted = t.TimeStarted,
+            EstimatedWait = t.EstimatedWait,
+            EstimatedDuration = "20m",
+            CreatedAt = t.CreatedAt.ToString("o"),
+            ScheduledDate = t.ScheduledDate?.ToString("yyyy-MM-dd"),
+            SequenceDate = t.SequenceDate,
+            QueueEnteredAt = t.CreatedAt.ToString("o"),
+            Patient = t.Patient != null ? new PatientDto
+            {
+                Id = t.Patient.Id,
+                Uhid = t.Patient.Uhid,
+                Name = t.Patient.Name,
+                Age = t.Patient.Age,
+                Gender = t.Patient.Gender,
+                Mobile = t.Patient.Mobile,
+                Email = t.Patient.Email
+            } : null,
+            Room = t.Room != null ? new RoomDto
+            {
+                Id = t.Room.Id,
+                Name = t.Room.Name,
+                Modality = t.Room.Modality,
+                Status = t.Room.Status,
+                Radiologist = t.Room.Radiologist
+            } : null,
+            Machine = t.Machine != null ? new MachineDto
+            {
+                Id = t.Machine.Id,
+                Name = t.Machine.Name,
+                Modality = t.Machine.Modality,
+                Room = t.Machine.Room,
+                Status = t.Machine.Status
+            } : null,
+            Protocol = !string.IsNullOrEmpty(t.ProtocolId) ? new ProtocolDto
+            {
+                Id = t.ProtocolId,
+                Name = protocol?.Name ?? t.ProtocolId,
+                Duration = protocol?.Duration ?? 20,
+                ModalityId = t.ModalityId ?? "ct",
+                ProtocolCode = t.ProtocolId
+            } : null
+        };
+    }
+
+    private static PriorityLevel ParsePriority(string? p)
+    {
+        return p?.ToUpper() switch
+        {
+            "P1" => PriorityLevel.P1,
+            "P2" => PriorityLevel.P2,
+            "P3" => PriorityLevel.P3,
+            "P4" => PriorityLevel.P4,
+            _ => PriorityLevel.P3
+        };
+    }
+}
+
+public class QueueService : IQueueService
+{
+    private readonly RadiologyDbContext _db;
+    private readonly ITokenService _tokenService;
+
+    public QueueService(RadiologyDbContext db, ITokenService tokenService)
+    {
+        _db = db;
+        _tokenService = tokenService;
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> CallPatientAsync(CallPatientDto dto)
+    {
+        // Reset any other 'called' token in this room back to 'waiting'
+        var otherCalled = await _db.Tokens
+            .Where(t => t.RoomId == dto.RoomId && t.Status == TokenStatus.Called && t.Id != dto.TokenId)
+            .ToListAsync();
+
+        foreach (var t in otherCalled)
+        {
+            t.Status = TokenStatus.Waiting;
+        }
+
+        var target = await _db.Tokens.FindAsync(dto.TokenId);
+        if (target != null)
+        {
+            target.Status = TokenStatus.Called;
+            target.RoomId = dto.RoomId;
+            _db.QueueHistories.Add(new QueueHistory
+            {
+                TokenNumber = target.TokenNumber,
+                RoomId = dto.RoomId,
+                Action = "Patient Called",
+                PerformedBy = "Radiology Staff",
+                Timestamp = DateTime.UtcNow
+            });
+        }
+
+        await _db.SaveChangesAsync();
+        return await _tokenService.GetAllTokensAsync();
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> StartScanAsync(string tokenId)
+    {
+        var token = await _db.Tokens.FindAsync(tokenId);
+        if (token != null)
+        {
+            token.Status = TokenStatus.Active;
+            token.TimeStarted = DateTime.UtcNow.ToString("HH:mm");
+            _db.QueueHistories.Add(new QueueHistory
+            {
+                TokenNumber = token.TokenNumber,
+                RoomId = token.RoomId,
+                Action = "Scan Started",
+                PerformedBy = "Radiologist",
+                Timestamp = DateTime.UtcNow
+            });
+            await _db.SaveChangesAsync();
+        }
+
+        return await _tokenService.GetAllTokensAsync();
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> CompleteScanAsync(string tokenId)
+    {
+        var token = await _db.Tokens.FindAsync(tokenId);
+        if (token != null)
+        {
+            token.Status = TokenStatus.Completed;
+            token.UpdatedAt = DateTime.UtcNow;
+            _db.QueueHistories.Add(new QueueHistory
+            {
+                TokenNumber = token.TokenNumber,
+                RoomId = token.RoomId,
+                Action = "Scan Completed",
+                PerformedBy = "Radiologist",
+                Timestamp = DateTime.UtcNow
+            });
+            await _db.SaveChangesAsync();
+        }
+
+        return await _tokenService.GetAllTokensAsync();
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> MarkNoShowAsync(string tokenId)
+    {
+        var token = await _db.Tokens.FindAsync(tokenId);
+        if (token != null)
+        {
+            token.Status = TokenStatus.NoShow;
+            token.UpdatedAt = DateTime.UtcNow;
+            _db.QueueHistories.Add(new QueueHistory
+            {
+                TokenNumber = token.TokenNumber,
+                RoomId = token.RoomId,
+                Action = "Marked No-Show",
+                PerformedBy = "Radiology Staff",
+                Timestamp = DateTime.UtcNow
+            });
+            await _db.SaveChangesAsync();
+        }
+
+        return await _tokenService.GetAllTokensAsync();
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> SetPriorityAsync(UpdatePriorityDto dto, string? changedBy)
+    {
+        var token = await _db.Tokens.FindAsync(dto.TokenId);
+        if (token != null)
+        {
+            var oldPrio = token.Priority;
+            var newPrio = dto.Priority.ToUpper() switch
+            {
+                "P1" => PriorityLevel.P1,
+                "P2" => PriorityLevel.P2,
+                "P3" => PriorityLevel.P3,
+                "P4" => PriorityLevel.P4,
+                _ => PriorityLevel.P3
+            };
+
+            token.Priority = newPrio;
+            token.UpdatedAt = DateTime.UtcNow;
+
+            _db.PriorityChanges.Add(new PriorityChange
+            {
+                TokenId = token.Id,
+                FromPriority = oldPrio.ToString(),
+                ToPriority = newPrio.ToString(),
+                Reason = dto.Reason ?? "Priority updated via Queue Control",
+                ChangedBy = changedBy ?? "Staff",
+                ChangedAt = DateTime.UtcNow
+            });
+
+            await _db.SaveChangesAsync();
+        }
+
+        return await _tokenService.GetAllTokensAsync();
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> TransferQueueAsync(TransferQueueDto dto, string? changedBy)
+    {
+        var targetTokens = await _db.Tokens
+            .Where(t => dto.TokenIds.Contains(t.Id))
+            .ToListAsync();
+
+        var newMachine = await _db.Machines.FirstOrDefaultAsync(m => m.AssignedRoomId == dto.DestinationRoomId || m.Room == dto.DestinationRoomId);
+
+        foreach (var t in targetTokens)
+        {
+            var prevRoom = t.RoomId;
+            t.RoomId = dto.DestinationRoomId;
+            if (newMachine != null) t.MachineId = newMachine.Id;
+
+            _db.QueueHistories.Add(new QueueHistory
+            {
+                TokenNumber = t.TokenNumber,
+                RoomId = dto.DestinationRoomId,
+                Action = $"Transferred from {prevRoom} to {dto.DestinationRoomId}",
+                PerformedBy = changedBy ?? "Queue Control Staff",
+                Timestamp = DateTime.UtcNow
+            });
+        }
+
+        await _db.SaveChangesAsync();
+        return await _tokenService.GetAllTokensAsync();
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> SwapRoomAsync(SwapRoomDto dto)
+    {
+        var token = await _db.Tokens.FindAsync(dto.TokenId);
+        if (token != null)
+        {
+            var newMachine = await _db.Machines.FirstOrDefaultAsync(m => m.AssignedRoomId == dto.NewRoomId || m.Room == dto.NewRoomId);
+            token.RoomId = dto.NewRoomId;
+            if (newMachine != null) token.MachineId = newMachine.Id;
+            token.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+        }
+
+        return await _tokenService.GetAllTokensAsync();
+    }
+
+    public async Task<ApiResponse<List<TokenDto>>> EmergencySwapAsync(EmergencySwapDto dto)
+    {
+        // Revert any active token in room to waiting
+        var activeInRoom = await _db.Tokens
+            .Where(t => t.RoomId == dto.RoomId && t.Status == TokenStatus.Active)
+            .ToListAsync();
+
+        foreach (var t in activeInRoom)
+        {
+            t.Status = TokenStatus.Waiting;
+            t.TimeStarted = null;
+        }
+
+        var emergencyToken = await _db.Tokens.FindAsync(dto.EmergencyTokenId);
+        if (emergencyToken != null)
+        {
+            emergencyToken.RoomId = dto.RoomId;
+            emergencyToken.Priority = PriorityLevel.P1;
+            emergencyToken.Status = TokenStatus.Called;
+        }
+
+        await _db.SaveChangesAsync();
+        return await _tokenService.GetAllTokensAsync();
+    }
+}

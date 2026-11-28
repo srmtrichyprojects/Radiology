@@ -1,0 +1,64 @@
+<div class="qcp-page">
+  @if (notification) {
+    <div class="qcp-toast">{{ notification }}</div>
+  }
+
+  @if (error) {
+    <div class="qcp-error-banner" role="alert">
+      <span>{{ error }}</span>
+      <button
+        type="button"
+        class="qcp-error-retry-btn"
+        (click)="fetchQueueData()"
+      >
+        Retry
+      </button>
+    </div>
+  }
+
+  <app-queue-filters
+    [rooms]="roomsWithLoad"
+    [selectedRoom]="selectedRoom"
+    (roomChange)="handleRoomChange($event)"
+    [selectedStatus]="selectedStatus"
+    (statusChange)="handleStatusChange($event)"
+    [selectedPriority]="selectedPriority"
+    (priorityChange)="handlePriorityChange($event)"
+    [searchQuery]="searchQuery"
+    (searchChange)="handleSearchChange($event)"
+    [selectedCount]="selectedIds.length"
+    (transferClick)="handleTransferClick()"
+  ></app-queue-filters>
+
+  <p class="qcp-info-text">
+    Waiting order is saved per room and day. Priority remains first (P1, P2, P3, P4); move controls reorder patients within the same room and priority. Active and called patients keep their existing precedence.
+  </p>
+
+  <app-queue-table
+    [rows]="rows"
+    [selectedIds]="selectedIds"
+    [loading]="loading"
+    (selectIds)="handleSelectIds($event)"
+    (openChangePriority)="handleOpenPriorityModal($event)"
+    (moveUp)="handleMoveUp($event)"
+    (moveDown)="handleMoveDown($event)"
+  ></app-queue-table>
+
+  @if (showTransferModal) {
+    <app-queue-transfer-modal
+      [patients]="selectedPatients"
+      [rooms]="roomsWithLoad"
+      (confirm)="handleTransfer($event)"
+      (close)="showTransferModal = false"
+    ></app-queue-transfer-modal>
+  }
+
+  @if (selectedPatientForPrio) {
+    <app-change-priority-modal
+      [show]="!!selectedPatientForPrio"
+      [patient]="selectedPatientForPrio"
+      (save)="handleSavePriority($event)"
+      (close)="selectedPatientForPrio = null"
+    ></app-change-priority-modal>
+  }
+</div>

@@ -1,0 +1,200 @@
+<div class="ov-page">
+
+  <!-- Date Filter Bar -->
+  <div class="ov-filter-bar">
+    <div class="ov-date-group">
+      <div class="ov-date-field">
+        <span class="ov-date-label">FROM:</span>
+        <input
+          type="date"
+          class="ov-date-input"
+          [(ngModel)]="fromDate"
+          (change)="loadData()" />
+      </div>
+      <div class="ov-date-field">
+        <span class="ov-date-label">TO:</span>
+        <input
+          type="date"
+          class="ov-date-input"
+          [(ngModel)]="toDate"
+          (change)="loadData()" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Dashboard Cards -->
+  <div class="ov-top-grid">
+
+    <!-- Modality Mix Card -->
+    <div class="ov-card" #modalityCard [class.ov-card-highlight]="highlightModality">
+      <div class="ov-card-header">
+        <h3 class="ov-card-title">MODALITY MIX</h3>
+        <span class="ov-pill-badge">{{ totalScans }} Scans</span>
+      </div>
+
+      <div class="ov-modality-body">
+        <div class="ov-donut-wrap">
+          <svg viewBox="0 0 100 100" class="ov-donut-svg">
+            <circle
+              cx="50" cy="50" r="38"
+              fill="none"
+              stroke="#eef2f6"
+              stroke-width="13" />
+            <circle
+              *ngFor="let seg of donutSegments"
+              cx="50" cy="50" r="38"
+              fill="none"
+              [attr.stroke]="seg.stroke"
+              stroke-width="13"
+              [attr.stroke-dasharray]="seg.strokeDasharray"
+              [attr.stroke-dashoffset]="seg.strokeDashoffset" />
+          </svg>
+          <div class="ov-donut-center">
+            <span class="ov-donut-total">{{ totalScans }}</span>
+            <span class="ov-donut-sub">TOTAL</span>
+          </div>
+        </div>
+
+        <div class="ov-legend-grid">
+          <div class="ov-legend-item" *ngFor="let m of modalityData">
+            <span class="ov-legend-dot" [style.background]="m.color"></span>
+            <div class="ov-legend-text">
+              <span class="ov-legend-name">{{ m.name }}</span>
+              <span class="ov-legend-val">
+                {{ m.count }} <span class="ov-legend-pct">({{ pct(m.count) }}%)</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Patient Throughput Card -->
+    <div class="ov-card">
+      <div class="ov-card-header">
+        <h3 class="ov-card-title">PATIENT THROUGHPUT</h3>
+        <span class="ov-pill-badge">Hourly Activity</span>
+      </div>
+
+      <div class="ov-throughput-body">
+        <svg viewBox="0 0 540 168" class="ov-throughput-svg">
+          <defs>
+            <linearGradient id="ovTpGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1b4f43" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="#1b4f43" stop-opacity="0.0" />
+            </linearGradient>
+          </defs>
+
+          <!-- Horizontal dashed grid lines + Y-axis labels -->
+          <g *ngFor="let tick of yTicks">
+            <line
+              x1="48" [attr.y1]="tick.y"
+              x2="516" [attr.y2]="tick.y"
+              stroke="#e2e8f0"
+              stroke-width="1"
+              stroke-dasharray="3 3" />
+            <text
+              x="38" [attr.y]="tick.y + 3"
+              text-anchor="end"
+              class="ov-axis-label">
+              {{ tick.value }}
+            </text>
+          </g>
+
+          <!-- Subtle area fill -->
+          <path [attr.d]="areaPath" fill="url(#ovTpGrad)" />
+
+          <!-- Activity line -->
+          <path
+            [attr.d]="linePath"
+            fill="none"
+            stroke="#1b4f43"
+            stroke-width="2"
+            stroke-linejoin="round" />
+
+          <!-- Hourly nodes + X-axis labels -->
+          <g *ngFor="let pt of chartPoints">
+            <circle
+              [attr.cx]="pt.x"
+              [attr.cy]="pt.y"
+              r="3.8"
+              fill="#ffffff"
+              stroke="#1b4f43"
+              stroke-width="2">
+              <title>{{ pt.label }}: {{ pt.count }} patients</title>
+            </circle>
+            <text
+              *ngIf="pt.showLabel"
+              [attr.x]="pt.x"
+              y="160"
+              text-anchor="middle"
+              class="ov-axis-label">
+              {{ pt.label }}
+            </text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Registration Overview Section -->
+  <div class="ov-reg-section">
+    <div class="ov-reg-header">
+      <h3 class="ov-reg-title">REGISTRATION OVERVIEW</h3>
+      <span class="ov-reg-hint">Click emergency card to inspect active queue</span>
+    </div>
+
+    <div class="ov-kpi-grid">
+
+      <!-- Total Registrations -->
+      <div class="ov-kpi-card ov-kpi-clickable" (click)="viewModalityMix()">
+        <div class="ov-kpi-top">
+          <span class="ov-kpi-label">TOTAL REGISTRATIONS</span>
+        </div>
+        <div class="ov-kpi-value ov-val-dark">{{ metrics.total }}</div>
+        <div class="ov-kpi-footer">
+          <span>View Modality Mix</span>
+          <span class="ov-kpi-arrow">↑</span>
+        </div>
+      </div>
+
+      <!-- Completed -->
+      <div class="ov-kpi-card">
+        <div class="ov-kpi-top">
+          <span class="ov-kpi-label">COMPLETED</span>
+        </div>
+        <div class="ov-kpi-value ov-val-green">{{ metrics.completed }}</div>
+        <div class="ov-kpi-footer">
+          <span>{{ completionRate }}% Completion Rate</span>
+        </div>
+      </div>
+
+      <!-- Emergency -->
+      <div class="ov-kpi-card ov-kpi-emergency ov-kpi-clickable" (click)="openQueueControl()">
+        <div class="ov-kpi-top">
+          <span class="ov-kpi-label ov-label-red">EMERGENCY</span>
+          <span class="ov-priority-badge">PRIORITY</span>
+        </div>
+        <div class="ov-kpi-value ov-val-red">{{ metrics.emergency }}</div>
+        <div class="ov-kpi-footer ov-footer-red">
+          <span>Open Queue Control</span>
+          <span class="ov-kpi-arrow">→</span>
+        </div>
+      </div>
+
+      <!-- No-Show -->
+      <div class="ov-kpi-card">
+        <div class="ov-kpi-top">
+          <span class="ov-kpi-label">NO-SHOW</span>
+        </div>
+        <div class="ov-kpi-value ov-val-amber">{{ metrics.noshow }}</div>
+        <div class="ov-kpi-footer">
+          <span>{{ noShowRate }}% No-Show Rate</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>

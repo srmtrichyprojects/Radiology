@@ -1,0 +1,56 @@
+<div class="notif-page">
+
+  <!-- ── Top Row: Heading (left) + Tabs (right) ── -->
+  <div class="notif-top-row">
+
+    <!-- Left: heading + auth -->
+    <div class="notif-heading-block">
+      <h2 class="notif-heading">Doctor Consultation &amp; Discussion Requests</h2>
+      <p class="notif-auth">
+        Authenticated as <strong class="notif-auth-name">Admin User</strong> (Admin)
+      </p>
+    </div>
+
+    <!-- Right: tab pills -->
+    <div class="notif-tabs">
+      <button
+        *ngFor="let tab of tabs"
+        class="notif-tab"
+        [class.notif-tab--active]="isActive(tab.key)"
+        (click)="selectTab(tab.key)"
+        type="button"
+      >
+        {{ tab.label }} ({{ tab.count }})
+      </button>
+    </div>
+
+  </div>
+
+  <!-- ── Empty-state container ── -->
+  <div class="notif-empty-panel">
+    <div class="notif-empty-inner">
+
+      <!-- Bell icon -->
+      <div class="notif-bell-icon">
+        <svg
+          width="44"
+          height="44"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#9ca3af"
+          stroke-width="1.3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 01-3.46 0"/>
+        </svg>
+      </div>
+
+      <!-- Empty message -->
+      <p class="notif-empty-text">No discussion requests in this view.</p>
+
+    </div>
+  </div>
+
+</div>

@@ -1,0 +1,248 @@
+<div class="admin-section-shell">
+  <div class="admin-table-wrapper">
+    <!-- Top Switcher & Action Toolbar -->
+    <div class="admin-table-header admin-wl-header">
+      <div class="wl-subnav-tabs">
+        <button
+          type="button"
+          class="wl-subnav-btn"
+          [class.wl-subnav-btn--active]="activeSubTab === 'worklog'"
+          (click)="activeSubTab = 'worklog'"
+        >
+          Staff Duty Log
+        </button>
+        <button
+          type="button"
+          class="wl-subnav-btn"
+          [class.wl-subnav-btn--active]="activeSubTab === 'audit'"
+          (click)="activeSubTab = 'audit'"
+        >
+          Clinical Actions &amp; Audit Trail ({{ auditLogs.length }})
+        </button>
+      </div>
+
+      <div *ngIf="activeSubTab === 'worklog'">
+        <button
+          type="button"
+          class="res-btn res-btn--create"
+          [disabled]="matchedWorkLogs.length === 0"
+          (click)="handleExportStaffWorkLog()"
+          style="display: inline-flex; align-items: center; gap: 8px;"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Export Excel
+        </button>
+      </div>
+    </div>
+
+    <!-- Staff Duty Log Subtab -->
+    <div *ngIf="activeSubTab === 'worklog'">
+      <!-- Filters -->
+      <div class="wl-filters-bar" style="display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; align-items: flex-end;">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <label style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--gray-text);">Staff Member</label>
+          <select [(ngModel)]="selectedDoctor" style="font-size: 13px; padding: 8px 12px; border: 1.5px solid var(--gray-border); border-radius: var(--radius-md); min-width: 180px;">
+            <option value="">All Staff</option>
+            <option *ngFor="let doc of staffDoctorsList" [value]="doc">{{ doc }}</option>
+          </select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <label style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--gray-text);">From Date</label>
+          <input type="date" [(ngModel)]="fromDate" style="font-size: 13px; padding: 7px 12px; border: 1.5px solid var(--gray-border); border-radius: var(--radius-md);" />
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <label style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--gray-text);">To Date</label>
+          <input type="date" [(ngModel)]="toDate" style="font-size: 13px; padding: 7px 12px; border: 1.5px solid var(--gray-border); border-radius: var(--radius-md);" />
+        </div>
+      </div>
+
+      <!-- Summary KPI Cards -->
+      <div class="audit-metrics-grid" style="margin-bottom: 24px;">
+        <div class="audit-metric-card">
+          <span class="audit-metric-title">TOTAL SHIFTS / ENTRIES</span>
+          <span class="audit-metric-number">{{ matchedWorkLogs.length }}</span>
+        </div>
+        <div class="audit-metric-card">
+          <span class="audit-metric-title">PATIENTS HANDLED</span>
+          <span class="audit-metric-number audit-metric-number--green">{{ totalPatientsHandled }}</span>
+        </div>
+        <div class="audit-metric-card">
+          <span class="audit-metric-title">EMERGENCY SCANS</span>
+          <span class="audit-metric-number audit-metric-number--amber">{{ totalEmergencyHandled }}</span>
+        </div>
+      </div>
+
+      <!-- WorkLog Table -->
+      <div class="admin-table-scroll">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Doctor / Staff ID</th>
+              <th>Staff Name</th>
+              <th>Role</th>
+              <th>Login Time</th>
+              <th>Logout Time</th>
+              <th>Working Hours</th>
+              <th>Patients Handled</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let log of matchedWorkLogs" class="admin-table-row">
+              <td class="admin-table-cell-bold">{{ formatDate(log.date) }}</td>
+              <td class="admin-td-docid">{{ log.doctorId }}</td>
+              <td class="admin-td-docname">{{ log.doctorName }}</td>
+              <td>
+                <span class="res-badge res-badge--default">{{ log.role }}</span>
+              </td>
+              <td>{{ log.loginTime }}</td>
+              <td>
+                <span [class.res-badge--active]="log.logoutTime === 'Active'">
+                  {{ log.logoutTime }}
+                </span>
+              </td>
+              <td>{{ log.workingHours }}</td>
+              <td class="admin-td-patients">{{ log.patientsHandled }}</td>
+            </tr>
+            <tr *ngIf="matchedWorkLogs.length === 0">
+              <td colspan="8" style="text-align: center; padding: 24px; color: var(--gray-text);">
+                No duty logs match the selected filters.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Clinical Actions & Audit Trail Subtab -->
+    <div *ngIf="activeSubTab === 'audit'" class="audit-section-container">
+      <!-- Audit Metrics -->
+      <div class="audit-metrics-grid">
+        <div class="audit-metric-card">
+          <span class="audit-metric-title">TOTAL RECORDED EVENTS</span>
+          <span class="audit-metric-number">{{ auditMetrics.total }}</span>
+        </div>
+        <div class="audit-metric-card">
+          <span class="audit-metric-title">BIO BREAKS</span>
+          <span class="audit-metric-number audit-metric-number--amber">{{ auditMetrics.breaks }}</span>
+        </div>
+        <div class="audit-metric-card">
+          <span class="audit-metric-title">EXPERT CONSULTATIONS</span>
+          <span class="audit-metric-number audit-metric-number--blue">{{ auditMetrics.consultations }}</span>
+        </div>
+        <div class="audit-metric-card">
+          <span class="audit-metric-title">ROOM REASSIGNMENTS</span>
+          <span class="audit-metric-number audit-metric-number--green">{{ auditMetrics.reassignments }}</span>
+        </div>
+      </div>
+
+      <!-- Audit Filter & Search Toolbar -->
+      <div class="audit-filter-bar">
+        <div class="audit-filter-field">
+          <label class="audit-filter-label">Filter by Doctor</label>
+          <select class="audit-filter-select" [(ngModel)]="auditDoctorFilter">
+            <option value="">All Doctors ({{ auditDoctorsList.length }})</option>
+            <option *ngFor="let doc of auditDoctorsList" [value]="doc">{{ doc }}</option>
+          </select>
+        </div>
+
+        <div class="audit-filter-field">
+          <label class="audit-filter-label">Action Category</label>
+          <select class="audit-filter-select" [(ngModel)]="auditActionCategory">
+            <option value="">All Action Types</option>
+            <option value="break">Bio Breaks</option>
+            <option value="consultation">Expert Consultations</option>
+            <option value="reassignment">Room Hand-offs / Reassignments</option>
+          </select>
+        </div>
+
+        <div class="audit-filter-field audit-filter-field--search">
+          <label class="audit-filter-label">Search Keyword / Token</label>
+          <div class="audit-search-input-wrap">
+            <input
+              type="text"
+              class="audit-search-input"
+              placeholder="Search by token (T-001), room, patient or notes..."
+              [(ngModel)]="auditSearchQuery"
+            />
+          </div>
+        </div>
+
+        <button
+          *ngIf="auditDoctorFilter || auditActionCategory || auditSearchQuery"
+          type="button"
+          class="audit-btn-reset"
+          (click)="resetAuditFilters()"
+        >
+          Reset
+        </button>
+      </div>
+
+      <!-- Audit Trail Table -->
+      <div class="audit-table-card">
+        <div class="audit-table-scroll">
+          <table class="audit-table-spacious">
+            <thead>
+              <tr>
+                <th style="width: 135px;">Date &amp; Time</th>
+                <th style="width: 220px;">Clinical Action</th>
+                <th style="width: 180px;">Doctor</th>
+                <th style="width: 110px;">Room</th>
+                <th style="width: 110px;">Case Token</th>
+                <th style="width: 180px;">Target Specialist</th>
+                <th>Clinical Notes &amp; Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let log of filteredAuditLogs" class="audit-row">
+                <td class="audit-datetime-cell">
+                  <span class="audit-date-tag">{{ formatAuditDateTime(log.timestamp || log.timestampStr).date }}</span>
+                  <span class="audit-time-val">{{ formatAuditDateTime(log.timestamp || log.timestampStr).time }}</span>
+                </td>
+                <td>
+                  <span class="audit-action-pill" [ngClass]="actionColorClass[log.action] || 'audit-action--default'">
+                    <span class="audit-action-dot"></span>
+                    {{ log.action }}
+                  </span>
+                </td>
+                <td class="audit-doctor-cell">
+                  <strong class="audit-doc-name">{{ log.doctorName }}</strong>
+                  <span class="audit-doc-id" *ngIf="log.doctorId">{{ log.doctorId }}</span>
+                </td>
+                <td>
+                  <span class="audit-room-pill" *ngIf="log.roomName || log.roomId">{{ log.roomName || log.roomId }}</span>
+                  <span class="audit-dash" *ngIf="!log.roomName && !log.roomId">—</span>
+                </td>
+                <td>
+                  <span class="audit-token-pill" *ngIf="log.patientToken">{{ log.patientToken }}</span>
+                  <span class="audit-dash" *ngIf="!log.patientToken">—</span>
+                </td>
+                <td>
+                  <span class="audit-target-doc" *ngIf="log.targetDoctorName">{{ log.targetDoctorName }}</span>
+                  <span class="audit-dash" *ngIf="!log.targetDoctorName">—</span>
+                </td>
+                <td class="audit-notes-wrap">
+                  <p class="audit-notes-text">{{ log.notes || 'Routine clinical event logged.' }}</p>
+                </td>
+              </tr>
+              <tr *ngIf="filteredAuditLogs.length === 0">
+                <td colspan="7" class="audit-empty-row">
+                  <div class="audit-empty-box">
+                    <p class="audit-empty-title">No clinical audit records found</p>
+                    <span class="audit-empty-sub">
+                      Try clearing filters or search for another doctor or token.
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

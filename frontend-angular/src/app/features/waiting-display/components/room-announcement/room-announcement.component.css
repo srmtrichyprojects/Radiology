@@ -1,0 +1,87 @@
+/* ============================================================
+   PATIENT-FACING ROOM ANNOUNCEMENT
+   Prominent, generous main card filling screen comfortably
+   ============================================================ */
+
+.ra-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 0 auto;
+  text-align: center;
+}
+
+/* Big Main Announcement Card (Exact Image 1 Style) */
+.ra-main-card {
+  width: 100%;
+  max-width: 1060px;
+  background-color: rgba(23, 107, 91, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 24px;
+  padding: 42px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
+
+/* Idle State Container */
+.ra-idle-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 6px 0;
+  width: 100%;
+}
+
+/* Status Phrase (PLEASE WAIT) */
+.ra-status-badge {
+  font-size: clamp(1.2rem, 1.8vw, 1.6rem);
+  font-weight: 800;
+  letter-spacing: 0.26em;
+  color: #5eead4;
+  text-transform: uppercase;
+  margin: 0;
+  line-height: 1.2;
+}
+
+/* Instruction phrase */
+.ra-idle-text {
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  font-weight: 500;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+  margin: 0;
+  line-height: 1.3;
+}
+
+/* Room Destination - Clean, prominent typography on a single line */
+.ra-room-name {
+  font-size: clamp(2rem, 3.6vw, 3.6rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-transform: uppercase;
+  margin: 4px 0 0 0;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-align: center;
+  max-width: 100%;
+}
+
+@media (max-width: 900px) {
+  .ra-main-card {
+    padding: 28px 20px;
+    gap: 12px;
+  }
+  .ra-room-name {
+    font-size: clamp(1.6rem, 5vw, 2.4rem);
+  }
+}

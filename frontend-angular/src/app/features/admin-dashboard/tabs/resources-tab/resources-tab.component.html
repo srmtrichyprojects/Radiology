@@ -1,0 +1,300 @@
+<div class="res-tab">
+  <div class="res-header">
+    <div class="res-header-left">
+      <span class="res-count-badge">{{ displayMachines.length }} Resources</span>
+    </div>
+    <div class="res-toolbar">
+      <select
+        class="res-filter-bar"
+        [(ngModel)]="filterModality"
+      >
+        <option *ngFor="let mod of modalities" [value]="mod">
+          {{ mod === 'All' ? 'All Modalities' : mod }}
+        </option>
+      </select>
+      <button
+        *ngIf="role === 'Admin'"
+        class="res-btn res-btn--create"
+        (click)="openCreateModal()"
+      >
+        + Create Resource
+      </button>
+    </div>
+  </div>
+
+  <div class="res-table-wrap">
+    <table class="res-table">
+      <thead>
+        <tr>
+          <th>Room</th>
+          <th>Modality</th>
+          <th>Machine ID</th>
+          <th>Machine Name</th>
+          <th>Assigned Doctor</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let m of displayMachines" class="res-tr" [class.res-tr--locked]="m.status === 'locked' || m.status === 'maintenance'">
+          <td class="res-td-room">
+            <span class="res-room-pill">{{ getRoom(m.room)?.name || m.room || 'Unknown' }}</span>
+          </td>
+          <td>
+            <span class="res-modality-tag">{{ capitalize(m.modality) }}</span>
+          </td>
+          <td>
+            <span class="res-val res-val--code">{{ (m.id || '').toUpperCase() }}</span>
+          </td>
+          <td>
+            <strong class="res-machine-name">{{ m.name }}</strong>
+          </td>
+          <td>
+            <span class="res-val" [ngClass]="getAssignedDoctor(m) === 'Not Assigned' ? 'res-val--unassigned' : 'res-val--doctor'">
+              {{ getAssignedDoctor(m) }}
+            </span>
+          </td>
+          <td>
+            <span class="res-badge" [ngClass]="getStatusBadgeClass(m.status, m.approvalStatus)">
+              {{ getStatusText(m.status, m.approvalStatus) }}
+            </span>
+          </td>
+          <td class="res-td-actions">
+            <div class="res-actions-btn-group">
+              <button
+                *ngIf="role === 'Admin'"
+                type="button"
+                class="res-btn res-btn--edit"
+                (click)="openEdit(m)"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                class="res-btn res-btn--assign"
+                (click)="openAssign(m)"
+              >
+                Assign
+              </button>
+
+              <!-- Admin Lock/Unlock -->
+              <ng-container *ngIf="role === 'Admin'">
+                <button
+                  *ngIf="m.status === 'locked' || m.status === 'maintenance'"
+                  type="button"
+                  class="res-btn res-btn--unlock"
+                  (click)="handleOpenLock(m, 'unlock')"
+                >
+                  Unlock
+                </button>
+                <button
+                  *ngIf="m.status !== 'locked' && m.status !== 'maintenance'"
+                  type="button"
+                  class="res-btn res-btn--lock"
+                  (click)="handleOpenLock(m, 'lock')"
+                >
+                  Lock
+                </button>
+              </ng-container>
+
+              <!-- HOD Request Lock -->
+              <ng-container *ngIf="role === 'HOD'">
+                <button
+                  type="button"
+                  class="res-btn res-btn--lock"
+                  [disabled]="m.approvalStatus === 'Pending Approval' || m.status === 'locked' || m.status === 'maintenance'"
+                  (click)="handleOpenLock(m, 'request_lock')"
+                >
+                  {{ m.approvalStatus === 'Pending Approval' ? 'Pending Approval' : (m.status === 'locked' || m.status === 'maintenance' ? 'Locked' : 'Request Lock') }}
+                </button>
+              </ng-container>
+            </div>
+          </td>
+        </tr>
+        <tr *ngIf="displayMachines.length === 0">
+          <td colspan="7" style="text-align: center; padding: 24px; color: var(--gray-text);">
+            No resources found for the selected modality.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Create Resource Modal -->
+  <div class="admin-overlay" *ngIf="showCreate" (click)="showCreate = false">
+    <div class="admin-modal" (click)="$event.stopPropagation()">
+      <div class="admin-modal-header">
+        <h2>Create Resource</h2>
+        <button class="res-btn" style="background: transparent; color: var(--gray-text); font-size: 20px;" (click)="showCreate = false">&times;</button>
+      </div>
+      <div class="admin-modal-body">
+        <div class="res-form-row">
+          <div class="res-form-group">
+            <label>Room Name</label>
+            <input type="text" [(ngModel)]="createForm.roomName" placeholder="e.g., Room 105" />
+            <div class="res-error" *ngIf="createErrors['roomName']">{{ createErrors['roomName'] }}</div>
+          </div>
+        </div>
+        <div class="res-form-row">
+          <div class="res-form-group">
+            <label>Machine ID</label>
+            <input type="text" [(ngModel)]="createForm.machineId" placeholder="e.g., MCH-USG-02" />
+            <div class="res-error" *ngIf="createErrors['machineId']">{{ createErrors['machineId'] }}</div>
+          </div>
+          <div class="res-form-group">
+            <label>Machine Name</label>
+            <input type="text" [(ngModel)]="createForm.machineName" placeholder="e.g., USG-2 Ultrasound" />
+            <div class="res-error" *ngIf="createErrors['machineName']">{{ createErrors['machineName'] }}</div>
+          </div>
+        </div>
+        <div class="res-form-row">
+          <div class="res-form-group">
+            <label>Modality</label>
+            <select [(ngModel)]="createForm.modality">
+              <option value="ultrasound">Ultrasound</option>
+              <option value="ct">CT</option>
+              <option value="mri">MRI</option>
+              <option value="xray">X-Ray</option>
+              <option value="mammogram">Mammogram</option>
+              <option value="doppler">Doppler</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="admin-modal-footer">
+        <button class="res-btn res-btn--edit" (click)="showCreate = false">Cancel</button>
+        <button class="res-btn res-btn--create" (click)="saveCreate()">Create Resource</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Resource Modal -->
+  <div class="admin-overlay" *ngIf="editData" (click)="editData = null">
+    <div class="admin-modal" (click)="$event.stopPropagation()">
+      <div class="admin-modal-header">
+        <h2>Edit Resource — {{ editData.name }}</h2>
+        <button class="res-btn" style="background: transparent; color: var(--gray-text); font-size: 20px;" (click)="editData = null">&times;</button>
+      </div>
+      <div class="admin-modal-body">
+        <div class="res-form-group">
+          <label>Machine ID (Read-only)</label>
+          <input type="text" [value]="editData.id" disabled style="background: #f1f5f9;" />
+        </div>
+        <div class="res-form-group">
+          <label>Machine Name</label>
+          <input type="text" [(ngModel)]="editForm.machineName" />
+        </div>
+        <div class="res-form-group">
+          <label>Room Name (Read-only)</label>
+          <input type="text" [value]="editForm.roomName" disabled style="background: #f1f5f9;" />
+        </div>
+      </div>
+      <div class="admin-modal-footer">
+        <button class="res-btn res-btn--edit" (click)="editData = null">Cancel</button>
+        <button class="res-btn res-btn--create" (click)="saveEdit()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assign Resource Modal -->
+  <div class="admin-overlay" *ngIf="assignData" (click)="assignData = null">
+    <div class="admin-modal" (click)="$event.stopPropagation()">
+      <div class="admin-modal-header">
+        <h2>Assign Staff — {{ assignData.name }}</h2>
+        <button class="res-btn" style="background: transparent; color: var(--gray-text); font-size: 20px;" (click)="assignData = null">&times;</button>
+      </div>
+      <div class="admin-modal-body">
+        <div class="res-error" *ngIf="assignError" style="margin-bottom: 12px; padding: 8px 12px; background: #fee2e2; border: 1px solid #ef4444; border-radius: 6px; color: #b91c1c; font-size: 13px;">
+          {{ assignError }}
+        </div>
+        <div class="res-form-group">
+          <label>Radiologist / Doctor</label>
+          <select [(ngModel)]="assignForm.radiologistId">
+            <option value="">-- Select Radiologist --</option>
+            <option *ngFor="let doc of radiologists" [value]="doc.id">
+              {{ doc.name }} ({{ doc.role }})
+            </option>
+          </select>
+        </div>
+        <div class="res-form-group">
+          <label>Technician</label>
+          <select [(ngModel)]="assignForm.technicianId">
+            <option value="">-- Select Technician --</option>
+            <option *ngFor="let t of technicians" [value]="t.id">
+              {{ t.name }}
+            </option>
+          </select>
+        </div>
+        <div class="res-form-group">
+          <label>PG Student (Optional)</label>
+          <input type="text" [(ngModel)]="assignForm.pgStudent" placeholder="e.g. Dr. Aakash Verma (PG)" />
+        </div>
+        <div class="res-form-group">
+          <label>Intern (Optional)</label>
+          <input type="text" [(ngModel)]="assignForm.intern" placeholder="e.g. Rahul Sharma" />
+        </div>
+      </div>
+      <div class="admin-modal-footer">
+        <button class="res-btn res-btn--edit" (click)="assignData = null">Cancel</button>
+        <button class="res-btn res-btn--create" [disabled]="isSavingAssign" (click)="saveAssignment()">
+          {{ isSavingAssign ? 'Saving...' : 'Save Assignment' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Lock Modal -->
+  <div class="admin-overlay" *ngIf="lockingItem && role === 'Admin'" (click)="lockingItem = null">
+    <div class="admin-modal" (click)="$event.stopPropagation()">
+      <div class="admin-modal-header">
+        <h2>Lock Machine — {{ lockingItem.name }}</h2>
+        <button class="res-btn" style="background: transparent; color: var(--gray-text); font-size: 20px;" (click)="lockingItem = null">&times;</button>
+      </div>
+      <div class="admin-modal-body">
+        <p style="margin: 0 0 12px 0; font-size: 14px; color: var(--gray-text);">
+          Locking this machine prevents it from being assigned for new OPD tokens. The room remains active.
+        </p>
+        <div *ngIf="adminLockError" style="margin-bottom: 12px; padding: 8px 12px; background: #fee2e2; border: 1px solid #ef4444; border-radius: 6px; color: #b91c1c; font-size: 12.5px;">
+          {{ adminLockError }}
+        </div>
+        <div class="res-form-group">
+          <label>Reason for Lock</label>
+          <textarea class="res-textarea" rows="3" [(ngModel)]="adminLockReason" placeholder="e.g., Scheduled Maintenance, Calibration..."></textarea>
+        </div>
+      </div>
+      <div class="admin-modal-footer">
+        <button class="res-btn res-btn--edit" (click)="lockingItem = null">Cancel</button>
+        <button class="res-btn res-btn--lock" (click)="confirmAdminLock()">Lock Machine</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOD Lock Request Modal -->
+  <div class="admin-overlay" *ngIf="lockingItem && role === 'HOD'" (click)="lockingItem = null">
+    <div class="admin-modal" (click)="$event.stopPropagation()">
+      <div class="admin-modal-header">
+        <h2>Request Lock — {{ lockingItem.name }}</h2>
+        <button class="res-btn" style="background: transparent; color: var(--gray-text); font-size: 20px;" (click)="lockingItem = null">&times;</button>
+      </div>
+      <div class="admin-modal-body">
+        <p style="margin: 0 0 12px 0; font-size: 14px; color: var(--gray-text);">
+          Select a reason for requesting machine lock. Admin will review and approve.
+        </p>
+        <div class="res-form-group">
+          <label>Preset Reason</label>
+          <select [(ngModel)]="lockReason">
+            <option *ngFor="let r of hodLockReasons" [value]="r">{{ r }}</option>
+          </select>
+        </div>
+        <div class="res-form-group" *ngIf="lockReason === 'Other'">
+          <label>Custom Reason</label>
+          <textarea class="res-textarea" rows="3" [(ngModel)]="customReason" placeholder="Enter custom reason details..."></textarea>
+        </div>
+      </div>
+      <div class="admin-modal-footer">
+        <button class="res-btn res-btn--edit" (click)="lockingItem = null">Cancel</button>
+        <button class="res-btn res-btn--lock" (click)="confirmHODLockRequest()">Submit Request</button>
+      </div>
+    </div>
+  </div>
+</div>

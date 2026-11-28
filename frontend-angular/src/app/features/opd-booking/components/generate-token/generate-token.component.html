@@ -1,0 +1,98 @@
+﻿<div class="generate-token-card">
+  <h3 class="generate-token-title">Generate Token</h3>
+
+  <button
+    class="generate-token-button"
+    type="button"
+    (click)="generateToken.emit()"
+    [disabled]="isSubmitting || isGenerated"
+  >
+    {{ isSubmitting ? 'Generating Token...' : isGenerated ? 'Token Generated' : 'Generate Token' }}
+  </button>
+
+  @if (isGenerated && tokenData) {
+    <div class="generate-token-result">
+      <p class="generate-token-result-label">Generated Token</p>
+      <p class="generate-token-result-number">{{ tokenData.tokenNumber || tokenData.token_number }}</p>
+
+      <div class="generate-token-qr">
+        @if (getPatientUrl()) {
+          <a
+            [href]="getPatientUrl()"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open Patient Tracking Page"
+            class="generate-token-qr-anchor"
+          >
+            <app-qr-code [value]="getPatientUrl()" [size]="140"></app-qr-code>
+          </a>
+        } @else {
+          <span class="generate-token-qr-text">QR Code</span>
+        }
+      </div>
+
+      <div class="generate-token-info">
+        @if (tokenData.patientName || tokenData.patient) {
+          <div class="generate-token-info-row">
+            <span class="generate-token-info-label">Patient</span>
+            <span class="generate-token-info-value">{{ tokenData.patientName || tokenData.patient }}</span>
+          </div>
+        }
+        @if (tokenData.patientSource) {
+          <div class="generate-token-info-row">
+            <span class="generate-token-info-label">Patient Source</span>
+            <span class="generate-token-info-value">{{ tokenData.patientSource }}</span>
+          </div>
+        }
+        @if (tokenData.mobility) {
+          <div class="generate-token-info-row">
+            <span class="generate-token-info-label">Mobility</span>
+            <span class="generate-token-info-value">{{ tokenData.mobility }}</span>
+          </div>
+        }
+        @if (tokenData.modality) {
+          <div class="generate-token-info-row">
+            <span class="generate-token-info-label">Scan Modality</span>
+            <span class="generate-token-info-value">{{ tokenData.modality }}</span>
+          </div>
+        }
+        @if (tokenData.roomNumber || tokenData.room) {
+          <div class="generate-token-info-row">
+            <span class="generate-token-info-label">Room Number</span>
+            <span class="generate-token-info-value">{{ tokenData.roomNumber || tokenData.room }}</span>
+          </div>
+        }
+        @if (tokenData.patientNumber) {
+          <div class="generate-token-info-row">
+            <span class="generate-token-info-label">Patient Number</span>
+            <span class="generate-token-info-value">{{ tokenData.patientNumber }}</span>
+          </div>
+        }
+        @if (tokenData.generatedTime) {
+          <div class="generate-token-info-row">
+            <span class="generate-token-info-label">Generated Time</span>
+            <span class="generate-token-info-value">{{ tokenData.generatedTime }}</span>
+          </div>
+        }
+        @if (tokenData.estWait) {
+          <div class="generate-token-info-row">
+            <span class="generate-token-info-label">Est. Wait</span>
+            <span class="generate-token-info-value">{{ tokenData.estWait }}</span>
+          </div>
+        }
+        @if (tokenData.isScheduled && tokenData.scheduledDate) {
+          <div class="generate-token-info-row">
+            <span class="generate-token-info-label">Scheduled Date</span>
+            <span class="generate-token-info-value" style="color: #2563eb; font-weight: 700;">
+              {{ tokenData.scheduledDate }}
+            </span>
+          </div>
+        }
+      </div>
+
+      <button type="button" class="generate-token-next-btn" (click)="bookNextPatient.emit()">
+        Book Next Patient
+      </button>
+    </div>
+  }
+</div>

@@ -1,0 +1,49 @@
+﻿<div class="login-viewport-container">
+  <div class="login-card-container">
+    <!-- SRM Hospital Logo Container (Emblem + Styled Text) -->
+    <div class="login-logo-container">
+      <img src="assets/images/hospital-logo.png" alt="SRM Emblem" class="hospital-emblem-img" />
+      <div class="logo-text-block">
+        <span class="logo-text-trichy">TRICHY</span>
+        <span class="logo-text-srm">SRM</span>
+        <span class="logo-text-subtitle">
+          MEDICAL COLLEGE HOSPITAL<br />&amp; RESEARCH CENTRE
+        </span>
+      </div>
+    </div>
+
+    <h2 class="login-title-heading">Login</h2>
+
+    <form class="login-input-form" (ngSubmit)="onSubmit()">
+      @if (errorMsg) {
+      <div class="login-error-alert-banner">
+        {{ errorMsg }}
+      </div>
+      }
+
+      <div class="input-group-field">
+        <input type="email" name="email" placeholder="Enter Your Email" [(ngModel)]="email" required />
+      </div>
+
+      <div class="input-group-field password-group">
+        <input [type]="showPassword ? 'text' : 'password'" name="password" placeholder="Password" [(ngModel)]="password"
+          required />
+        <button type="button" class="password-toggle-link" (click)="toggleShowPassword()">
+          {{ showPassword ? 'Hide' : 'Show' }}
+        </button>
+      </div>
+
+      <div class="forgot-password-link-wrapper">
+        <a routerLink="/forgot-password" class="forgot-password-link-anchor">
+          Forgot Password?
+        </a>
+      </div>
+
+      <button type="submit" class="login-submit-button" [disabled]="loading">
+        {{ loading ? 'LOGGING IN...' : 'LOGIN' }}
+      </button>
+    </form>
+
+
+  </div>
+</div>

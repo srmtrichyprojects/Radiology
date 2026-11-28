@@ -1,0 +1,48 @@
+<div class="uq-card">
+  <div class="uq-header">
+    <h2 class="uq-title">UPCOMING QUEUE</h2>
+    <span class="uq-count">{{ queue.length }} patients</span>
+  </div>
+  <div class="uq-scroll">
+    <table class="uq-table">
+      <thead>
+        <tr>
+          <th class="uq-th uq-th--pos">#</th>
+          <th class="uq-th">Token</th>
+          <th class="uq-th">Patient</th>
+          <th class="uq-th">Scan Protocol</th>
+          <th class="uq-th">Est. Wait</th>
+          <th class="uq-th">Priority</th>
+          <th class="uq-th">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of queue; track row.id; let index = $index) {
+          <tr
+            class="uq-row"
+            [class.uq-row--even]="index % 2 === 0"
+            [class.uq-row--p1]="row.priority === 'P1'"
+            [class.uq-row--selected]="selectedTokenId === row.id"
+            (click)="handleRowClick(row.id)"
+          >
+            <td class="uq-td uq-td--pos">{{ row.position }}</td>
+            <td class="uq-td uq-td--token">{{ row.token }}</td>
+            <td class="uq-td uq-td--patient">{{ row.patient }}</td>
+            <td class="uq-td">{{ row.protocol }}</td>
+            <td class="uq-td">{{ row.estimatedWait }}</td>
+            <td class="uq-td">
+              <span class="uq-priority" [ngClass]="priorityClass[row.priority] || ''">
+                {{ row.priority }}
+              </span>
+            </td>
+            <td class="uq-td">
+              <span class="uq-status" [ngClass]="statusClass[row.status] || ''">
+                {{ row.status }}
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

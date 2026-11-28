@@ -1,0 +1,50 @@
+[
+  {
+    "id": 1,
+    "roomId": "room-usg101",
+    "type": "info",
+    "message": "Patient Priya Sharma has been notified for scan",
+    "time": "2 min ago",
+    "createdAt": "2026-07-09T17:28:00Z"
+  },
+  {
+    "id": 2,
+    "roomId": "room-usg101",
+    "type": "warning",
+    "message": "Room assignment updated to Room USG101",
+    "time": "5 min ago",
+    "createdAt": "2026-07-09T17:25:00Z"
+  },
+  {
+    "id": 3,
+    "roomId": "room-usg101",
+    "type": "danger",
+    "message": "Emergency patient T-003 arrived — NT Scan",
+    "time": "8 min ago",
+    "createdAt": "2026-07-09T17:22:00Z"
+  },
+  {
+    "id": 4,
+    "roomId": "room-ct301",
+    "type": "info",
+    "message": "Patient Rajesh Kumar queued for CT Brain",
+    "time": "15 min ago",
+    "createdAt": "2026-07-09T17:15:00Z"
+  },
+  {
+    "id": 5,
+    "roomId": "room-mri401",
+    "type": "info",
+    "message": "MRI scan in progress — Anita Desai",
+    "time": "20 min ago",
+    "createdAt": "2026-07-09T17:10:00Z"
+  },
+  {
+    "id": 6,
+    "roomId": "room-xray201",
+    "type": "info",
+    "message": "X-Ray machine calibration complete",
+    "time": "30 min ago",
+    "createdAt": "2026-07-09T17:00:00Z"
+  }
+]

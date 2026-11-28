@@ -1,0 +1,63 @@
+<div class="waiting-display-page-wrapper" [class.is-fullscreen]="isFullScreen">
+  <div class="waiting-display-container" [class.is-fullscreen]="isFullScreen">
+    <!-- Signage Header -->
+    <app-display-header
+      [isFullScreen]="isFullScreen"
+      (enterFullScreen)="enterFullScreen()"
+    ></app-display-header>
+
+    <!-- Room Selection Tabs: 2-Row Exact Image 1 Match -->
+    <div class="wd-room-tabs">
+      <!-- Row 1: Auto rotate + 4 rooms (5 buttons total) -->
+      <div class="wd-tabs-row wd-tabs-row--top">
+        <button
+          type="button"
+          class="wd-tab-btn"
+          [class.wd-tab-active]="isAutoRotate"
+          (click)="selectAutoRotate()"
+        >
+          Auto rotate
+        </button>
+
+        @for (room of topRooms; track room.id; let i = $index) {
+          <button
+            type="button"
+            class="wd-tab-btn"
+            [class.wd-tab-active]="activeRoomIndex === i"
+            (click)="selectRoom(i)"
+          >
+            {{ room.tabLabel }}
+          </button>
+        }
+      </div>
+
+      <!-- Row 2: X-Ray Room 1 (centered) -->
+      <div class="wd-tabs-row wd-tabs-row--bottom">
+        @if (bottomRoom) {
+          <button
+            type="button"
+            class="wd-tab-btn"
+            [class.wd-tab-active]="activeRoomIndex === 4"
+            (click)="selectRoom(4)"
+          >
+            {{ bottomRoom.tabLabel }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Main Body: Announcement Panel ONLY (Extra next patient token card REMOVED) -->
+    <main class="waiting-display-body">
+      <div class="wd-room-viewport wd-fade-enter" [attr.data-key]="transitionKey">
+        <app-room-announcement
+          [room]="currentRoom"
+          [activeToken]="activeToken"
+          [isWaitingOnly]="isWaitingOnly"
+        ></app-room-announcement>
+      </div>
+    </main>
+
+    <!-- Signage Footer -->
+    <app-display-footer></app-display-footer>
+  </div>
+</div>

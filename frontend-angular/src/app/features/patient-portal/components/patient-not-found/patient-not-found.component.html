@@ -1,0 +1,73 @@
+﻿<div class="patient-not-found-container">
+  <div class="patient-not-found-card">
+    <h2 class="not-found-title">Patient not found</h2>
+
+    @if (token) {
+      <div class="not-found-token-badge">
+        Requested token: <strong>{{ token }}</strong>
+      </div>
+    }
+
+    <p class="not-found-message">
+      Please scan a valid appointment QR code or enter a token number below.
+    </p>
+
+    <div class="not-found-divider"></div>
+
+    <!-- Lookup Form -->
+    <form class="not-found-search-form" (submit)="handleSearch($event)">
+      <label class="not-found-search-label" for="token-lookup-input">
+        Enter token number:
+      </label>
+      <div class="not-found-input-group">
+        <input
+          id="token-lookup-input"
+          type="text"
+          placeholder="e.g., MRI401004"
+          [(ngModel)]="inputToken"
+          name="inputToken"
+          class="not-found-input"
+        />
+        <button type="submit" class="not-found-search-btn">
+          Search
+        </button>
+      </div>
+    </form>
+
+    <!-- Sample tokens -->
+    <div class="not-found-samples">
+      <span class="samples-title">Sample active tokens:</span>
+      <div class="samples-button-row">
+        <button
+          type="button"
+          class="sample-token-chip"
+          (click)="onSelectSample('MRI401004')"
+        >
+          MRI401004 (Alan)
+        </button>
+        <button
+          type="button"
+          class="sample-token-chip"
+          (click)="onSelectSample('CT302001')"
+        >
+          CT302001 (Hevin)
+        </button>
+        <button
+          type="button"
+          class="sample-token-chip"
+          (click)="onSelectSample('USG101002')"
+        >
+          USG101002 (Rahul Gupta)
+        </button>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="not-found-back-btn"
+      (click)="goBack()"
+    >
+      &larr; Go back
+    </button>
+  </div>
+</div>

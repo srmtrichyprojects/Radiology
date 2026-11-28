@@ -1,0 +1,83 @@
+﻿@if (isOpen) {
+  <div class="scanner-modal-overlay" (click)="onClose()">
+    <div class="scanner-modal-card" (click)="$event.stopPropagation()">
+      <!-- Header -->
+      <div class="scanner-modal-header">
+        <div class="scanner-modal-title-row">
+          <div class="scanner-title-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14" />
+            </svg>
+          </div>
+          <h3 class="scanner-modal-title">Scan Patient UHID</h3>
+        </div>
+        <button type="button" class="scanner-modal-close-btn" (click)="onClose()">
+          &times;
+        </button>
+      </div>
+
+      <!-- Viewport Frame -->
+      <div class="scanner-viewport-wrap">
+        <div class="scanner-viewport-frame" [class.scanner-viewport--success]="scanStatus === 'success'">
+          <div class="scanner-corner corner--tl"></div>
+          <div class="scanner-corner corner--tr"></div>
+          <div class="scanner-corner corner--bl"></div>
+          <div class="scanner-corner corner--br"></div>
+
+          @if (scanStatus === 'scanning') {
+            <div class="scanner-laser-line"></div>
+          }
+
+          <div class="scanner-center-content">
+            @if (scanStatus === 'ready') {
+              <div class="scanner-ready-prompt">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <path d="M14 14h3v3h-3z" />
+                  <path d="M17 17h4v4h-4z" />
+                </svg>
+                <p>Align barcode or QR code within the frame</p>
+              </div>
+            } @else if (scanStatus === 'scanning') {
+              <div class="scanner-scanning-prompt">
+                <p>Scanning optical code...</p>
+              </div>
+            } @else if (scanStatus === 'success') {
+              <div class="scanner-success-prompt">
+                <div class="scanner-success-icon">✓</div>
+                <p>Patient Identified!</p>
+                <strong>{{ scannedPatient?.name || scannedPatient?.uhid }}</strong>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Manual Input Fallback -->
+      <div class="scanner-manual-fallback">
+        <input
+          type="text"
+          class="scanner-manual-input"
+          placeholder="Or manually type UHID / Name"
+          [(ngModel)]="manualCode"
+          (keydown.enter)="processCode(manualCode)"
+        />
+        <button type="button" class="scanner-manual-btn" (click)="processCode(manualCode)">
+          Lookup
+        </button>
+      </div>
+
+      <!-- Quick sample test badges -->
+      <div class="scanner-sample-chips">
+        <span class="scanner-sample-label">Quick Test UHID:</span>
+        @for (pat of samplePatients; track pat.id) {
+          <button type="button" class="scanner-chip-btn" (click)="onSampleClick(pat)">
+            {{ pat.uhid }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+}

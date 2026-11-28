@@ -1,0 +1,53 @@
+﻿.otp-input-group {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.otp-input-box {
+  width: 48px;
+  height: 56px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+  color: #1e293b;
+  background-color: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.otp-input-box:focus {
+  outline: none;
+  border-color: #89aef8;
+  box-shadow: 0 0 0 3px rgba(137, 174, 248, 0.2);
+}
+
+.otp-resend-link {
+  background: none;
+  border: none;
+  color: #89aef8;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 16px;
+  transition: color 0.2s ease;
+}
+
+.otp-resend-link:not(:disabled):hover {
+  text-decoration: underline;
+}
+
+.otp-resend-disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.auth-footer-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
