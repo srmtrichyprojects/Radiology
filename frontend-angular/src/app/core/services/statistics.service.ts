@@ -156,7 +156,7 @@ export class StatisticsService {
         const res = await fetch(`${apiUrl}/tokens`, { headers });
         if (res.ok) {
           const body = await res.json();
-          if (body.success && Array.isArray(body.data) && body.data.length > 0) {
+          if (body.success && Array.isArray(body.data)) {
             return body.data.filter((t: any) => {
               const d = t.sequence_date || t.sequenceDate || (t.createdAt ? t.createdAt.split('T')[0] : '');
               if (!d) return true;
@@ -196,7 +196,7 @@ export class StatisticsService {
         if (toDate) query = query.lte('sequence_date', toDate);
 
         const { data, error } = (await Promise.race([query, timeoutPromise])) as any;
-        if (!error && Array.isArray(data) && data.length > 0) {
+        if (!error && Array.isArray(data)) {
           return data;
         }
       } catch (e) {
@@ -204,14 +204,8 @@ export class StatisticsService {
       }
     }
 
-    // Dynamic filtering on fallback tokens
-    return FALLBACK_STATISTICS_TOKENS.filter((t) => {
-      const d = t.sequence_date;
-      if (!d) return false;
-      if (fromDate && d < fromDate) return false;
-      if (toDate && d > toDate) return false;
-      return true;
-    });
+    // Return empty array when no real tokens are found; do not return synthetic mock tokens
+    return [];
   }
 
   public calculateRegistrationMetrics(tokens: any[]) {

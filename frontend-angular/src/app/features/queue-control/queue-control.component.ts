@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { QueueFiltersComponent } from './components/queue-filters/queue-filters.component';
@@ -12,7 +12,9 @@ import {
   sortOperationalQueueRows,
   DEFAULT_TURNOVER_MINUTES,
   PRIORITY_RANK,
-  STATUS_RANK
+  STATUS_RANK,
+  getPriorityRank,
+  getReadableRoomName,
 } from '../../core/utils/wait-calculation.util';
 
 function capitalize(str: string): string {
@@ -51,6 +53,8 @@ export class QueueControlComponent implements OnInit, OnDestroy {
 
   selectedIds: any[] = [];
   showTransferModal: boolean = false;
+  transferLoading: boolean = false;
+  transferError: string | null = null;
   selectedPatientForPrio: any = null;
 
   private manualOrderMap: Record<string, string[]> = {};
@@ -61,7 +65,8 @@ export class QueueControlComponent implements OnInit, OnDestroy {
 
   constructor(
     private supabase: SupabaseService,
-    private tokenService: TokenService
+    private tokenService: TokenService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
@@ -122,6 +127,7 @@ export class QueueControlComponent implements OnInit, OnDestroy {
       const isPlaceholder = !client || !isSupabaseConfigured() || ((client as any)?.supabaseUrl?.includes('placeholder.supabase.co'));
 
       if (isPlaceholder) {
+        await this.tokenService.initFromBackend();
         this.loadFallbackData();
         return;
       }
@@ -208,9 +214,11 @@ export class QueueControlComponent implements OnInit, OnDestroy {
       this.currentTime = Date.now();
     } catch (err: any) {
       console.warn('Queue Control fetch notice, using fallback data:', err);
+      await this.tokenService.initFromBackend();
       this.loadFallbackData();
     } finally {
       this.loading = false;
+      this.cdr.detectChanges();
     }
   }
 
@@ -304,14 +312,22 @@ export class QueueControlComponent implements OnInit, OnDestroy {
       });
     }
 
-    const waitMap = calculateQueueWaitTimes(this.tokens, this.currentTime, DEFAULT_TURNOVER_MINUTES);
+    const roomBreakMap: Record<string, boolean> = {};
+    (this.rooms || []).forEach((r: any) => {
+      if (r.onBreak || r.on_break) {
+        if (r.id) roomBreakMap[r.id] = true;
+      }
+    });
+
+    const waitMap = calculateQueueWaitTimes(this.tokens, this.currentTime, DEFAULT_TURNOVER_MINUTES, roomBreakMap);
     const assignmentsMap = this.assignmentsByRoom;
 
     const mapped: QueueRow[] = filteredTokens.map((t) => {
       const patientName = t.patients?.name || t.patient_name || t.patientName || 'Unknown';
       const patientUhid = t.patients?.uhid || t.uhid || t.patientUhid || (t.patient_id ? `PAT-${1000 + Number(t.patient_id)}` : '');
       const roomId = t.room_id || t.roomId;
-      const roomName = t.rooms?.name || t.room || (roomId ? roomId.replace(/^room-/, '').toUpperCase() : '-');
+      const rawRoomName = t.rooms?.name || t.room || (roomId ? roomId.replace(/^room-/, '').toUpperCase() : '-');
+      const roomName = getReadableRoomName(rawRoomName || roomId);
       const protocolName = t.protocols?.name || t.protocol_name || t.protocol || t.protocol_id || 'Unknown';
 
       const assignment = roomId ? assignmentsMap[roomId] : null;
@@ -389,11 +405,11 @@ export class QueueControlComponent implements OnInit, OnDestroy {
       const statusRankB = STATUS_RANK[b.status] ?? 99;
       if (statusRankA !== statusRankB) return statusRankA - statusRankB;
 
-      if ((a.status === 'waiting' || a.status === 'pending') && (b.status === 'waiting' || b.status === 'pending')) {
-        const pa = PRIORITY_RANK[a.priority] ?? 99;
-        const pb = PRIORITY_RANK[b.priority] ?? 99;
-        if (pa !== pb) return pa - pb;
+      const pa = getPriorityRank(a.priority);
+      const pb = getPriorityRank(b.priority);
+      if (pa !== pb) return pa - pb;
 
+      if ((a.status === 'waiting' || a.status === 'pending') && (b.status === 'waiting' || b.status === 'pending')) {
         if (a.roomId === b.roomId && a.priority === b.priority) {
           const key = `${a.roomId}:${a.priority}`;
           const order = this.manualOrderMap[key];
@@ -415,7 +431,8 @@ export class QueueControlComponent implements OnInit, OnDestroy {
       const timeB = b.queueEnteredAt
         ? new Date(b.queueEnteredAt).getTime()
         : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
-      return timeA - timeB;
+      if (timeA !== timeB) return timeA - timeB;
+      return String(a.tokenNumber || a.id || '').localeCompare(String(b.tokenNumber || b.id || ''));
     });
 
     return sorted;
@@ -446,7 +463,10 @@ export class QueueControlComponent implements OnInit, OnDestroy {
   }
 
   handleTransferClick() {
+    this.transferError = null;
+    this.transferLoading = false;
     this.showTransferModal = true;
+    this.cdr.detectChanges();
   }
 
   handleMoveUp(row: QueueRow) {
@@ -479,40 +499,54 @@ export class QueueControlComponent implements OnInit, OnDestroy {
     }
   }
 
-  async handleTransfer(targetRoomId: string) {
+  async handleTransfer(transferPayload: string | { targetRoomId: string; reason?: string }) {
+    const targetRoomId = typeof transferPayload === 'string' ? transferPayload : transferPayload.targetRoomId;
+    const reason = typeof transferPayload === 'string' ? '' : (transferPayload.reason || '');
+
     if (!this.selectedIds || this.selectedIds.length === 0 || !targetRoomId) return;
 
+    this.transferLoading = true;
+    this.transferError = null;
+    this.cdr.detectChanges();
+
     try {
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const day = String(now.getDate()).padStart(2, '0');
-      const currentDate = `${year}-${month}-${day}`;
+      // 1. Call backend REST transfer endpoint via TokenService
+      const result = await this.tokenService.transferTokens(this.selectedIds, targetRoomId, reason);
+      if (!result.success) {
+        throw new Error(result.message || 'Failed to transfer patient(s). Please try again.');
+      }
 
-      const { data, error: rpcError } = await this.supabase.client.rpc('transfer_radiology_tokens', {
-        p_token_ids: this.selectedIds,
-        p_destination_room_id: targetRoomId,
-        p_sequence_date: currentDate,
-      });
-
-      if (rpcError) {
-        console.error('Failed to transfer radiology tokens:', rpcError);
-        this.showToast(rpcError.message || 'Failed to transfer patient(s). Please try again.');
-        return;
+      // 2. Safe non-blocking Supabase sync if active
+      if (isSupabaseConfigured() && this.supabase.client) {
+        Promise.race([
+          this.supabase.client.from('tokens').update({ room_id: targetRoomId }).in('id', this.selectedIds),
+          new Promise((_, reject) => setTimeout(() => reject('timeout'), 2000)),
+        ]).catch(() => {});
       }
 
       const targetRoom = this.rooms.find((r) => r.id === targetRoomId);
-      const targetName = targetRoom?.name || targetRoomId;
-      const count = data?.transferred_count ?? this.selectedIds.length;
+      const targetName = getReadableRoomName(targetRoom?.name || targetRoomId);
+      const count = this.selectedIds.length;
 
+      // Close the modal immediately upon success
       this.showTransferModal = false;
       this.selectedIds = [];
+      this.transferLoading = false;
+      this.cdr.detectChanges();
+
       await this.fetchQueueData();
 
       this.showToast(`Transferred ${count} patient${count > 1 ? 's' : ''} to ${targetName} successfully.`);
+      this.cdr.detectChanges();
     } catch (err: any) {
       console.error('Unexpected error during transfer:', err);
-      this.showToast(err.message || 'An unexpected error occurred during transfer.');
+      const msg = err.message || 'Failed to transfer patient(s). Please try again.';
+      this.transferError = msg;
+      this.showToast(msg);
+      this.cdr.detectChanges();
+    } finally {
+      this.transferLoading = false;
+      this.cdr.detectChanges();
     }
   }
 

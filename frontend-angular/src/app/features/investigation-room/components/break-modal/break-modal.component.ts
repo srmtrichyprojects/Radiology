@@ -2,6 +2,7 @@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SupabaseService } from '../../../../core/services/supabase.service';
+import { BIO_BREAK_DURATION_SECONDS } from '../../../../core/utils/wait-calculation.util';
 
 @Component({
   selector: 'app-break-modal',
@@ -18,9 +19,9 @@ export class BreakModalComponent implements OnInit, OnChanges {
   @Input() doctorDbId: any = null;
   @Input() activeToken: any = null;
   @Input() isOnBioBreak: boolean = false;
-  @Input() bioBreakSecondsLeft: number = 300;
-  @Input() expertDiscussionDisabled: boolean = false;
-  @Input() expertDiscussionDisabledReason: string = '';
+  @Input() bioBreakSecondsLeft: number = BIO_BREAK_DURATION_SECONDS;
+  @Input() expertDiscussionDisabled: boolean = true;
+  @Input() expertDiscussionDisabledReason: string = 'Expert Discussion is currently disabled.';
 
   @Output() close = new EventEmitter<void>();
   @Output() toast = new EventEmitter<string>();

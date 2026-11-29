@@ -48,6 +48,8 @@
     <app-queue-transfer-modal
       [patients]="selectedPatients"
       [rooms]="roomsWithLoad"
+      [isTransferring]="transferLoading"
+      [transferError]="transferError"
       (confirm)="handleTransfer($event)"
       (close)="showTransferModal = false"
     ></app-queue-transfer-modal>

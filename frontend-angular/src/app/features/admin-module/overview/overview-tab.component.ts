@@ -1,7 +1,8 @@
-import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { StatisticsService } from '../../../core/services/statistics.service';
 
 interface ModalityItem {
   name: string;
@@ -41,112 +42,188 @@ export class OverviewTabComponent implements OnInit {
   toDate   = getTodayStr();
   highlightModality = false;
 
-  modalityData: ModalityItem[] = [];
+  modalityData: ModalityItem[] = [
+    { name: 'ULTRASOUND', count: 0, color: '#1b4f43' },
+    { name: 'CT SCAN',    count: 0, color: '#2563eb' },
+    { name: 'MRI',        count: 0, color: '#8b5cf6' },
+    { name: 'X-RAY',      count: 0, color: '#ef4444' },
+    { name: 'DOPPLER',    count: 0, color: '#f59e0b' },
+    { name: 'MAMMOGRAM',  count: 0, color: '#ec4899' }
+  ];
   totalScans = 0;
   metrics: KPIMetrics = { total: 0, completed: 0, emergency: 0, noshow: 0 };
   hourlyData: HourlyPoint[] = [];
 
   private readonly hours = [
-    { label: '8 AM',  show: true  },
-    { label: '9 AM',  show: false },
-    { label: '10 AM', show: true  },
-    { label: '11 AM', show: false },
-    { label: '12 PM', show: true  },
-    { label: '1 PM',  show: false },
-    { label: '2 PM',  show: true  },
-    { label: '3 PM',  show: false },
-    { label: '4 PM',  show: true  },
-    { label: '5 PM',  show: false },
-    { label: '6 PM',  show: true  },
-    { label: '7 PM',  show: false },
-    { label: '8 PM',  show: true  }
+    { label: '8 AM',  show: true,  hour: 8  },
+    { label: '9 AM',  show: false, hour: 9  },
+    { label: '10 AM', show: true,  hour: 10 },
+    { label: '11 AM', show: false, hour: 11 },
+    { label: '12 PM', show: true,  hour: 12 },
+    { label: '1 PM',  show: false, hour: 13 },
+    { label: '2 PM',  show: true,  hour: 14 },
+    { label: '3 PM',  show: false, hour: 15 },
+    { label: '4 PM',  show: true,  hour: 16 },
+    { label: '5 PM',  show: false, hour: 17 },
+    { label: '6 PM',  show: true,  hour: 18 },
+    { label: '7 PM',  show: false, hour: 19 },
+    { label: '8 PM',  show: true,  hour: 20 }
   ];
 
-  constructor(private router: Router) {}
-
-  ngOnInit(): void {
-    this.loadData();
-  }
-
-  loadData(): void {
-    const today = getTodayStr();
-    const isSingleToday = this.fromDate === today && this.toDate === today;
-
-    if (isSingleToday) {
-      // Exact initial state matching the reference screenshot for today's date
-      this.modalityData = [
-        { name: 'ULTRASOUND', count: 0, color: '#1b4f43' },
-        { name: 'CT SCAN',    count: 0, color: '#2563eb' },
-        { name: 'MRI',        count: 0, color: '#8b5cf6' },
-        { name: 'X-RAY',      count: 0, color: '#ef4444' },
-        { name: 'DOPPLER',    count: 0, color: '#f59e0b' },
-        { name: 'MAMMOGRAM',  count: 0, color: '#ec4899' }
-      ];
-      this.totalScans = 0;
-      this.metrics = { total: 0, completed: 0, emergency: 0, noshow: 0 };
-      this.hourlyData = this.hours.map(h => ({
-        hourLabel: h.label,
-        showLabel: h.show,
-        count: 0
-      }));
-      return;
-    }
-
-    // Historical / multi-day mock data when date range is changed
-    const daySpan = this.calcDaySpan(this.fromDate, this.toDate);
-    const scale = Math.max(1, daySpan);
-
-    this.modalityData = [
-      { name: 'ULTRASOUND', count: 10 * scale, color: '#1b4f43' },
-      { name: 'CT SCAN',    count: 14 * scale, color: '#2563eb' },
-      { name: 'MRI',        count: 18 * scale, color: '#8b5cf6' },
-      { name: 'X-RAY',      count: 22 * scale, color: '#ef4444' },
-      { name: 'DOPPLER',    count: 6  * scale, color: '#f59e0b' },
-      { name: 'MAMMOGRAM',  count: 4  * scale, color: '#ec4899' }
-    ];
-    this.totalScans = this.modalityData.reduce((sum, m) => sum + m.count, 0);
-
-    const completed = Math.round(this.totalScans * 0.85);
-    const emergency = Math.max(1, Math.round(this.totalScans * 0.05));
-    const noshow    = Math.max(0, this.totalScans - completed - emergency);
-    this.metrics = {
-      total: this.totalScans,
-      completed,
-      emergency,
-      noshow
-    };
-
-    const sampleCurve = [2, 4, 7, 9, 11, 8, 6, 10, 9, 7, 5, 3, 2];
-    this.hourlyData = this.hours.map((h, idx) => ({
+  constructor(
+    private router: Router,
+    private statisticsService: StatisticsService,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.hourlyData = this.hours.map(h => ({
       hourLabel: h.label,
       showLabel: h.show,
-      count: sampleCurve[idx] * scale
+      count: 0
     }));
   }
 
-  private calcDaySpan(from: string, to: string): number {
-    if (!from || !to) return 1;
-    const f = new Date(from).getTime();
-    const t = new Date(to).getTime();
-    if (isNaN(f) || isNaN(t) || t < f) return 1;
-    return Math.min(30, Math.round((t - f) / 86400000) + 1);
+  async ngOnInit(): Promise<void> {
+    await this.initDatesAndLoad();
+  }
+
+  private async initDatesAndLoad(): Promise<void> {
+    const today = getTodayStr();
+    if (!this.fromDate) this.fromDate = today;
+    if (!this.toDate) this.toDate = today;
+
+    // Fetch all tokens to check if today has records or if we should default to latest active date
+    const allTokens = await this.statisticsService.fetchTokensByDateRange('', '');
+    if (allTokens && allTokens.length > 0) {
+      const todayTokens = allTokens.filter(t => {
+        const d = t.sequence_date || t.sequenceDate || (t.createdAt ? t.createdAt.split('T')[0] : '');
+        return d === today;
+      });
+      // If today has no records yet (e.g. after midnight rollover), default to latest active sequence date
+      if (todayTokens.length === 0) {
+        const dates = allTokens
+          .map(t => t.sequence_date || t.sequenceDate || (t.createdAt ? t.createdAt.split('T')[0] : ''))
+          .filter(Boolean)
+          .sort();
+        if (dates.length > 0) {
+          const latestDate = dates[dates.length - 1];
+          this.fromDate = latestDate;
+          this.toDate = latestDate;
+        }
+      }
+    }
+
+    await this.loadData();
+  }
+
+  async loadData(): Promise<void> {
+    try {
+      const tokens = await this.statisticsService.fetchTokensByDateRange(this.fromDate, this.toDate);
+
+      // 1. Modality Mix
+      const modCounts: Record<string, number> = {
+        'ULTRASOUND': 0,
+        'CT SCAN': 0,
+        'MRI': 0,
+        'X-RAY': 0,
+        'DOPPLER': 0,
+        'MAMMOGRAM': 0
+      };
+
+      tokens.forEach(t => {
+        const mod = (t.modality_id || t.modalityId || '').toLowerCase().trim();
+        if (mod === 'ct' || mod.includes('ct')) {
+          modCounts['CT SCAN']++;
+        } else if (mod === 'mri') {
+          modCounts['MRI']++;
+        } else if (mod === 'xray' || mod.includes('x-ray') || mod.includes('xray')) {
+          modCounts['X-RAY']++;
+        } else if (mod === 'ultrasound' || mod.includes('usg') || mod.includes('ultra')) {
+          modCounts['ULTRASOUND']++;
+        } else if (mod === 'doppler') {
+          modCounts['DOPPLER']++;
+        } else if (mod.includes('mammo')) {
+          modCounts['MAMMOGRAM']++;
+        }
+      });
+
+      this.modalityData = [
+        { name: 'ULTRASOUND', count: modCounts['ULTRASOUND'], color: '#1b4f43' },
+        { name: 'CT SCAN',    count: modCounts['CT SCAN'],    color: '#2563eb' },
+        { name: 'MRI',        count: modCounts['MRI'],        color: '#8b5cf6' },
+        { name: 'X-RAY',      count: modCounts['X-RAY'],      color: '#ef4444' },
+        { name: 'DOPPLER',    count: modCounts['DOPPLER'],    color: '#f59e0b' },
+        { name: 'MAMMOGRAM',  count: modCounts['MAMMOGRAM'],  color: '#ec4899' }
+      ];
+      this.totalScans = tokens.length;
+
+      // 2. KPI Metrics
+      const completed = tokens.filter(t => (t.status || '').toLowerCase() === 'completed').length;
+      const emergency = tokens.filter(t => {
+        const p = (t.priority || '').toUpperCase();
+        return p === 'P1' || (t.priority || '').toLowerCase() === 'emergency';
+      }).length;
+      const noshow = tokens.filter(t => {
+        const s = (t.status || '').toLowerCase();
+        return s === 'no-show' || s === 'noshow';
+      }).length;
+
+      this.metrics = {
+        total: tokens.length,
+        completed,
+        emergency,
+        noshow
+      };
+
+      // 3. Hourly Activity / Patient Throughput
+      const hourCounts: Record<number, number> = {};
+      for (const h of this.hours) {
+        hourCounts[h.hour] = 0;
+      }
+
+      tokens.forEach(t => {
+        const dateStr = t.createdAt || t.created_at || t.queueEnteredAt || t.queue_entered_at;
+        if (!dateStr) return;
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return;
+        const h = d.getHours();
+        if (h <= 8) {
+          hourCounts[8]++;
+        } else if (h >= 20) {
+          hourCounts[20]++;
+        } else {
+          hourCounts[h] = (hourCounts[h] || 0) + 1;
+        }
+      });
+
+      this.hourlyData = this.hours.map(h => ({
+        hourLabel: h.label,
+        showLabel: h.show,
+        count: hourCounts[h.hour] || 0
+      }));
+    } catch (err) {
+      console.error('Failed to load overview data:', err);
+    } finally {
+      this.cdr.detectChanges();
+    }
   }
 
   get donutSegments(): { stroke: string; strokeDasharray: string; strokeDashoffset: string }[] {
     const r = 38;
     const circ = 2 * Math.PI * r;
     let offset = 0;
-    return this.modalityData.map(m => {
-      const pct = this.totalScans > 0 ? m.count / this.totalScans : 0;
-      const dash = `${(pct * circ).toFixed(2)} ${((1 - pct) * circ).toFixed(2)}`;
-      const seg = {
-        stroke: m.color,
-        strokeDasharray: dash,
-        strokeDashoffset: (-offset * circ).toFixed(2)
-      };
-      offset += pct;
-      return seg;
-    });
+    return this.modalityData
+      .filter(m => m.count > 0)
+      .map(m => {
+        const pct = this.totalScans > 0 ? m.count / this.totalScans : 0;
+        const dash = `${(pct * circ).toFixed(2)} ${((1 - pct) * circ).toFixed(2)}`;
+        const seg = {
+          stroke: m.color,
+          strokeDasharray: dash,
+          strokeDashoffset: (-offset * circ).toFixed(2)
+        };
+        offset += pct;
+        return seg;
+      });
   }
 
   pct(count: number): number {
@@ -175,7 +252,6 @@ export class OverviewTabComponent implements OnInit {
   get yTicks(): { value: number; y: number }[] {
     const max = this.maxHourlyValue;
     const values = [max, Math.round(max * 0.66), Math.round(max * 0.33), 0];
-    // Deduplicate in case of small max
     const unique = Array.from(new Set(values));
     return unique.map(val => ({
       value: val,

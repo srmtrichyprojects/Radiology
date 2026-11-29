@@ -18,14 +18,19 @@
       <div class="cp-break-right">
         <div class="cp-break-timer">
           <span class="cp-timer-lbl">Time Remaining</span>
-          <span class="cp-timer-digits">{{ formatTimer(bioBreakSecondsLeft || 300) }}</span>
+          <span class="cp-timer-digits">{{ formatTimer(bioBreakSecondsLeft ?? 600) }}</span>
         </div>
         <button
           type="button"
           class="cp-btn-end-break"
-          (click)="endBioBreak.emit()"
+          [disabled]="bioBreakSecondsLeft > 0"
+          [title]="bioBreakSecondsLeft > 0 ? 'Bio Break in progress (cannot terminate early)' : 'Break completed. Click Call Patient to resume scanning.'"
         >
-          End Break &amp; Resume
+          @if (bioBreakSecondsLeft > 0) {
+            <span>End Break &amp; Resume</span>
+          } @else {
+            <span>Break Completed</span>
+          }
         </button>
       </div>
     </div>
@@ -50,7 +55,7 @@
       @if (isOnBioBreak) {
         <span class="cp-badge cp-badge--break">
           <span class="cp-badge-dot cp-badge-dot--amber"></span>
-          On Bio Break ({{ formatTimer(bioBreakSecondsLeft || 300) }})
+          On Bio Break ({{ formatTimer(bioBreakSecondsLeft ?? 600) }})
         </span>
       } @else if (patient) {
         <span class="cp-badge" [ngClass]="statusClass[patient.status] || ''">

@@ -4,7 +4,14 @@ import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { SupabaseService } from '../../core/services/supabase.service';
 import { TokenService } from '../../core/services/token.service';
-import { calculateRoomWaitTimes } from '../../core/utils/wait-calculation.util';
+import {
+  calculateRoomWaitTimes,
+  getPriorityRank,
+  DEFAULT_TURNOVER_MINUTES,
+  BIO_BREAK_DURATION_MINUTES,
+  BIO_BREAK_DURATION_SECONDS,
+} from '../../core/utils/wait-calculation.util';
+import { resolveApiUrl } from '../../core/services/api-url.helper';
 import { environment } from '../../../environments/environment';
 import { CurrentPatientComponent } from './components/current-patient/current-patient.component';
 import { UpcomingQueueComponent } from './components/upcoming-queue/upcoming-queue.component';
@@ -130,7 +137,8 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
   notification: string | null = null;
   showBreakModal: boolean = false;
   isOnBioBreak: boolean = false;
-  bioBreakSecondsLeft: number = 300;
+  isBioBreakCompleted: boolean = false;
+  bioBreakSecondsLeft: number = BIO_BREAK_DURATION_SECONDS;
   bioBreakStartedAt: string | null = null;
   resolvedDoctorDbId: number | null = null;
   discussionRequests: any[] = [];
@@ -262,6 +270,9 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
         this.assignedRoom = resolvedAssignment.room;
         this.assignedMachine = resolvedAssignment.machine;
 
+        // Restore active break from local storage (handles browser refresh / component recreation)
+        this.restoreLocalBioBreak(this.assignedRoom?.id);
+
         if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
           await withTimeout(this.checkActiveBioBreak(this.resolvedDoctorDbId), 800, undefined);
           await withTimeout(this.fetchDoctorDiscussionState(this.resolvedDoctorDbId), 800, undefined);
@@ -343,20 +354,26 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
       });
 
       if (activeBreak && activeBreak.started_at) {
-        const startedMs = new Date(activeBreak.started_at).getTime();
-        const elapsedSec = Math.floor((Date.now() - startedMs) / 1000);
-        const remaining = Math.max(0, 300 - elapsedSec);
+        const startMs = new Date(activeBreak.started_at).getTime();
+        const endMs = startMs + BIO_BREAK_DURATION_SECONDS * 1000;
+        const remaining = Math.max(0, Math.ceil((endMs - Date.now()) / 1000));
+
+        this.isOnBioBreak = true;
+        this.bioBreakStartedAt = activeBreak.started_at;
+        this.bioBreakSecondsLeft = remaining;
 
         if (remaining > 0) {
-          this.isOnBioBreak = true;
-          this.bioBreakStartedAt = activeBreak.started_at;
-          this.bioBreakSecondsLeft = remaining;
+          this.isBioBreakCompleted = false;
           this.startBioBreakTicker();
         } else {
-          this.isOnBioBreak = false;
-          this.bioBreakStartedAt = null;
-          this.bioBreakSecondsLeft = 300;
+          this.isBioBreakCompleted = true;
+          this.bioBreakSecondsLeft = 0;
+          if (this.bioBreakTimer) {
+            clearInterval(this.bioBreakTimer);
+            this.bioBreakTimer = null;
+          }
         }
+        this.saveLocalBioBreak();
       }
       this.cdr.markForCheck();
     } catch (err) {}
@@ -496,15 +513,14 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
       (t) => t.status === 'waiting' || t.status === 'called'
     );
 
-    const waitMap = calculateRoomWaitTimes(this.tokens);
-    const PRIORITY_ORDER: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
-
+    const breakDelay = this.isOnBioBreak ? BIO_BREAK_DURATION_MINUTES : 0;
+    const waitMap = calculateRoomWaitTimes(this.tokens, Date.now(), DEFAULT_TURNOVER_MINUTES, breakDelay);
     const sorted = [...upcoming].sort((a, b) => {
       if (a.status === 'called' && b.status !== 'called') return -1;
       if (b.status === 'called' && a.status !== 'called') return 1;
 
-      const pa = PRIORITY_ORDER[a.priority] ?? 3;
-      const pb = PRIORITY_ORDER[b.priority] ?? 3;
+      const pa = getPriorityRank(a.priority);
+      const pb = getPriorityRank(b.priority);
       if (pa !== pb) return pa - pb;
 
       const timeA = a.queue_entered_at
@@ -554,6 +570,11 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
       return { call: true, start: true, complete: true, noShow: true };
     }
 
+    // While Bio Break is in progress (countdown > 0), disable all actions
+    if (this.isOnBioBreak && this.bioBreakSecondsLeft > 0) {
+      return { call: true, start: true, complete: true, noShow: true };
+    }
+
     if (!this.currentToken) {
       return { call: !this.hasWaitingPatients, start: true, complete: true, noShow: true };
     }
@@ -600,34 +621,112 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
     return '';
   }
 
-  private startBioBreakTicker(): void {
-    if (this.bioBreakTimer) clearInterval(this.bioBreakTimer);
+  private getStorageKey(roomId?: string): string {
+    const id = roomId || this.assignedRoom?.id || 'default';
+    return `rms_doctor_bio_break_${id}`;
+  }
 
-    this.bioBreakTimer = setInterval(async () => {
+  private saveLocalBioBreak(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      if (this.isOnBioBreak && this.bioBreakStartedAt) {
+        const state = {
+          roomId: this.assignedRoom?.id,
+          startedAt: this.bioBreakStartedAt,
+          isCompleted: this.isBioBreakCompleted,
+        };
+        localStorage.setItem(this.getStorageKey(), JSON.stringify(state));
+      } else {
+        localStorage.removeItem(this.getStorageKey());
+      }
+    } catch (e) {}
+  }
+
+  private restoreLocalBioBreak(roomId?: string): boolean {
+    if (typeof window === 'undefined') return false;
+    try {
+      const raw = localStorage.getItem(this.getStorageKey(roomId));
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.startedAt) {
+        const startMs = new Date(parsed.startedAt).getTime();
+        const endMs = startMs + BIO_BREAK_DURATION_SECONDS * 1000;
+        const remaining = Math.max(0, Math.ceil((endMs - Date.now()) / 1000));
+
+        this.isOnBioBreak = true;
+        this.bioBreakStartedAt = parsed.startedAt;
+        this.bioBreakSecondsLeft = remaining;
+
+        if (remaining > 0) {
+          this.isBioBreakCompleted = false;
+          this.startBioBreakTicker();
+        } else {
+          this.isBioBreakCompleted = true;
+          this.bioBreakSecondsLeft = 0;
+          if (this.bioBreakTimer) {
+            clearInterval(this.bioBreakTimer);
+            this.bioBreakTimer = null;
+          }
+        }
+        this.cdr.markForCheck();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  private async clearCompletedBioBreak(): Promise<void> {
+    if (this.bioBreakTimer) {
+      clearInterval(this.bioBreakTimer);
+      this.bioBreakTimer = null;
+    }
+    this.isOnBioBreak = false;
+    this.isBioBreakCompleted = false;
+    this.bioBreakStartedAt = null;
+    this.bioBreakSecondsLeft = BIO_BREAK_DURATION_SECONDS;
+    this.saveLocalBioBreak();
+
+    if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
+      try {
+        await withTimeout<any>(
+          this.supabase.client.rpc('end_doctor_bio_break', {
+            p_doctor_id: this.resolvedDoctorDbId,
+          }),
+          1000,
+          null
+        );
+      } catch (e) {}
+    }
+
+    if (this.assignedRoom?.id) {
+      try {
+        const apiUrl = resolveApiUrl();
+        if (apiUrl) {
+          fetch(`${apiUrl}/rooms/bio-break/end?roomId=${this.assignedRoom.id}`, { method: 'POST' }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+  }
+
+  private startBioBreakTicker(): void {
+    if (this.bioBreakTimer) {
+      clearInterval(this.bioBreakTimer);
+      this.bioBreakTimer = null;
+    }
+
+    this.bioBreakTimer = setInterval(() => {
       if (!this.bioBreakStartedAt) return;
       const startMs = new Date(this.bioBreakStartedAt).getTime();
-      const elapsedSec = Math.floor((Date.now() - startMs) / 1000);
-      const remaining = 300 - elapsedSec;
+      const endMs = startMs + BIO_BREAK_DURATION_SECONDS * 1000;
+      const remaining = Math.max(0, Math.ceil((endMs - Date.now()) / 1000));
 
       if (remaining <= 0) {
         clearInterval(this.bioBreakTimer);
-        this.isOnBioBreak = false;
-        this.bioBreakStartedAt = null;
-        this.bioBreakSecondsLeft = 300;
-
-        if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
-          try {
-            await withTimeout<any>(
-              this.supabase.client.rpc('end_doctor_bio_break', {
-                p_doctor_id: this.resolvedDoctorDbId,
-              }),
-              1000,
-              null
-            );
-          } catch (e) {}
-        }
-
-        this.toast('Bio break ended. Welcome back to active scanning.');
+        this.bioBreakTimer = null;
+        this.bioBreakSecondsLeft = 0;
+        this.isBioBreakCompleted = true;
+        this.saveLocalBioBreak();
+        this.toast('Bio break countdown completed. Room remains reserved until next patient is called.');
       } else {
         this.bioBreakSecondsLeft = remaining;
       }
@@ -637,6 +736,14 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
 
   async handleCallPatient(): Promise<void> {
     if (!this.assignedRoom?.id) return;
+
+    if (this.isOnBioBreak) {
+      if (this.bioBreakSecondsLeft > 0) {
+        this.toast('Bio break is in progress. Please wait until the 10-minute break completes.');
+        return;
+      }
+      await this.clearCompletedBioBreak();
+    }
 
     const activeToken = this.tokens.find((t) => t.status === 'active');
     if (activeToken) {
@@ -664,10 +771,9 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
         return;
       }
 
-      const PRIORITY_ORDER: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
       const sortedWaiting = [...waitingTokens].sort((a, b) => {
-        const pa = PRIORITY_ORDER[a.priority] ?? 3;
-        const pb = PRIORITY_ORDER[b.priority] ?? 3;
+        const pa = getPriorityRank(a.priority);
+        const pb = getPriorityRank(b.priority);
         if (pa !== pb) return pa - pb;
         const timeA = new Date(a.queue_entered_at || a.created_at || 0).getTime();
         const timeB = new Date(b.queue_entered_at || b.created_at || 0).getTime();
@@ -819,6 +925,7 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
 
     const activeToken = this.tokens.find((t) => t.status === 'active');
     const activeTokenId = activeToken ? activeToken.id : null;
+    const startedAt = new Date().toISOString();
 
     try {
       if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
@@ -832,44 +939,52 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
           { data: null }
         );
 
-        const startedAt = result?.data?.break?.started_at || new Date().toISOString();
-        this.bioBreakStartedAt = startedAt;
+        this.bioBreakStartedAt = result?.data?.break?.started_at || startedAt;
       } else {
-        this.bioBreakStartedAt = new Date().toISOString();
+        this.bioBreakStartedAt = startedAt;
       }
 
+      // Also notify backend API to update room.OnBreak
+      try {
+        const apiUrl = resolveApiUrl();
+        if (apiUrl && this.assignedRoom?.id) {
+          fetch(`${apiUrl}/rooms/bio-break/start`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              roomId: this.assignedRoom.id,
+              doctorName: this.loggedInUser?.name || 'Radiologist',
+              breakMinutes: BIO_BREAK_DURATION_MINUTES,
+            }),
+          }).catch(() => {});
+        }
+      } catch (e) {}
+
       this.isOnBioBreak = true;
-      this.bioBreakSecondsLeft = 300;
+      this.isBioBreakCompleted = false;
+      this.bioBreakSecondsLeft = BIO_BREAK_DURATION_SECONDS;
+      this.saveLocalBioBreak();
       this.startBioBreakTicker();
-      this.toast('Bio break started (5-minute countdown).');
+      this.toast('Bio break started (10-minute countdown).');
     } catch (err) {
       this.isOnBioBreak = true;
-      this.bioBreakStartedAt = new Date().toISOString();
-      this.bioBreakSecondsLeft = 300;
+      this.isBioBreakCompleted = false;
+      this.bioBreakStartedAt = startedAt;
+      this.bioBreakSecondsLeft = BIO_BREAK_DURATION_SECONDS;
+      this.saveLocalBioBreak();
       this.startBioBreakTicker();
-      this.toast('Bio break started.');
+      this.toast('Bio break started (10-minute countdown).');
     } finally {
       this.cdr.markForCheck();
     }
   }
 
   async handleEndBioBreak(): Promise<void> {
-    if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
-      try {
-        await withTimeout<any>(
-          this.supabase.client.rpc('end_doctor_bio_break', {
-            p_doctor_id: this.resolvedDoctorDbId,
-          }),
-          1000,
-          null
-        );
-      } catch (e) {}
+    if (this.isOnBioBreak && this.bioBreakSecondsLeft > 0) {
+      this.toast('Bio break cannot be terminated early. Please wait for the 10-minute duration to finish.');
+      return;
     }
-
-    if (this.bioBreakTimer) clearInterval(this.bioBreakTimer);
-    this.isOnBioBreak = false;
-    this.bioBreakStartedAt = null;
-    this.bioBreakSecondsLeft = 300;
+    await this.clearCompletedBioBreak();
     this.toast('Bio break ended. Welcome back to active scanning.');
     this.cdr.markForCheck();
   }

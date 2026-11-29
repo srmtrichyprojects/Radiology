@@ -1,7 +1,7 @@
 [
   {
     "id": "room-usg101",
-    "name": "USG101",
+    "name": "Ultrasound Room 1",
     "modality": "ultrasound",
     "status": "occupied",
     "radiologist": "Dr. Rajesh Kumar"
@@ -15,28 +15,28 @@
   },
   {
     "id": "room-ct301",
-    "name": "CT301",
+    "name": "CT Scan Room 1",
     "modality": "ct",
     "status": "occupied",
     "radiologist": "Dr. Arun Patel"
   },
   {
     "id": "room-mri401",
-    "name": "MRI401",
+    "name": "MRI Room 1",
     "modality": "mri",
     "status": "available",
     "radiologist": "Dr. Meena Iyer"
   },
   {
     "id": "room-mam501",
-    "name": "MAM501",
+    "name": "Mammography Room 1",
     "modality": "mammogram",
     "status": "available",
     "radiologist": "Dr. Anand"
   },
   {
     "id": "room-dop601",
-    "name": "DOP601",
+    "name": "Doppler Room 1",
     "modality": "doppler",
     "status": "available",
     "radiologist": "Dr. Rajesh Kumar"

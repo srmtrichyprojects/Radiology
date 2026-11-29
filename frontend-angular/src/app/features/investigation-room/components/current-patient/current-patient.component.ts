@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActionPanelComponent } from '../action-panel/action-panel.component';
+import { BIO_BREAK_DURATION_SECONDS } from '../../../../core/utils/wait-calculation.util';
 
 @Component({
   selector: 'app-current-patient',
@@ -13,7 +14,7 @@ export class CurrentPatientComponent {
   @Input() patient: any = null;
   @Input() buttonDisabled: any = {};
   @Input() isOnBioBreak: boolean = false;
-  @Input() bioBreakSecondsLeft: number = 300;
+  @Input() bioBreakSecondsLeft: number = BIO_BREAK_DURATION_SECONDS;
 
   @Output() call = new EventEmitter<void>();
   @Output() start = new EventEmitter<void>();

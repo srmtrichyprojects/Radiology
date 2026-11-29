@@ -6,7 +6,12 @@ import { RoomAnnouncementComponent } from './components/room-announcement/room-a
 import { DisplayFooterComponent } from './components/display-footer/display-footer.component';
 import { SupabaseService, isSupabaseConfigured } from '../../core/services/supabase.service';
 import { TokenService } from '../../core/services/token.service';
-import { calculateRoomWaitTimes, DEFAULT_TURNOVER_MINUTES } from '../../core/utils/wait-calculation.util';
+import {
+  calculateRoomWaitTimes,
+  DEFAULT_TURNOVER_MINUTES,
+  BIO_BREAK_DURATION_MINUTES,
+  getPriorityRank,
+} from '../../core/utils/wait-calculation.util';
 
 export interface DisplayRoomConfig {
   id: string;
@@ -333,11 +338,29 @@ export class WaitingDisplayComponent implements OnInit, OnDestroy {
   }
 
   get calledTokens(): any[] {
-    return this.roomTokens.filter(t => t.status === 'called');
+    return this.roomTokens
+      .filter(t => t.status === 'called')
+      .sort((a, b) => {
+        const pa = getPriorityRank(a.priority);
+        const pb = getPriorityRank(b.priority);
+        if (pa !== pb) return pa - pb;
+        const timeA = a.queue_entered_at ? new Date(a.queue_entered_at).getTime() : (a.created_at ? new Date(a.created_at).getTime() : 0);
+        const timeB = b.queue_entered_at ? new Date(b.queue_entered_at).getTime() : (b.created_at ? new Date(b.created_at).getTime() : 0);
+        return timeA - timeB;
+      });
   }
 
   get activeTokens(): any[] {
-    return this.roomTokens.filter(t => t.status === 'active');
+    return this.roomTokens
+      .filter(t => t.status === 'active')
+      .sort((a, b) => {
+        const pa = getPriorityRank(a.priority);
+        const pb = getPriorityRank(b.priority);
+        if (pa !== pb) return pa - pb;
+        const timeA = a.time_started ? new Date(a.time_started).getTime() : (a.queue_entered_at ? new Date(a.queue_entered_at).getTime() : (a.created_at ? new Date(a.created_at).getTime() : 0));
+        const timeB = b.time_started ? new Date(b.time_started).getTime() : (b.queue_entered_at ? new Date(b.queue_entered_at).getTime() : (b.created_at ? new Date(b.created_at).getTime() : 0));
+        return timeA - timeB;
+      });
   }
 
   get rawWaitingTokens(): any[] {
@@ -345,10 +368,9 @@ export class WaitingDisplayComponent implements OnInit, OnDestroy {
   }
 
   get sortedWaitingTokens(): any[] {
-    const PRIORITY_ORDER: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
     return [...this.rawWaitingTokens].sort((a, b) => {
-      const pa = PRIORITY_ORDER[a.priority] ?? 3;
-      const pb = PRIORITY_ORDER[b.priority] ?? 3;
+      const pa = getPriorityRank(a.priority);
+      const pb = getPriorityRank(b.priority);
       if (pa !== pb) return pa - pb;
 
       const timeA = a.queue_entered_at
@@ -374,7 +396,12 @@ export class WaitingDisplayComponent implements OnInit, OnDestroy {
 
   get roomWaitMap(): Map<any, any> {
     if (!this.roomTokens || this.roomTokens.length === 0) return new Map();
-    return calculateRoomWaitTimes(this.roomTokens, this.currentTimeMs, DEFAULT_TURNOVER_MINUTES);
+    const cfg = this.currentDisplayRoom;
+    const rawRoom = this.rooms.find(
+      r => r.id === cfg.id || (r.modality && r.modality.toLowerCase() === cfg.modality.toLowerCase())
+    );
+    const breakDelay = (rawRoom?.onBreak || (rawRoom as any)?.on_break) ? BIO_BREAK_DURATION_MINUTES : 0;
+    return calculateRoomWaitTimes(this.roomTokens, this.currentTimeMs, DEFAULT_TURNOVER_MINUTES, breakDelay);
   }
 
   get upcomingTokens(): any[] {

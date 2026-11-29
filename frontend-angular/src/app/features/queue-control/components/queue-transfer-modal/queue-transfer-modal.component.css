@@ -14,6 +14,8 @@
 }
 
 .qtm-modal {
+  position: relative;
+  overflow: hidden;
   background: #ffffff;
   border-radius: 16px;
   width: 540px;
@@ -217,6 +219,144 @@
 
 .qtm-btn-confirm:hover {
   background: #16a34a;
+}
+
+/* ---- Validation Alert ---- */
+.qtm-validation-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+
+.qtm-validation-alert svg {
+  flex-shrink: 0;
+  stroke: #dc2626;
+}
+
+/* ---- Confirmation Dialog Overlay & Card ---- */
+.qtm-confirm-dialog-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(3px);
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 16px;
+  animation: qtm-in 0.18s ease-out;
+}
+
+.qtm-confirm-dialog-card {
+  background: #ffffff;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 440px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: qtm-in 0.18s ease-out;
+}
+
+.qtm-confirm-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.qtm-confirm-dialog-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.qtm-confirm-dialog-body {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qtm-confirm-prompt {
+  margin: 0;
+  color: #334155;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.qtm-confirm-details-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qtm-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.84rem;
+  gap: 10px;
+}
+
+.qtm-detail-key {
+  color: #64748b;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.qtm-detail-val {
+  color: #0f172a;
+  text-align: right;
+  word-break: break-word;
+}
+
+.qtm-detail-val.font-semibold {
+  font-weight: 600;
+}
+
+.qtm-detail-val.text-primary {
+  color: #16a34a;
+  font-weight: 700;
+}
+
+.qtm-detail-val.italic {
+  font-style: italic;
+  color: #475569;
+}
+
+.qtm-confirm-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid #f1f5f9;
+  background: #fafbfc;
+  border-radius: 0 0 14px 14px;
+}
+
+.qtm-btn-confirm:disabled,
+.qtm-btn-cancel:disabled,
+.qtm-close:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @media (max-width: 640px) {

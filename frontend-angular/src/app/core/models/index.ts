@@ -62,6 +62,7 @@ export interface Machine {
   doctor?: string;
   approvalStatus?: string;
   lockReason?: string;
+  assignedRoomId?: string;
 }
 
 export interface Protocol {

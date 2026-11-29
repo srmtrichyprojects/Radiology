@@ -6,6 +6,7 @@ import { ModalitySelectorComponent } from './components/modality-selector/modali
 import { ScanProtocolComponent } from './components/scan-protocol/scan-protocol.component';
 import { GenerateTokenComponent } from './components/generate-token/generate-token.component';
 import { TokenService } from '../../core/services/token.service';
+import { ProtocolDurationService } from '../../core/services/protocol-duration.service';
 import { Modality, Protocol, Token } from '../../core/models';
 import { resolveApiUrl } from '../../core/services/api-url.helper';
 import modalitiesRaw from '../../../assets/data/modalities.json';
@@ -44,6 +45,7 @@ const MODALITY_ORDER = ['ct', 'mammogram', 'mri', 'ultrasound', 'xray'];
 })
 export class OpdBookingComponent implements OnInit {
   private tokenService = inject(TokenService);
+  private protocolDurationService = inject(ProtocolDurationService);
   private cdr = inject(ChangeDetectorRef);
 
   modalities: Modality[] = [];
@@ -74,52 +76,22 @@ export class OpdBookingComponent implements OnInit {
 
   async fetchMetadata(): Promise<void> {
     try {
-      const apiUrl = resolveApiUrl();
-      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const [modalitiesRes, protocolsRes] = await Promise.allSettled([
-        fetch(`${apiUrl}/modalities`, { headers }),
-        fetch(`${apiUrl}/protocols`, { headers }),
-      ]);
-
-      if (modalitiesRes.status === 'fulfilled' && modalitiesRes.value.ok) {
-        const mBody = await modalitiesRes.value.json();
-        if (mBody.success && Array.isArray(mBody.data) && mBody.data.length > 0) {
-          this.modalities = mBody.data.sort((a: any, b: any) => {
-            const indexA = MODALITY_ORDER.indexOf(a.id?.toLowerCase());
-            const indexB = MODALITY_ORDER.indexOf(b.id?.toLowerCase());
-            if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-            if (indexA !== -1) return -1;
-            if (indexB !== -1) return 1;
-            return (a.name || '').localeCompare(b.name || '');
-          });
-        }
-      }
-
-      if (protocolsRes.status === 'fulfilled' && protocolsRes.value.ok) {
-        const pBody = await protocolsRes.value.json();
-        if (pBody.success && Array.isArray(pBody.data) && pBody.data.length > 0) {
-          this.allProtocols = pBody.data;
-          this.cdr.detectChanges();
-          return;
-        }
-      }
+      this.allProtocols = await this.protocolDurationService.getAllProtocols();
     } catch (e) {
       console.warn('Metadata fetch fallback to local:', e);
     }
 
-    // Fallback to local modalities.json immediately without network wait
-    const rawMods = (modalitiesRaw as any).modalities || [];
-    this.modalities = rawMods.map((m: any) => ({ id: m.id, name: m.name }));
-    const protos: Protocol[] = [];
-    rawMods.forEach((m: any) => {
-      (m.protocols || []).forEach((p: any) => {
-        protos.push({ ...p, modality_id: m.id });
-      });
-    });
-    this.allProtocols = protos;
+    this.modalities = [
+      { id: 'ct', name: 'CT Scan' },
+      { id: 'mammogram', name: 'Mammography' },
+      { id: 'mri', name: 'MRI' },
+      { id: 'ultrasound', name: 'Ultrasound (USG)' },
+      { id: 'xray', name: 'X-Ray' },
+    ];
+
+    if (this.selectedModality) {
+      this.filteredProtocols = await this.protocolDurationService.getProtocolsForModality(this.selectedModality);
+    }
     this.cdr.detectChanges();
   }
 
@@ -131,22 +103,12 @@ export class OpdBookingComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
-  onSelectModality(modalityId: string): void {
+  async onSelectModality(modalityId: string): Promise<void> {
     this.selectedModality = modalityId;
     this.selectedProtocol = null;
     delete this.errors['modality'];
 
-    const target = (modalityId || '').toLowerCase();
-    this.filteredProtocols = this.allProtocols.filter((p) => {
-      const pMod = (p.modality_id || (p as any).modalityId || '').toLowerCase();
-      if (pMod === target) return true;
-      if ((target.includes('mam') || target.includes('mammograph')) && (pMod.includes('mam') || pMod.includes('mammograph'))) return true;
-      if (target === 'ct' && (pMod === 'ct' || pMod.includes('ct'))) return true;
-      if (target === 'mri' && (pMod === 'mri' || pMod.includes('mr'))) return true;
-      if ((target === 'usg' || target === 'ultrasound') && (pMod === 'usg' || pMod.includes('ultra') || pMod === 'ultrasound')) return true;
-      if ((target === 'xray' || target === 'x-ray') && (pMod === 'xray' || pMod.includes('x-ray') || pMod === 'x-ray')) return true;
-      return false;
-    });
+    this.filteredProtocols = await this.protocolDurationService.getProtocolsForModality(modalityId);
     this.cdr.detectChanges();
   }
 
@@ -195,7 +157,8 @@ export class OpdBookingComponent implements OnInit {
         (p) => p.id === selectedProtocolSnapshot || p.id.toLowerCase() === selectedProtocolSnapshot.toLowerCase()
       );
       const protocolName = protocolObj?.name || selectedProtocolSnapshot;
-      const estWaitTime = protocolObj?.duration ? `${protocolObj.duration} min` : '20 min';
+      const configuredDuration = protocolObj?.duration || 20;
+      const estWaitTime = `${configuredDuration} min`;
 
       // 1. Generate real token via backend API in PostgreSQL without delay
       const realToken = await this.tokenService.generateToken({
@@ -208,6 +171,8 @@ export class OpdBookingComponent implements OnInit {
         modalityId: selectedModalitySnapshot,
         protocolId: selectedProtocolSnapshot,
         priority: patientDataSnapshot.priority || 'P3',
+        duration: configuredDuration,
+        estimatedDuration: `${configuredDuration}m`,
         scheduledDate: isScheduled ? patientDataSnapshot.scheduledDate : undefined,
         clinicalNotes: patientDataSnapshot.clinicalNotes,
         referringDoctor: patientDataSnapshot.referringDoctor,
@@ -258,6 +223,7 @@ export class OpdBookingComponent implements OnInit {
     this.selectedProtocol = null;
     this.filteredProtocols = [];
     this.errors = {};
+    this.fetchMetadata();
     this.cdr.detectChanges();
   }
 }

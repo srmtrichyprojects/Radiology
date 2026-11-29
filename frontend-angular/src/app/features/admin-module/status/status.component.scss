@@ -2,6 +2,10 @@
 .st-page {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 // ─── Card ─────────────────────────────────────────────────────────────────────
@@ -10,7 +14,11 @@
   border: 1px solid #e5e7eb;
   border-radius: 10px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  overflow: visible; // allow inner wrapper scrollbar to render
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .st-card-header {
@@ -34,10 +42,28 @@
 // ─── Table wrapper ────────────────────────────────────────────────────────────
 .st-table-wrapper {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
-  overflow-y: visible;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch; // smooth momentum scroll on Mac trackpad
   border-radius: 0 0 10px 10px;     // restore rounded bottom corners on the wrapper
+  box-sizing: border-box;
+
+  &::-webkit-scrollbar {
+    height: 7px;
+  }
+  &::-webkit-scrollbar-track {
+    background: #f8fafc;
+    border-radius: 4px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+
+    &:hover {
+      background: #94a3b8;
+    }
+  }
 }
 
 // ─── Table ────────────────────────────────────────────────────────────────────

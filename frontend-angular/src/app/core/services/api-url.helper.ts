@@ -19,12 +19,12 @@ export const TARGET_LAN_IP = '192.168.0.3';
  *    Windows IPv6 ::1 collision with WSL/Docker services.
  */
 export function resolveApiUrl(): string {
-  // 1. In production or when loaded over HTTPS, always use the secure production API URL
-  if (environment.production || (typeof window !== 'undefined' && window.location?.protocol === 'https:')) {
+  // 1. When loaded over HTTPS (e.g. deployed on Vercel), always use the secure production API URL
+  if (typeof window !== 'undefined' && window.location?.protocol === 'https:') {
     return (environment.apiUrl || 'https://radiology-backend-tbnu.onrender.com/api').replace(/\/+$/, '');
   }
 
-  // 2. If loaded in a browser on a private LAN IP (mobile phone testing on local Wi-Fi)
+  // 2. If loaded in a browser on a private LAN IP (testing on local Wi-Fi, e.g. 192.168.0.5:4200)
   if (typeof window !== 'undefined' && window.location?.hostname) {
     const host = window.location.hostname;
     const isPrivateLanIp = /^192\.168\.|^10\.|^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host);
@@ -36,7 +36,12 @@ export function resolveApiUrl(): string {
     }
   }
 
-  // 3. Fallback to configured environment URL or IPv4 localhost
+  // 3. In production environment (server-side rendering or production fallback)
+  if (environment.production) {
+    return (environment.apiUrl || 'https://radiology-backend-tbnu.onrender.com/api').replace(/\/+$/, '');
+  }
+
+  // 4. Fallback to configured environment URL or IPv4 localhost
   if (environment.apiUrl) {
     const trimmed = environment.apiUrl.replace(/\/+$/, '');
     return trimmed.replace('localhost:5001', '127.0.0.1:5001');

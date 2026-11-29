@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SupabaseService } from '../../../../core/services/supabase.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ProtocolDurationService } from '../../../../core/services/protocol-duration.service';
 
 const MODALITY_ORDER = ['ultrasound', 'ct', 'mri', 'xray', 'mammogram', 'doppler'];
 
@@ -62,7 +63,8 @@ export class DurationTabComponent implements OnInit {
 
   constructor(
     private supabase: SupabaseService,
-    private authService: AuthService
+    private authService: AuthService,
+    private protocolDurationService: ProtocolDurationService
   ) {}
 
   ngOnInit(): void {
@@ -125,6 +127,8 @@ export class DurationTabComponent implements OnInit {
     try {
       this.updatingProtocolId = protocolId;
       this.error = null;
+
+      await this.protocolDurationService.updateProtocolDuration(protocolId, newDuration);
 
       await this.supabase.client.rpc('update_protocol_duration', {
         p_protocol_id: protocolId,

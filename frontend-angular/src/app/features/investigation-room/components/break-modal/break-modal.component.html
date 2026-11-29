@@ -26,7 +26,7 @@
             </div>
             <h4 class="break-active-title">You are currently on a Bio Break</h4>
             <div class="break-countdown-badge">
-              Time Remaining: <strong>{{ formatTimer(bioBreakSecondsLeft || 300) }}</strong>
+              Time Remaining: <strong>{{ formatTimer(bioBreakSecondsLeft || 600) }}</strong>
             </div>
             <p class="break-active-desc">
               Room <strong>{{ selectedRoom?.name }}</strong> and your active patient queue remain strictly preserved.
@@ -34,9 +34,14 @@
             <button
               type="button"
               class="break-action-btn break-btn--end"
-              (click)="endBioBreak.emit(); handleClose()"
+              [disabled]="bioBreakSecondsLeft > 0"
+              (click)="handleClose()"
             >
-              End Bio Break &amp; Resume Scanning
+              @if (bioBreakSecondsLeft > 0) {
+                <span>Break in Progress ({{ formatTimer(bioBreakSecondsLeft || 600) }})</span>
+              } @else {
+                <span>Break Completed (Resume via Call Patient)</span>
+              }
             </button>
           </div>
         } @else if (!selectedOption) {
@@ -55,18 +60,17 @@
               <div class="break-opt-content">
                 <h4 class="break-opt-title">1. Bio Break</h4>
                 <p class="break-opt-desc">
-                  Take a short 5-minute personal break. Keeps your current room and active queue intact with zero reassignments.
+                  Take a short 10-minute personal break. Keeps your current room and active queue intact with zero reassignments.
                 </p>
               </div>
               <div class="break-opt-arrow">&rarr;</div>
             </div>
 
-            <!-- Option 2: Expert Discussion -->
+            <!-- Option 2: Expert Discussion (Disabled) -->
             <div
-              class="break-option-card"
-              [class.break-option-card--disabled]="expertDiscussionDisabled"
-              (click)="expertDiscussionDisabled ? (expertDiscussionDisabledReason && toast.emit(expertDiscussionDisabledReason)) : (selectedOption = 'expert')"
-              [title]="expertDiscussionDisabledReason || ''"
+              class="break-option-card break-option-card--disabled"
+              (click)="toast.emit('Expert Discussion is currently disabled.')"
+              title="Expert Discussion is currently disabled."
             >
               <div class="break-opt-icon-box break-opt-icon--expert">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -81,15 +85,10 @@
                 <p class="break-opt-desc">
                   Request clinical assistance or second opinion from another specialist doctor for this active case.
                 </p>
-                @if (expertDiscussionDisabled && expertDiscussionDisabledReason) {
-                  <div class="break-opt-disabled-badge">
-                    {{ expertDiscussionDisabledReason }}
-                  </div>
-                }
+                <div class="break-opt-disabled-badge">
+                  Disabled
+                </div>
               </div>
-              @if (!expertDiscussionDisabled) {
-                <div class="break-opt-arrow">&rarr;</div>
-              }
             </div>
           </div>
         } @else if (selectedOption === 'bio') {
@@ -97,7 +96,7 @@
           <div class="break-form-view">
             <div class="break-info-box">
               <p>
-                Taking a <strong>Bio Break</strong> starts a <strong>5-minute countdown</strong>.
+                Taking a <strong>Bio Break</strong> starts a <strong>10-minute countdown</strong>.
               </p>
               <p class="break-sub-note">
                 Your room <strong>{{ selectedRoom?.name }}</strong> and patient {{ currentPatient?.token ? '(' + currentPatient.token + ' — ' + currentPatient.name + ')' : '' }} remain reserved exclusively for you.
@@ -116,7 +115,7 @@
                 class="break-action-btn break-btn--confirm"
                 (click)="handleBioBreakConfirm()"
               >
-                Start 5-Min Bio Break
+                Start 10-Min Bio Break
               </button>
             </div>
           </div>

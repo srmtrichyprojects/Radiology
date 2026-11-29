@@ -275,6 +275,71 @@ export class TokenService {
     return [...this._tokens];
   }
 
+  public async transferTokens(
+    tokenIds: (string | number)[],
+    destinationRoomId: string,
+    reason?: string
+  ): Promise<{ success: boolean; message?: string }> {
+    if (!tokenIds || tokenIds.length === 0) {
+      return { success: false, message: 'No patient selected for transfer.' };
+    }
+    if (!destinationRoomId) {
+      return { success: false, message: 'Destination room is required.' };
+    }
+
+    const normalizedIds = tokenIds.map(String);
+    const apiUrl = resolveApiUrl();
+
+    if (!apiUrl) {
+      return { success: false, message: 'API service URL could not be resolved.' };
+    }
+
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+      const res = await fetch(`${apiUrl}/queue/transfer`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          tokenIds: normalizedIds,
+          destinationRoomId: destinationRoomId,
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      const body = await res.json().catch(() => null);
+
+      if (res.ok && body && (body.success === true || Array.isArray(body.data))) {
+        if (Array.isArray(body.data)) {
+          this._tokens = body.data;
+        } else {
+          await this.initFromBackend();
+        }
+        this.emitChange();
+        return { success: true };
+      } else {
+        const errMsg = body?.message || body?.title || `Transfer failed with status ${res.status}`;
+        console.error('Backend transfer failed:', errMsg);
+        return { success: false, message: errMsg };
+      }
+    } catch (err: any) {
+      const isAbort = err?.name === 'AbortError';
+      const msg = isAbort
+        ? 'Transfer request timed out. Please check backend connection and retry.'
+        : (err?.message || 'Failed to connect to transfer service.');
+      console.error('Error during transfer API call:', err);
+      return { success: false, message: msg };
+    }
+  }
+
+
   public setPriority(tokenId: string | number, priority: 'P1' | 'P2' | 'P3' | 'P4'): Token[] {
     this._tokens = this._tokens.map((t) =>
       String(t.id) === String(tokenId) ? { ...t, priority } : t
@@ -302,6 +367,8 @@ export class TokenService {
     modalityId: string;
     protocolId: string;
     priority: string;
+    duration?: number;
+    estimatedDuration?: string;
     scheduledDate?: string;
     clinicalNotes?: string;
     referringDoctor?: string;

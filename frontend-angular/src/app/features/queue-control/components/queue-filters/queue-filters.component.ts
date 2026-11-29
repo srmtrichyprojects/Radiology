@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { getReadableRoomName } from '../../../../core/utils/wait-calculation.util';
 
 @Component({
   selector: 'app-queue-filters',
@@ -59,5 +60,9 @@ export class QueueFiltersComponent {
 
   onTransfer() {
     this.transferClick.emit();
+  }
+
+  getRoomDisplayName(r: any): string {
+    return getReadableRoomName(r?.name || r?.id);
   }
 }
