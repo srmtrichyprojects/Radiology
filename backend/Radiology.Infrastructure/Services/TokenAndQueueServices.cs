@@ -137,6 +137,16 @@ public class TokenService : ITokenService
 
         // 3. Resolve Protocol
         var protocol = await _db.ScanProtocols.FindAsync(request.ProtocolId);
+        if (protocol == null && !string.IsNullOrWhiteSpace(request.ProtocolId))
+        {
+            var cleanProto = request.ProtocolId.Trim().ToLower();
+            protocol = await _db.ScanProtocols.FirstOrDefaultAsync(p =>
+                p.Id.ToLower() == cleanProto ||
+                cleanProto.Contains(p.Id.ToLower()) ||
+                p.Id.ToLower().Contains(cleanProto));
+        }
+
+        var durationVal = request.Duration ?? protocol?.Duration ?? 20;
 
         // 4. Generate Token Number (e.g. MAM-003, CT-001)
         string prefix = modalityLower switch
@@ -183,7 +193,7 @@ public class TokenService : ITokenService
             DoctorId = matchedRoom?.Radiologist ?? "DOC001",
             Priority = ParsePriority(request.Priority),
             Status = status,
-            EstimatedWait = isScheduled ? "Scheduled" : "15 min",
+            EstimatedWait = isScheduled ? "Scheduled" : $"{durationVal} min",
             ScheduledDate = scheduledDateVal,
             SequenceDate = now.ToString("yyyy-MM-dd"),
             CreatedAt = now
@@ -241,6 +251,21 @@ public class TokenService : ITokenService
 
     public static TokenDto MapToDto(Token t, ScanProtocol? protocol)
     {
+        int? durMinutes = null;
+        if (!string.IsNullOrEmpty(t.EstimatedWait) && t.EstimatedWait != "Scheduled")
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(t.EstimatedWait, @"\d+");
+            if (match.Success && int.TryParse(match.Value, out var parsed))
+            {
+                durMinutes = parsed;
+            }
+        }
+        if (durMinutes == null)
+        {
+            durMinutes = protocol?.Duration;
+        }
+        var effectiveDuration = durMinutes ?? 20;
+
         return new TokenDto
         {
             Id = t.Id,
@@ -256,7 +281,7 @@ public class TokenService : ITokenService
             Status = t.Status.ToString().ToLower(),
             TimeStarted = t.TimeStarted,
             EstimatedWait = t.EstimatedWait,
-            EstimatedDuration = "20m",
+            EstimatedDuration = $"{effectiveDuration}m",
             CreatedAt = t.CreatedAt.ToString("o"),
             ScheduledDate = t.ScheduledDate?.ToString("yyyy-MM-dd"),
             SequenceDate = t.SequenceDate,
@@ -291,7 +316,7 @@ public class TokenService : ITokenService
             {
                 Id = t.ProtocolId,
                 Name = protocol?.Name ?? t.ProtocolId,
-                Duration = protocol?.Duration ?? 20,
+                Duration = protocol?.Duration ?? effectiveDuration,
                 ModalityId = t.ModalityId ?? "ct",
                 ProtocolCode = t.ProtocolId
             } : null

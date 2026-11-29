@@ -18,6 +18,7 @@ public class RoomsController : ControllerBase
         _resourceService = resourceService;
     }
 
+    [AllowAnonymous]
     [HttpGet]
     public async Task<ActionResult<ApiResponse<List<RoomDto>>>> GetRooms()
     {
@@ -67,6 +68,7 @@ public class MachinesController : ControllerBase
         _resourceService = resourceService;
     }
 
+    [AllowAnonymous]
     [HttpGet]
     public async Task<ActionResult<ApiResponse<List<MachineDto>>>> GetMachines()
     {
@@ -131,6 +133,7 @@ public class ProtocolsController : ControllerBase
         return Ok(result);
     }
 
+    [AllowAnonymous]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<ProtocolDto>>> CreateProtocol([FromBody] ProtocolDto dto)
     {
@@ -138,6 +141,7 @@ public class ProtocolsController : ControllerBase
         return Ok(result);
     }
 
+    [AllowAnonymous]
     [HttpPut("{id}/duration")]
     public async Task<ActionResult<ApiResponse<ProtocolDto>>> UpdateDuration(string id, [FromBody] int durationMinutes)
     {

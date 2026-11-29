@@ -131,6 +131,8 @@ public class GenerateTokenRequestDto
     public string ModalityId { get; set; } = string.Empty;
     public string ProtocolId { get; set; } = string.Empty;
     public string Priority { get; set; } = "P3";
+    public int? Duration { get; set; }
+    public string? EstimatedDuration { get; set; }
     public string? ScheduledDate { get; set; }
     public string? BillNumber { get; set; }
     public string? PatientSource { get; set; } = "Outpatient (OP)";

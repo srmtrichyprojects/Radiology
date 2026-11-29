@@ -173,10 +173,34 @@ public class ResourceService : IResourceService
 
     public async Task<ApiResponse<ProtocolDto>> UpdateProtocolDurationAsync(string id, int durationMinutes)
     {
-        var proto = await _db.ScanProtocols.FindAsync(id);
-        if (proto == null) return ApiResponse<ProtocolDto>.Fail("Protocol not found.");
+        var cleanId = id.Trim().ToLower();
+        var proto = await _db.ScanProtocols.FindAsync(id)
+            ?? await _db.ScanProtocols.FirstOrDefaultAsync(p =>
+                p.Id.ToLower() == cleanId ||
+                cleanId.Contains(p.Id.ToLower()) ||
+                p.Id.ToLower().Contains(cleanId));
 
-        proto.Duration = durationMinutes;
+        if (proto == null)
+        {
+            var modalityId = cleanId.StartsWith("p-ct") || cleanId.Contains("ct") ? "ct"
+                : (cleanId.StartsWith("p-mam") || cleanId.Contains("mam") ? "mammogram"
+                : (cleanId.StartsWith("p-mri") || cleanId.Contains("mri") ? "mri"
+                : (cleanId.StartsWith("p-usg") || cleanId.Contains("usg") || cleanId.Contains("ultra") ? "ultrasound" : "xray")));
+
+            proto = new ScanProtocol
+            {
+                Id = id,
+                Name = id,
+                Duration = durationMinutes,
+                ModalityId = modalityId
+            };
+            _db.ScanProtocols.Add(proto);
+        }
+        else
+        {
+            proto.Duration = durationMinutes;
+        }
+
         await _db.SaveChangesAsync();
 
         return ApiResponse<ProtocolDto>.Ok(new ProtocolDto

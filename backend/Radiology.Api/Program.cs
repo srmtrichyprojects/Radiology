@@ -39,6 +39,7 @@ builder.Services.AddCors(options =>
             "http://192.168.0.3:50516",
             "http://192.168.0.3:4200",
             "http://192.168.0.5:50516",
+            "http://192.168.0.5:4200",
             "http://192.168.0.7:50516",
             "http://192.168.0.7:4200",
             "https://radiology-management-system-delta.vercel.app",

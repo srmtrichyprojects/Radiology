@@ -19,6 +19,7 @@ public class TokensController : ControllerBase
         _tokenService = tokenService;
     }
 
+    [AllowAnonymous]
     [HttpGet]
     public async Task<ActionResult<ApiResponse<List<TokenDto>>>> GetTokens(
         [FromQuery] string? date = null,
@@ -122,6 +123,7 @@ public class QueueController : ControllerBase
         return Ok(result);
     }
 
+    [AllowAnonymous]
     [HttpPost("set-priority")]
     public async Task<ActionResult<ApiResponse<List<TokenDto>>>> SetPriority([FromBody] UpdatePriorityDto dto)
     {
@@ -130,6 +132,7 @@ public class QueueController : ControllerBase
         return Ok(result);
     }
 
+    [AllowAnonymous]
     [HttpPost("transfer")]
     public async Task<ActionResult<ApiResponse<List<TokenDto>>>> TransferQueue([FromBody] TransferQueueDto dto)
     {
