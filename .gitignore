@@ -1,0 +1,5 @@
+
+# Generated build files
+**/bin/
+**/obj/
+node_modules/
