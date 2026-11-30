@@ -186,11 +186,12 @@ export class QueueControlComponent implements OnInit, OnDestroy {
         timeoutPromise
       ])) as any[];
 
-      if (roomsRes?.data && !roomsRes.error) {
-        this.rooms = roomsRes.data;
-      } else {
-        this.rooms = this.tokenService.getAllRooms();
-      }
+      const rawRooms = (roomsRes?.data && !roomsRes.error) ? roomsRes.data : this.tokenService.getAllRooms();
+      this.rooms = (rawRooms || []).filter((r: any) => {
+        const id = (r?.id || '').toLowerCase();
+        const mod = (r?.modality || '').toLowerCase();
+        return id !== 'room-dop601' && id !== 'dop601' && mod !== 'doppler';
+      });
 
       if (tokensRes?.data && !tokensRes.error) {
         this.tokens = (tokensRes.data || []).filter((t: any) => {
@@ -223,7 +224,12 @@ export class QueueControlComponent implements OnInit, OnDestroy {
   }
 
   private loadFallbackData() {
-    this.rooms = this.tokenService.getAllRooms();
+    const rawFallbackRooms = this.tokenService.getAllRooms();
+    this.rooms = (rawFallbackRooms || []).filter((r: any) => {
+      const id = (r?.id || '').toLowerCase();
+      const mod = (r?.modality || '').toLowerCase();
+      return id !== 'room-dop601' && id !== 'dop601' && mod !== 'doppler';
+    });
     const allTokens = this.tokenService.getAllTokens();
     const now = new Date();
     const year = now.getFullYear();

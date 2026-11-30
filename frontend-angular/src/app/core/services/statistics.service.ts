@@ -56,7 +56,6 @@ export const MODALITY_CONFIG: Modality[] = [
   { id: 'ct', name: 'CT Scan', color: '#2563eb' },
   { id: 'mri', name: 'MRI', color: '#7c3aed' },
   { id: 'xray', name: 'X-Ray', color: '#dc2626' },
-  { id: 'doppler', name: 'Doppler', color: '#d97706' },
   { id: 'mammogram', name: 'Mammogram', color: '#ec4899' },
 ];
 

@@ -5,7 +5,7 @@ import { SupabaseService } from '../../../../core/services/supabase.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ProtocolDurationService } from '../../../../core/services/protocol-duration.service';
 
-const MODALITY_ORDER = ['ultrasound', 'ct', 'mri', 'xray', 'mammogram', 'doppler'];
+const MODALITY_ORDER = ['ultrasound', 'ct', 'mri', 'xray', 'mammogram'];
 
 const DEFAULT_MODALITIES = [
   { id: 'ultrasound', name: 'Ultrasound' },
@@ -13,7 +13,6 @@ const DEFAULT_MODALITIES = [
   { id: 'mri', name: 'MRI' },
   { id: 'xray', name: 'X-Ray' },
   { id: 'mammogram', name: 'Mammogram' },
-  { id: 'doppler', name: 'Doppler' },
 ];
 
 const DEFAULT_PROTOCOLS = [
@@ -29,8 +28,6 @@ const DEFAULT_PROTOCOLS = [
   { id: 'xray-chest', name: 'X-Ray Chest PA', modality_id: 'xray', duration: 5 },
   { id: 'xray-spine', name: 'X-Ray Spine AP/LAT', modality_id: 'xray', duration: 10 },
   { id: 'mammo-bilat', name: 'Bilateral Mammogram', modality_id: 'mammogram', duration: 20 },
-  { id: 'dop-carotid', name: 'Carotid Doppler', modality_id: 'doppler', duration: 25 },
-  { id: 'dop-lower-limb', name: 'Lower Limb Venous Doppler', modality_id: 'doppler', duration: 30 },
 ];
 
 @Component({
@@ -87,20 +84,24 @@ export class DurationTabComponent implements OnInit {
       ]);
 
       if (Array.isArray(modalitiesRes.data) && modalitiesRes.data.length > 0) {
-        this.rawModalities = [...modalitiesRes.data].sort((a, b) => {
-          const indexA = MODALITY_ORDER.indexOf(a.id?.toLowerCase());
-          const indexB = MODALITY_ORDER.indexOf(b.id?.toLowerCase());
-          if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-          if (indexA !== -1) return -1;
-          if (indexB !== -1) return 1;
-          return (a.name || '').localeCompare(b.name || '');
-        });
+        this.rawModalities = [...modalitiesRes.data]
+          .filter(m => (m.id || '').toLowerCase() !== 'doppler' && (m.name || '').toLowerCase() !== 'doppler')
+          .sort((a, b) => {
+            const indexA = MODALITY_ORDER.indexOf(a.id?.toLowerCase());
+            const indexB = MODALITY_ORDER.indexOf(b.id?.toLowerCase());
+            if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+            if (indexA !== -1) return -1;
+            if (indexB !== -1) return 1;
+            return (a.name || '').localeCompare(b.name || '');
+          });
       } else {
         this.rawModalities = DEFAULT_MODALITIES;
       }
 
       if (Array.isArray(protocolsRes.data) && protocolsRes.data.length > 0) {
-        this.rawProtocols = protocolsRes.data;
+        this.rawProtocols = protocolsRes.data.filter(
+          p => (p.modality_id || p.modalityId || '').toLowerCase() !== 'doppler'
+        );
       } else {
         this.rawProtocols = DEFAULT_PROTOCOLS;
       }

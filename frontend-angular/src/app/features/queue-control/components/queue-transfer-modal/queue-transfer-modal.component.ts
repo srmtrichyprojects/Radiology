@@ -26,11 +26,27 @@ export class QueueTransferModalComponent implements OnInit {
 
   constructor(private cdr: ChangeDetectorRef) {}
 
+  get destinationRooms(): any[] {
+    return (this.rooms || []).filter(r => {
+      const id = (r?.id || '').toLowerCase();
+      const name = (r?.name || '').toLowerCase();
+      const modality = (r?.modality || '').toLowerCase();
+      const displayName = this.getRoomDisplayName(r).toLowerCase();
+      return (
+        id !== 'room-dop601' &&
+        id !== 'dop601' &&
+        name !== 'dop601' &&
+        modality !== 'doppler' &&
+        !displayName.includes('doppler')
+      );
+    });
+  }
+
   ngOnInit() {
     const firstPatientRoomId = this.patients[0]?.roomId || this.patients[0]?.room_id;
-    // Pre-select an alternate destination room if available
-    const other = this.rooms.find(r => r.id !== firstPatientRoomId);
-    this.targetRoom = other?.id || this.rooms[0]?.id || '';
+    // Pre-select an alternate destination room from available destination rooms
+    const other = this.destinationRooms.find(r => r.id !== firstPatientRoomId);
+    this.targetRoom = other?.id || this.destinationRooms[0]?.id || '';
   }
 
   getRoomDisplayName(r: any): string {

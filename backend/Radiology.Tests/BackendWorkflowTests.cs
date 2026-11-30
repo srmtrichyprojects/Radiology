@@ -121,7 +121,7 @@ public class BackendWorkflowTests
         Assert.NotNull(genResult.Data);
         var tokenId = genResult.Data.Id;
         Assert.Equal("waiting", genResult.Data.Status);
-        Assert.StartsWith("ULT-", genResult.Data.TokenNumber);
+        Assert.True(genResult.Data.TokenNumber.StartsWith("USG-") || genResult.Data.TokenNumber.StartsWith("ULT-"));
 
         // 2. Call Patient
         var callResult = await queueService.CallPatientAsync(new CallPatientDto

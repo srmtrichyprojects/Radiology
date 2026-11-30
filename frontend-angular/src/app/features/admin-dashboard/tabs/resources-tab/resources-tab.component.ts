@@ -26,7 +26,7 @@ export class ResourcesTabComponent implements OnInit {
   @Input() role: 'Admin' | 'HOD' = 'Admin';
   @Input() loggedInUser: any = null;
 
-  modalities: string[] = ['All', 'Ultrasound', 'CT', 'MRI', 'X-Ray', 'Mammogram', 'Doppler'];
+  modalities: string[] = ['All', 'Ultrasound', 'CT', 'MRI', 'X-Ray', 'Mammogram'];
   filterModality: string = 'All';
 
   rooms: any[] = [];
@@ -95,17 +95,11 @@ export class ResourcesTabComponent implements OnInit {
         client.rpc('get_active_staff'),
       ]);
 
-      if (Array.isArray(roomsRes.data) && roomsRes.data.length > 0) {
-        this.rooms = roomsRes.data;
-      } else {
-        this.rooms = this.tokenService.getAllRooms();
-      }
+      const rawRooms = Array.isArray(roomsRes.data) && roomsRes.data.length > 0 ? roomsRes.data : this.tokenService.getAllRooms();
+      this.rooms = (rawRooms || []).filter(r => (r.modality || '').toLowerCase() !== 'doppler' && (r.id || '').toLowerCase() !== 'room-dop601');
 
-      if (Array.isArray(machinesRes.data) && machinesRes.data.length > 0) {
-        this.machines = machinesRes.data;
-      } else {
-        this.machines = this.tokenService.getAllMachines();
-      }
+      const rawMachines = Array.isArray(machinesRes.data) && machinesRes.data.length > 0 ? machinesRes.data : this.tokenService.getAllMachines();
+      this.machines = (rawMachines || []).filter(m => (m.modality || '').toLowerCase() !== 'doppler' && (m.id || '').toLowerCase() !== 'mch-dop-01');
 
       if (Array.isArray(assignRes.data)) {
         this.assignments = assignRes.data;
@@ -118,8 +112,10 @@ export class ResourcesTabComponent implements OnInit {
       }
     } catch (err) {
       console.warn('Resources fetch fallback:', err);
-      this.rooms = this.tokenService.getAllRooms();
-      this.machines = this.tokenService.getAllMachines();
+      const rawRooms = this.tokenService.getAllRooms();
+      this.rooms = (rawRooms || []).filter(r => (r.modality || '').toLowerCase() !== 'doppler' && (r.id || '').toLowerCase() !== 'room-dop601');
+      const rawMachines = this.tokenService.getAllMachines();
+      this.machines = (rawMachines || []).filter(m => (m.modality || '').toLowerCase() !== 'doppler' && (m.id || '').toLowerCase() !== 'mch-dop-01');
       this.staffList = await this.userService.getStaffUsers();
     } finally {
       this.loading = false;

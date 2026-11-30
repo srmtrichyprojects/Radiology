@@ -18,7 +18,10 @@ public class ResourceService : IResourceService
 
     public async Task<ApiResponse<List<RoomDto>>> GetRoomsAsync()
     {
-        var rooms = await _db.Rooms.OrderBy(r => r.Name).ToListAsync();
+        var rooms = await _db.Rooms
+            .Where(r => r.Modality.ToLower() != "doppler" && r.Id != "room-dop601")
+            .OrderBy(r => r.Name)
+            .ToListAsync();
         var dtos = rooms.Select(r => new RoomDto
         {
             Id = r.Id,
@@ -56,7 +59,10 @@ public class ResourceService : IResourceService
 
     public async Task<ApiResponse<List<MachineDto>>> GetMachinesAsync()
     {
-        var machines = await _db.Machines.OrderBy(m => m.Name).ToListAsync();
+        var machines = await _db.Machines
+            .Where(m => m.Modality.ToLower() != "doppler" && m.Id != "MCH-DOP-01")
+            .OrderBy(m => m.Name)
+            .ToListAsync();
         var dtos = machines.Select(m => new MachineDto
         {
             Id = m.Id,

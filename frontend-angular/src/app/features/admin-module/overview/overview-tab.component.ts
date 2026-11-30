@@ -47,7 +47,6 @@ export class OverviewTabComponent implements OnInit {
     { name: 'CT SCAN',    count: 0, color: '#2563eb' },
     { name: 'MRI',        count: 0, color: '#8b5cf6' },
     { name: 'X-RAY',      count: 0, color: '#ef4444' },
-    { name: 'DOPPLER',    count: 0, color: '#f59e0b' },
     { name: 'MAMMOGRAM',  count: 0, color: '#ec4899' }
   ];
   totalScans = 0;
@@ -125,7 +124,6 @@ export class OverviewTabComponent implements OnInit {
         'CT SCAN': 0,
         'MRI': 0,
         'X-RAY': 0,
-        'DOPPLER': 0,
         'MAMMOGRAM': 0
       };
 
@@ -139,8 +137,6 @@ export class OverviewTabComponent implements OnInit {
           modCounts['X-RAY']++;
         } else if (mod === 'ultrasound' || mod.includes('usg') || mod.includes('ultra')) {
           modCounts['ULTRASOUND']++;
-        } else if (mod === 'doppler') {
-          modCounts['DOPPLER']++;
         } else if (mod.includes('mammo')) {
           modCounts['MAMMOGRAM']++;
         }
@@ -151,7 +147,6 @@ export class OverviewTabComponent implements OnInit {
         { name: 'CT SCAN',    count: modCounts['CT SCAN'],    color: '#2563eb' },
         { name: 'MRI',        count: modCounts['MRI'],        color: '#8b5cf6' },
         { name: 'X-RAY',      count: modCounts['X-RAY'],      color: '#ef4444' },
-        { name: 'DOPPLER',    count: modCounts['DOPPLER'],    color: '#f59e0b' },
         { name: 'MAMMOGRAM',  count: modCounts['MAMMOGRAM'],  color: '#ec4899' }
       ];
       this.totalScans = tokens.length;

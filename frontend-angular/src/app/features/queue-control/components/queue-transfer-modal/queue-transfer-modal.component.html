@@ -63,7 +63,7 @@
             (ngModelChange)="onTargetRoomChange()"
             [disabled]="isTransferring"
           >
-            @for (r of rooms; track r.id) {
+            @for (r of destinationRooms; track r.id) {
               <option [value]="r.id">{{ getRoomDisplayName(r) }}</option>
             }
           </select>

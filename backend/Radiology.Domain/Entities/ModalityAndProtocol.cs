@@ -2,7 +2,7 @@ namespace Radiology.Domain.Entities;
 
 public class Modality
 {
-    public string Id { get; set; } = string.Empty; // e.g. ultrasound, ct, mri, xray, mammogram, doppler
+    public string Id { get; set; } = string.Empty; // e.g. ultrasound, ct, mri, xray, mammogram
     public string Name { get; set; } = string.Empty;
     public string? Color { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

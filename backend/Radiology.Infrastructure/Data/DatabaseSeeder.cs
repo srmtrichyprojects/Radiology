@@ -18,8 +18,7 @@ public static class DatabaseSeeder
                 new() { Id = "ct", Name = "CT", Color = "#2563eb" },
                 new() { Id = "mri", Name = "MRI", Color = "#7c3aed" },
                 new() { Id = "xray", Name = "X-Ray", Color = "#dc2626" },
-                new() { Id = "mammogram", Name = "Mammogram", Color = "#ec4899" },
-                new() { Id = "doppler", Name = "Doppler", Color = "#d97706" }
+                new() { Id = "mammogram", Name = "Mammogram", Color = "#ec4899" }
             };
             db.Modalities.AddRange(modalities);
             await db.SaveChangesAsync();
@@ -54,12 +53,7 @@ public static class DatabaseSeeder
                 // Mammogram
                 new() { Id = "mammo-bilateral", Name = "Bilateral Mammogram", Duration = 15, ModalityId = "mammogram" },
                 new() { Id = "mammo-unilateral", Name = "Unilateral Mammogram", Duration = 10, ModalityId = "mammogram" },
-                new() { Id = "mammo-screening", Name = "Screening Mammogram", Duration = 15, ModalityId = "mammogram" },
-                // Doppler
-                new() { Id = "doppler-arterial", Name = "Arterial Doppler", Duration = 25, ModalityId = "doppler" },
-                new() { Id = "doppler-venous", Name = "Venous Doppler", Duration = 20, ModalityId = "doppler" },
-                new() { Id = "doppler-carotid", Name = "Carotid Doppler", Duration = 25, ModalityId = "doppler" },
-                new() { Id = "doppler-renal", Name = "Renal Doppler", Duration = 25, ModalityId = "doppler" }
+                new() { Id = "mammo-screening", Name = "Screening Mammogram", Duration = 15, ModalityId = "mammogram" }
             };
             db.ScanProtocols.AddRange(protocols);
             await db.SaveChangesAsync();
@@ -74,8 +68,7 @@ public static class DatabaseSeeder
                 new() { Id = "room-xray201", Name = "X-Ray Room 1", Modality = "xray", Status = "available", Radiologist = "Dr. S. Karthikeyan" },
                 new() { Id = "room-ct301", Name = "CT301", Modality = "ct", Status = "occupied", Radiologist = "Dr. Arun Patel" },
                 new() { Id = "room-mri401", Name = "MRI401", Modality = "mri", Status = "available", Radiologist = "Dr. Meena Iyer" },
-                new() { Id = "room-mam501", Name = "MAM501", Modality = "mammogram", Status = "available", Radiologist = "Dr. Anand" },
-                new() { Id = "room-dop601", Name = "DOP601", Modality = "doppler", Status = "available", Radiologist = "Dr. Rajesh Kumar" }
+                new() { Id = "room-mam501", Name = "MAM501", Modality = "mammogram", Status = "available", Radiologist = "Dr. Anand" }
             };
             db.Rooms.AddRange(rooms);
             await db.SaveChangesAsync();
@@ -90,8 +83,7 @@ public static class DatabaseSeeder
                 new() { Id = "MCH-XR-01", Name = "Siemens Digital X-Ray", Modality = "xray", Room = "X-Ray Room 1", AssignedRoomId = "room-xray201", Status = "active", Doctor = "Dr. S. Karthikeyan", Nurse = "Anita Desai", Assistant = "Suresh Menon", MaxPatients = 30, QueueCapacity = 10 },
                 new() { Id = "MCH-CT-01", Name = "Siemens SOMATOM Force 128-Slice CT", Modality = "ct", Room = "CT301", AssignedRoomId = "room-ct301", Status = "active", Doctor = "Dr. Arun Patel", Nurse = "Deepa Krishnan", Assistant = "Suresh Menon", MaxPatients = 15, QueueCapacity = 5 },
                 new() { Id = "MCH-MRI-01", Name = "Siemens MAGNETOM Vida 3T MRI", Modality = "mri", Room = "MRI401", AssignedRoomId = "room-mri401", Status = "active", Doctor = "Dr. Meena Iyer", Nurse = "Deepa Krishnan", Assistant = "Anita Desai", MaxPatients = 12, QueueCapacity = 4 },
-                new() { Id = "MCH-MAM-01", Name = "Hologic Mammography", Modality = "mammogram", Room = "MAM501", AssignedRoomId = "room-mam501", Status = "active", Doctor = "Dr. Anand", Nurse = "Anita Desai", Assistant = "Deepa Krishnan", MaxPatients = 16, QueueCapacity = 6 },
-                new() { Id = "MCH-DOP-01", Name = "GE Logiq E10 Color Doppler", Modality = "doppler", Room = "DOP601", AssignedRoomId = "room-dop601", Status = "active", Doctor = "Dr. Rajesh Kumar", Nurse = "Anita Desai", Assistant = "Suresh Menon", MaxPatients = 18, QueueCapacity = 6 }
+                new() { Id = "MCH-MAM-01", Name = "Hologic Mammography", Modality = "mammogram", Room = "MAM501", AssignedRoomId = "room-mam501", Status = "active", Doctor = "Dr. Anand", Nurse = "Anita Desai", Assistant = "Deepa Krishnan", MaxPatients = 16, QueueCapacity = 6 }
             };
             db.Machines.AddRange(machines);
             await db.SaveChangesAsync();
