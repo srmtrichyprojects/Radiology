@@ -33,12 +33,5 @@
     "modality": "mammogram",
     "status": "available",
     "radiologist": "Dr. Anand"
-  },
-  {
-    "id": "room-dop601",
-    "name": "Doppler Room 1",
-    "modality": "doppler",
-    "status": "available",
-    "radiologist": "Dr. Rajesh Kumar"
   }
 ]

@@ -1,30 +1,96 @@
 {
   "overviewChartData": [
-    { "label": "8AM", "patients": 12 },
-    { "label": "9AM", "patients": 28 },
-    { "label": "10AM", "patients": 45 },
-    { "label": "11AM", "patients": 38 },
-    { "label": "12PM", "patients": 52 },
-    { "label": "1PM", "patients": 30 },
-    { "label": "2PM", "patients": 42 },
-    { "label": "3PM", "patients": 55 },
-    { "label": "4PM", "patients": 48 },
-    { "label": "5PM", "patients": 35 }
+    {
+      "label": "8AM",
+      "patients": 12
+    },
+    {
+      "label": "9AM",
+      "patients": 28
+    },
+    {
+      "label": "10AM",
+      "patients": 45
+    },
+    {
+      "label": "11AM",
+      "patients": 38
+    },
+    {
+      "label": "12PM",
+      "patients": 52
+    },
+    {
+      "label": "1PM",
+      "patients": 30
+    },
+    {
+      "label": "2PM",
+      "patients": 42
+    },
+    {
+      "label": "3PM",
+      "patients": 55
+    },
+    {
+      "label": "4PM",
+      "patients": 48
+    },
+    {
+      "label": "5PM",
+      "patients": 35
+    }
   ],
   "waitTimeChartData": [
-    { "day": "Mon", "minutes": 22 },
-    { "day": "Tue", "minutes": 18 },
-    { "day": "Wed", "minutes": 25 },
-    { "day": "Thu", "minutes": 15 },
-    { "day": "Fri", "minutes": 20 },
-    { "day": "Sat", "minutes": 28 },
-    { "day": "Sun", "minutes": 12 }
+    {
+      "day": "Mon",
+      "minutes": 22
+    },
+    {
+      "day": "Tue",
+      "minutes": 18
+    },
+    {
+      "day": "Wed",
+      "minutes": 25
+    },
+    {
+      "day": "Thu",
+      "minutes": 15
+    },
+    {
+      "day": "Fri",
+      "minutes": 20
+    },
+    {
+      "day": "Sat",
+      "minutes": 28
+    },
+    {
+      "day": "Sun",
+      "minutes": 12
+    }
   ],
   "modalityMixData": [
-    { "name": "Ultrasound", "value": 48, "color": "#3563FF" },
-    { "name": "CT Scan", "value": 22, "color": "#60A5FA" },
-    { "name": "MRI", "value": 15, "color": "#8B5CF6" },
-    { "name": "X-Ray", "value": 10, "color": "#4F46E5" },
-    { "name": "Doppler", "value": 5, "color": "#EC4899" }
+    {
+      "name": "Ultrasound",
+      "value": 48,
+      "color": "#3563FF"
+    },
+    {
+      "name": "CT Scan",
+      "value": 22,
+      "color": "#60A5FA"
+    },
+    {
+      "name": "MRI",
+      "value": 15,
+      "color": "#8B5CF6"
+    },
+    {
+      "name": "X-Ray",
+      "value": 10,
+      "color": "#4F46E5"
+    }
   ]
 }

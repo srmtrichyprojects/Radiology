@@ -4,61 +4,135 @@
       "id": "ultrasound",
       "name": "Ultrasound",
       "protocols": [
-        { "id": "usg-abd", "name": "USG Abdomen", "duration": 20 },
-        { "id": "usg-pelvis", "name": "USG Pelvis", "duration": 20 },
-        { "id": "growth-scan", "name": "Growth Scan", "duration": 25 },
-        { "id": "nt-scan", "name": "NT Scan", "duration": 30 },
-        { "id": "anomaly-scan", "name": "Anomaly Scan", "duration": 40 }
+        {
+          "id": "usg-abd",
+          "name": "USG Abdomen",
+          "duration": 20
+        },
+        {
+          "id": "usg-pelvis",
+          "name": "USG Pelvis",
+          "duration": 20
+        },
+        {
+          "id": "growth-scan",
+          "name": "Growth Scan",
+          "duration": 25
+        },
+        {
+          "id": "nt-scan",
+          "name": "NT Scan",
+          "duration": 30
+        },
+        {
+          "id": "anomaly-scan",
+          "name": "Anomaly Scan",
+          "duration": 40
+        }
       ]
     },
     {
       "id": "ct",
       "name": "CT",
       "protocols": [
-        { "id": "ct-angio", "name": "CT Angiography", "duration": 25 },
-        { "id": "ct-brain", "name": "CT Brain", "duration": 10 },
-        { "id": "ct-chest", "name": "CT Chest", "duration": 15 },
-        { "id": "ct-abdomen", "name": "CT Abdomen", "duration": 25 },
-        { "id": "ct-kub", "name": "CT KUB", "duration": 15 }
+        {
+          "id": "ct-angio",
+          "name": "CT Angiography",
+          "duration": 25
+        },
+        {
+          "id": "ct-brain",
+          "name": "CT Brain",
+          "duration": 10
+        },
+        {
+          "id": "ct-chest",
+          "name": "CT Chest",
+          "duration": 15
+        },
+        {
+          "id": "ct-abdomen",
+          "name": "CT Abdomen",
+          "duration": 25
+        },
+        {
+          "id": "ct-kub",
+          "name": "CT KUB",
+          "duration": 15
+        }
       ]
     },
     {
       "id": "mri",
       "name": "MRI",
       "protocols": [
-        { "id": "mri-brain", "name": "MRI Brain", "duration": 35 },
-        { "id": "mri-spine", "name": "MRI Spine", "duration": 30 },
-        { "id": "mri-knee", "name": "MRI Knee", "duration": 25 },
-        { "id": "mri-abdomen", "name": "MRI Abdomen", "duration": 30 }
+        {
+          "id": "mri-brain",
+          "name": "MRI Brain",
+          "duration": 35
+        },
+        {
+          "id": "mri-spine",
+          "name": "MRI Spine",
+          "duration": 30
+        },
+        {
+          "id": "mri-knee",
+          "name": "MRI Knee",
+          "duration": 25
+        },
+        {
+          "id": "mri-abdomen",
+          "name": "MRI Abdomen",
+          "duration": 30
+        }
       ]
     },
     {
       "id": "xray",
       "name": "X-Ray",
       "protocols": [
-        { "id": "xray-chest-pa", "name": "X-Ray Chest PA", "duration": 5 },
-        { "id": "xray-hand", "name": "X-Ray Hand", "duration": 5 },
-        { "id": "xray-spine", "name": "X-Ray Spine", "duration": 10 },
-        { "id": "xray-pelvis", "name": "X-Ray Pelvis", "duration": 10 }
+        {
+          "id": "xray-chest-pa",
+          "name": "X-Ray Chest PA",
+          "duration": 5
+        },
+        {
+          "id": "xray-hand",
+          "name": "X-Ray Hand",
+          "duration": 5
+        },
+        {
+          "id": "xray-spine",
+          "name": "X-Ray Spine",
+          "duration": 10
+        },
+        {
+          "id": "xray-pelvis",
+          "name": "X-Ray Pelvis",
+          "duration": 10
+        }
       ]
     },
     {
       "id": "mammogram",
       "name": "Mammogram",
       "protocols": [
-        { "id": "mammo-bilateral", "name": "Bilateral Mammogram", "duration": 15 },
-        { "id": "mammo-unilateral", "name": "Unilateral Mammogram", "duration": 10 },
-        { "id": "mammo-screening", "name": "Screening Mammogram", "duration": 15 }
-      ]
-    },
-    {
-      "id": "doppler",
-      "name": "Doppler",
-      "protocols": [
-        { "id": "doppler-arterial", "name": "Arterial Doppler", "duration": 25 },
-        { "id": "doppler-venous", "name": "Venous Doppler", "duration": 20 },
-        { "id": "doppler-carotid", "name": "Carotid Doppler", "duration": 25 },
-        { "id": "doppler-renal", "name": "Renal Doppler", "duration": 25 }
+        {
+          "id": "mammo-bilateral",
+          "name": "Bilateral Mammogram",
+          "duration": 15
+        },
+        {
+          "id": "mammo-unilateral",
+          "name": "Unilateral Mammogram",
+          "duration": 10
+        },
+        {
+          "id": "mammo-screening",
+          "name": "Screening Mammogram",
+          "duration": 15
+        }
       ]
     }
   ]
