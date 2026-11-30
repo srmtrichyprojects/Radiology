@@ -58,17 +58,5 @@
     "assistant": "Deepa Krishnan",
     "maxPatients": 16,
     "queueCapacity": 6
-  },
-  {
-    "id": "MCH-DOP-01",
-    "name": "GE Logiq E10 Color Doppler",
-    "modality": "doppler",
-    "room": "room-dop601",
-    "status": "active",
-    "doctor": "Dr. Rajesh Kumar",
-    "nurse": "Anita Desai",
-    "assistant": "Suresh Menon",
-    "maxPatients": 18,
-    "queueCapacity": 6
   }
 ]
