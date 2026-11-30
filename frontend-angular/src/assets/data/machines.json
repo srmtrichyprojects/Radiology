@@ -26,7 +26,7 @@
   {
     "id": "MCH-CT-01",
     "name": "Siemens SOMATOM Force 128-Slice CT",
-    "modality": "ct",
+    "modality": "CT",
     "room": "room-ct301",
     "status": "active",
     "doctor": "Dr. Arun Patel",
@@ -38,7 +38,7 @@
   {
     "id": "MCH-MRI-01",
     "name": "Siemens MAGNETOM Vida 3T MRI",
-    "modality": "mri",
+    "modality": "MRI",
     "room": "room-mri401",
     "status": "active",
     "doctor": "Dr. Meena Iyer",
@@ -57,18 +57,6 @@
     "nurse": "Anita Desai",
     "assistant": "Deepa Krishnan",
     "maxPatients": 16,
-    "queueCapacity": 6
-  },
-  {
-    "id": "MCH-DOP-01",
-    "name": "GE Logiq E10 Color Doppler",
-    "modality": "doppler",
-    "room": "room-dop601",
-    "status": "active",
-    "doctor": "Dr. Rajesh Kumar",
-    "nurse": "Anita Desai",
-    "assistant": "Suresh Menon",
-    "maxPatients": 18,
     "queueCapacity": 6
   }
 ]
