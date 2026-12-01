@@ -74,3 +74,16 @@ public class Notification
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 }
+
+public class TokenBreakAdjustment
+{
+    public int Id { get; set; }
+    public string TokenId { get; set; } = string.Empty;
+    public int BreakLogId { get; set; }
+    public int AdjustmentMinutes { get; set; } = 15;
+    public DateTime AppliedAt { get; set; } = DateTime.UtcNow;
+    
+    // Navigation properties
+    public Token Token { get; set; } = null!;
+    public BreakLog BreakLog { get; set; } = null!;
+}

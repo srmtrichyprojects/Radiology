@@ -11,7 +11,7 @@ export interface QueuePatient {
   room: string;
   wait: string;
   priority: 'P1' | 'P2' | 'P3' | 'P4';
-  status: 'Waiting' | 'Active' | 'Called' | 'On Hold';
+  status: 'Waiting' | 'Active' | 'Called' | 'On Hold' | 'In Progress' | 'No Show';
   selected: boolean;
 }
 
@@ -32,7 +32,7 @@ export class QueueControlComponent implements OnInit {
 
   // ── Dropdown options ──────────────────────────────
   rooms      = ['All Rooms',    'Room 101', 'Room 102', 'Room 103', 'Room 104'];
-  statuses   = ['All statuses', 'Waiting',  'Active',   'Called',   'On Hold'];
+  statuses   = ['All statuses', 'Waiting',  'Called',   'In Progress', 'No Show'];
   priorities = ['All priorities', 'P1', 'P2', 'P3', 'P4'];
 
   // ── Sort state ───────────────────────────────────
@@ -51,6 +51,15 @@ export class QueueControlComponent implements OnInit {
     this.allPatients = [];
   }
 
+  // ── Map display labels to backend status values ──
+  private mapDisplayToBackendStatus(display: string): string {
+    const map: Record<string, string> = {
+      'In Progress': 'Active',
+      'No Show': 'NoShow'
+    };
+    return map[display] || display;
+  }
+
   // ── Computed filtered + sorted list ──────────────
   get filteredPatients(): QueuePatient[] {
     let list = [...this.allPatients];
@@ -59,7 +68,10 @@ export class QueueControlComponent implements OnInit {
       list = list.filter(p => p.room === this.selectedRoom);
     }
     if (this.selectedStatus !== 'All statuses') {
-      list = list.filter(p => p.status === this.selectedStatus);
+      const backendStatus = this.mapDisplayToBackendStatus(this.selectedStatus);
+      list = list.filter(p => 
+        p.status?.toLowerCase() === backendStatus.toLowerCase()
+      );
     }
     if (this.selectedPriority !== 'All priorities') {
       list = list.filter(p => p.priority === this.selectedPriority);

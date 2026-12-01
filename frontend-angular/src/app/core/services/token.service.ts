@@ -472,7 +472,7 @@ export class TokenService {
   public setMachineLock(machineId: string, locked: boolean, reason?: string): void {
     this._machines = this._machines.map((m) =>
       String(m.id).toLowerCase() === String(machineId).toLowerCase()
-        ? { ...m, status: locked ? 'locked' : 'active', lockReason: reason || '' }
+        ? { ...m, status: locked ? 'locked' : 'active', lockReason: reason || '', approvalStatus: undefined }
         : m
     );
     this.postApi(`/machines/set-lock?machineId=${encodeURIComponent(machineId)}`, {
@@ -481,5 +481,35 @@ export class TokenService {
       requestedBy: 'Staff',
     });
     this.emitChange();
+  }
+
+  public setMachineApprovalStatus(machineId: string, approvalStatus: string | null): void {
+    this._machines = this._machines.map((m) =>
+      String(m.id).toLowerCase() === String(machineId).toLowerCase()
+        ? { ...m, approvalStatus: approvalStatus || undefined }
+        : m
+    );
+    this.emitChange();
+  }
+
+  public async refreshMachines(): Promise<Machine[]> {
+    const apiUrl = resolveApiUrl();
+    if (!apiUrl) return this._machines;
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(`${apiUrl}/machines`, { headers });
+      if (res.ok) {
+        const body = await res.json();
+        if (body.success && Array.isArray(body.data)) {
+          this._machines = body.data;
+          this.emitChange();
+        }
+      }
+    } catch (e) {
+      console.warn('refreshMachines failed:', e);
+    }
+    return this._machines;
   }
 }

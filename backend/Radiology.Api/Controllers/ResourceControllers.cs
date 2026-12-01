@@ -41,6 +41,7 @@ public class RoomsController : ControllerBase
         return Ok(result);
     }
 
+    [AllowAnonymous]
     [HttpPost("bio-break/start")]
     public async Task<ActionResult<ApiResponse<bool>>> StartBioBreak([FromBody] BioBreakDto dto)
     {
@@ -48,10 +49,19 @@ public class RoomsController : ControllerBase
         return Ok(result);
     }
 
+    [AllowAnonymous]
     [HttpPost("bio-break/end")]
     public async Task<ActionResult<ApiResponse<bool>>> EndBioBreak([FromQuery] string roomId)
     {
         var result = await _resourceService.EndBioBreakAsync(roomId);
+        return Ok(result);
+    }
+
+    [AllowAnonymous]
+    [HttpGet("{roomId}/break-adjustments")]
+    public async Task<ActionResult<ApiResponse<Dictionary<string, int>>>> GetBreakAdjustments(string roomId)
+    {
+        var result = await _resourceService.GetTokenBreakAdjustmentsAsync(roomId);
         return Ok(result);
     }
 }
@@ -88,6 +98,41 @@ public class MachinesController : ControllerBase
     public async Task<ActionResult<ApiResponse<bool>>> SetLock([FromQuery] string machineId, [FromBody] SetMachineLockDto dto)
     {
         var result = await _resourceService.SetMachineLockAsync(machineId, dto);
+        return Ok(result);
+    }
+
+    [AllowAnonymous]
+    [HttpGet("lock-requests")]
+    public async Task<ActionResult<ApiResponse<List<MachineLockRequestDto>>>> GetLockRequests()
+    {
+        var result = await _resourceService.GetMachineLockRequestsAsync();
+        return Ok(result);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("request-lock")]
+    public async Task<ActionResult<ApiResponse<MachineLockRequestDto>>> RequestLock([FromBody] CreateMachineLockRequestDto dto)
+    {
+        var result = await _resourceService.CreateMachineLockRequestAsync(dto);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("lock-requests/{id}/approve")]
+    public async Task<ActionResult<ApiResponse<bool>>> ApproveLockRequest(string id, [FromQuery] string? adminName)
+    {
+        var result = await _resourceService.ApproveMachineLockRequestAsync(id, adminName ?? "Admin");
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("lock-requests/{id}/reject")]
+    public async Task<ActionResult<ApiResponse<bool>>> RejectLockRequest(string id, [FromBody] RejectLockRequestDto? dto, [FromQuery] string? adminName)
+    {
+        var result = await _resourceService.RejectMachineLockRequestAsync(id, adminName ?? "Admin", dto?.Remarks);
+        if (!result.Success) return BadRequest(result);
         return Ok(result);
     }
 }

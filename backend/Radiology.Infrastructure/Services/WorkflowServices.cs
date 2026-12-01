@@ -416,6 +416,16 @@ public class PatientPortalService : IPatientPortalService
 
         var statusStr = token.Status.ToString().ToLower();
         string estWait;
+        
+        // Fetch persistent break adjustment for this token (if any)
+        int breakAdjustmentMinutes = 0;
+        if (token.Status == TokenStatus.Waiting || token.Status == TokenStatus.Called)
+        {
+            breakAdjustmentMinutes = await _db.TokenBreakAdjustments
+                .Where(adj => adj.TokenId == token.Id)
+                .SumAsync(adj => adj.AdjustmentMinutes);
+        }
+        
         if (token.Status == TokenStatus.Scheduled)
         {
             estWait = "Scheduled";
@@ -438,7 +448,18 @@ public class PatientPortalService : IPatientPortalService
         }
         else
         {
-            estWait = aheadCount == 0 ? "~5 – 10 mins" : $"~{aheadCount * 15} mins";
+            // Apply break adjustment to estimated wait time
+            int baseWaitMinutes = aheadCount == 0 ? 7 : (aheadCount * 15);
+            int totalWaitMinutes = baseWaitMinutes + breakAdjustmentMinutes;
+            
+            if (aheadCount == 0)
+            {
+                estWait = breakAdjustmentMinutes > 0 ? $"~{totalWaitMinutes} mins" : "~5 – 10 mins";
+            }
+            else
+            {
+                estWait = $"~{totalWaitMinutes} mins";
+            }
         }
 
         var roomRaw = token.Room?.Name ?? token.RoomId?.Replace("room-", "").ToUpper() ?? "101";

@@ -23,7 +23,7 @@ const INITIAL_PATIENT_DATA = {
   mobility: 'Ambulatory',
   purposeOfScan: '',
   priority: 'P3',
-  scheduledDate: '',
+  appointmentDate: '',
   clinicalNotes: '',
 };
 
@@ -125,9 +125,21 @@ export class OpdBookingComponent implements OnInit {
     if (!this.patientData.gender) errs['gender'] = 'Gender is required';
     if (!this.selectedModality) errs['modality'] = 'Please select a modality';
     if (!this.selectedProtocol) errs['protocol'] = 'Please select a scan protocol';
-    if (this.patientData.priority === 'P4' && !this.patientData.scheduledDate) {
-      errs['scheduledDate'] = 'Scheduled date is required for P4';
+    
+    // Appointment date required only for P4
+    if (this.patientData.priority === 'P4' && !this.patientData.appointmentDate) {
+      errs['appointmentDate'] = 'Appointment date is required for Scheduled (P4) priority';
     }
+    
+    // For all priorities: prevent past dates if appointment date is provided
+    if (this.patientData.appointmentDate) {
+      const selectedDate = new Date(this.patientData.appointmentDate);
+      const today = new Date(this.todayDate);
+      if (selectedDate < today) {
+        errs['appointmentDate'] = 'Appointment date cannot be in the past';
+      }
+    }
+    
     this.errors = errs;
     this.cdr.detectChanges();
     return Object.keys(errs).length === 0;
@@ -173,7 +185,7 @@ export class OpdBookingComponent implements OnInit {
         priority: patientDataSnapshot.priority || 'P3',
         duration: configuredDuration,
         estimatedDuration: `${configuredDuration}m`,
-        scheduledDate: isScheduled ? patientDataSnapshot.scheduledDate : undefined,
+        scheduledDate: patientDataSnapshot.appointmentDate || undefined,
         clinicalNotes: patientDataSnapshot.clinicalNotes,
         referringDoctor: patientDataSnapshot.referringDoctor,
         patientSource: patientDataSnapshot.patientSource || 'Outpatient (OP)',
@@ -203,7 +215,7 @@ export class OpdBookingComponent implements OnInit {
           generatedTime,
           estWait: estWaitTime,
           isScheduled,
-          scheduledDate: patientDataSnapshot.scheduledDate,
+          scheduledDate: patientDataSnapshot.appointmentDate,
         };
         this.isTokenGenerated = true;
       }

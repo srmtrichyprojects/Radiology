@@ -21,6 +21,7 @@ export class RegistrationStatisticsComponent implements OnInit {
   toDate: string = '2026-11-06';
   tokens: any[] = [];
   loading: boolean = true;
+  selectedCategory: 'all' | 'completed' | 'emergency' | 'noshow' = 'all';
 
   readonly circumference = CIRCUMFERENCE;
   readonly radius = RADIUS;
@@ -58,6 +59,24 @@ export class RegistrationStatisticsComponent implements OnInit {
     this.loadTokens();
   }
 
+  onTileClick(category: 'all' | 'completed' | 'emergency' | 'noshow'): void {
+    this.selectedCategory = category;
+  }
+
+  get filteredTokensForTable(): any[] {
+    let list = this.tokens;
+    
+    if (this.selectedCategory === 'completed') {
+      list = list.filter(t => (t.status || '').toLowerCase() === 'completed');
+    } else if (this.selectedCategory === 'emergency') {
+      list = list.filter(t => (t.priority || '').toUpperCase() === 'P1');
+    } else if (this.selectedCategory === 'noshow') {
+      list = list.filter(t => (t.status || '').toLowerCase() === 'no-show' || (t.status || '').toLowerCase() === 'noshow');
+    }
+    
+    return list;
+  }
+
   get totals(): {
     total: number;
     completed: number;
@@ -75,7 +94,29 @@ export class RegistrationStatisticsComponent implements OnInit {
   }
 
   get dailyRows(): any[] {
-    return this.dailyData.dailyRows;
+    // Calculate daily data using FILTERED tokens for table display only
+    const dateMap: Record<string, any> = {};
+    this.filteredTokensForTable.forEach((t) => {
+      const d = t.sequence_date;
+      if (!d) return;
+      if (!dateMap[d]) {
+        dateMap[d] = {
+          date: d,
+          total: 0,
+          completed: 0,
+          emergency: 0,
+          noshow: 0,
+        };
+      }
+      dateMap[d].total += 1;
+      const st = (t.status || '').toLowerCase();
+      const prio = (t.priority || '').toUpperCase();
+      if (st === 'completed') dateMap[d].completed += 1;
+      if (prio === 'P1') dateMap[d].emergency += 1;
+      if (st === 'no-show' || st === 'noshow') dateMap[d].noshow += 1;
+    });
+    
+    return Object.values(dateMap).sort((a: any, b: any) => b.date.localeCompare(a.date));
   }
 
   get maxVal(): number {

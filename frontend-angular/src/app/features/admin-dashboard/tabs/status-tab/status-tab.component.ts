@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { SupabaseService } from '../../../../core/services/supabase.service';
 import { TokenService } from '../../../../core/services/token.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { resolveApiUrl } from '../../../../core/services/api-url.helper';
 
 @Component({
   selector: 'app-status-tab',
@@ -40,40 +41,31 @@ export class StatusTabComponent implements OnInit {
   async fetchLockRequests(): Promise<void> {
     try {
       this.loading = true;
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`${apiUrl}/machines/lock-requests`, { headers });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        this.lockRequests = json.data;
+        return;
+      }
+    } catch (err) {
+      console.warn('Backend fetch lock requests failed, trying Supabase RPC fallback:', err);
+    }
+
+    try {
       const { data, error } = await this.supabase.client.rpc('get_machine_lock_requests');
       if (!error && Array.isArray(data)) {
         this.lockRequests = data;
       } else {
-        // Fallback default mock request if database is empty/fresh
-        this.lockRequests = [
-          {
-            id: 'req-001',
-            requestId: 'REQ-MCH-001',
-            targetId: 'mch-002',
-            targetName: 'CT Scanner',
-            reason: 'Calibration Required',
-            requestedBy: 'Dr. Priya Sharma',
-            requestedDate: '2026-07-22 09:15 AM',
-            status: 'Pending Approval',
-            remarks: ''
-          }
-        ];
+        this.lockRequests = [];
       }
     } catch (err) {
       console.warn('Error fetching lock requests:', err);
-      this.lockRequests = [
-        {
-          id: 'req-001',
-          requestId: 'REQ-MCH-001',
-          targetId: 'mch-002',
-          targetName: 'CT Scanner',
-          reason: 'Calibration Required',
-          requestedBy: 'Dr. Priya Sharma',
-          requestedDate: '2026-07-22 09:15 AM',
-          status: 'Pending Approval',
-          remarks: ''
-        }
-      ];
+      this.lockRequests = [];
     } finally {
       this.loading = false;
     }
@@ -95,13 +87,24 @@ export class StatusTabComponent implements OnInit {
 
   async handleApprove(req: any): Promise<void> {
     try {
-      await this.supabase.client.rpc('approve_machine_lock_request', {
-        p_request_id: req.id || req.requestId,
-        p_admin_id: this.adminDbId,
-        p_remarks: 'Approved by Admin',
-      });
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      this.tokenService.setMachineLock(req.targetId, true, req.reason);
+      const reqId = req.reqId || req.requestId || req.id;
+      const res = await fetch(`${apiUrl}/machines/lock-requests/${reqId}/approve`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ adminId: this.adminDbId, remarks: 'Approved by Admin' })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to approve lock request.');
+        return;
+      }
+
+      this.tokenService.setMachineLock(req.machineId || req.targetId, true, req.reason);
       req.status = 'Approved';
       req.remarks = 'Approved by Admin';
       await this.fetchLockRequests();
@@ -123,11 +126,22 @@ export class StatusTabComponent implements OnInit {
     }
 
     try {
-      await this.supabase.client.rpc('reject_machine_lock_request', {
-        p_request_id: this.targetRequest.id || this.targetRequest.requestId,
-        p_admin_id: this.adminDbId,
-        p_remarks: this.rejectionReason.trim(),
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const reqId = this.targetRequest.reqId || this.targetRequest.requestId || this.targetRequest.id;
+      const res = await fetch(`${apiUrl}/machines/lock-requests/${reqId}/reject`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ adminId: this.adminDbId, remarks: this.rejectionReason.trim() })
       });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to reject lock request.');
+        return;
+      }
 
       this.targetRequest.status = 'Rejected';
       this.targetRequest.remarks = this.rejectionReason.trim();

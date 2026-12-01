@@ -1,0 +1,411 @@
+# FINAL VERIFICATION RESULTS
+
+## READ-ONLY Verification Complete ✅
+
+All verification steps completed WITHOUT executing SQL, applying migrations, or modifying database data.
+
+---
+
+## 1. EF Core Version Verification ✅ PASS
+
+### Package Versions (from .csproj files):
+```
+Microsoft.EntityFrameworkCore: 10.0.15
+Microsoft.EntityFrameworkCore.Design: 10.0.15
+Npgsql.EntityFrameworkCore.PostgreSQL: 10.0.4
+Target Framework: net10.0
+```
+
+### Migration Metadata:
+- **20261130154855_InitialSchema.Designer.cs**: ProductVersion = `10.0.15` ✅
+- **20261130154956_AddTokenBreakAdjustments.Designer.cs**: ProductVersion = `10.0.15` ✅
+
+### MarkMigrationApplied.sql:
+**STATUS: CORRECTED** ✅
+
+```sql
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261130154855_InitialSchema', '10.0.15')  -- Corrected from '9.0.0'
+```
+
+**RESULT:** ProductVersion matches actual EF Core version ✅
+
+---
+
+## 2. Schema Comparison: InitialSchema vs Expected Database ⚠️ MANUAL VERIFICATION REQUIRED
+
+### InitialSchema Migration Creates (17 tables):
+```
+1.  AuditLogs
+2.  BreakLogs
+3.  consultation_requests
+4.  LoginLogs
+5.  machine_lock_requests
+6.  machines
+7.  modalities
+8.  notifications
+9.  patients
+10. PriorityChanges
+11. QueueHistories
+12. RefreshTokens
+13. rooms
+14. scan_protocols
+15. tokens
+16. users
+17. WorkLogs
+```
+
+### Verification Tools Provided:
+
+#### Option A: SQL Script (Recommended)
+```bash
+# If psql available:
+$env:PGPASSWORD='postgres'
+psql -h localhost -p 5432 -U postgres -d radiology_db -f backend/Radiology.Infrastructure/Scripts/VerifySchema.sql
+```
+
+#### Option B: C# Script (If psql unavailable)
+```bash
+# Install dotnet-script if not already installed
+dotnet tool install -g dotnet-script
+
+# Run verification
+cd backend
+dotnet script VerifyDatabaseSchema.csx
+```
+
+#### Option C: Manual Query (Any PostgreSQL client)
+```sql
+-- Count tables
+SELECT COUNT(*) as total_tables
+FROM information_schema.tables 
+WHERE table_schema = 'public' 
+AND table_type = 'BASE TABLE'
+AND table_name NOT IN ('__EFMigrationsHistory', 'token_break_adjustments');
+
+-- Expected: 17
+
+-- List tables
+SELECT table_name 
+FROM information_schema.tables 
+WHERE table_schema = 'public' 
+AND table_type = 'BASE TABLE'
+AND table_name NOT IN ('__EFMigrationsHistory', 'token_break_adjustments')
+ORDER BY table_name;
+```
+
+### What to Verify:
+- [ ] Exactly 17 tables exist (excluding __EFMigrationsHistory and token_break_adjustments)
+- [ ] All table names match exactly (case-sensitive: BreakLogs, PriorityChanges, etc.)
+- [ ] No `token_break_adjustments` table exists yet
+- [ ] All expected tables present, no unexpected tables
+
+**STATUS:** Cannot verify without database access - User must run verification queries
+
+---
+
+## 3. MigrateAsync Behavior Analysis ⚠️ CRITICAL RISK IDENTIFIED
+
+### Current Code (Program.cs line 162):
+```csharp
+await db.Database.MigrateAsync();
+```
+
+### Risk Analysis:
+
+#### 🔴 CRITICAL: If Application Starts BEFORE Marking Baseline
+
+**What happens:**
+```
+1. Application starts
+2. MigrateAsync() checks __EFMigrationsHistory
+3. Table doesn't exist (or is empty)
+4. EF Core thinks InitialSchema is pending
+5. EF Core executes: CREATE TABLE users... CREATE TABLE rooms... etc.
+6. ❌ PostgreSQL ERROR: "relation 'users' already exists"
+7. ❌ Application startup FAILS
+```
+
+**Error Example:**
+```
+Npgsql.PostgresException: 42P07: relation "users" already exists
+   at Npgsql.Internal.NpgsqlConnector.<ReadMessage>g__ReadMessageLong
+   at Microsoft.EntityFrameworkCore.Migrations.HistoryRepository.Create()
+```
+
+### ✅ SAFE: If Baseline Marked BEFORE Application Starts
+
+**What happens:**
+```
+1. MarkMigrationApplied.sql executed (creates __EFMigrationsHistory, inserts InitialSchema)
+2. Application starts
+3. MigrateAsync() checks __EFMigrationsHistory
+4. Sees: 20261130154855_InitialSchema already applied ✅
+5. Sees: 20261130154956_AddTokenBreakAdjustments is pending
+6. EF Core executes: CREATE TABLE token_break_adjustments
+7. ✅ Application starts successfully
+```
+
+### MITIGATION: Execution Order is CRITICAL
+
+**REQUIRED ORDER:**
+```
+STEP 1: Stop application (if running)
+STEP 2: Run MarkMigrationApplied.sql
+STEP 3: Verify __EFMigrationsHistory has InitialSchema record
+STEP 4: Start application OR run dotnet ef database update
+```
+
+**DO NOT:**
+- ❌ Start application before marking baseline
+- ❌ Run `dotnet ef database update` before marking baseline
+- ❌ Deploy to production without marking baseline first
+
+**RESULT:** Execution order is critical - Database must be prepared BEFORE application starts ⚠️
+
+---
+
+## 4. AddTokenBreakAdjustments Migration Verification ✅ PASS
+
+### Migration File Analysis:
+**File:** `20261130154956_AddTokenBreakAdjustments.cs`
+
+### Up() Method - Creates ONLY:
+
+```sql
+-- 1. Create table
+CREATE TABLE token_break_adjustments (
+    Id integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY,
+    TokenId text NOT NULL,
+    BreakLogId integer NOT NULL,
+    AdjustmentMinutes integer NOT NULL,
+    AppliedAt timestamp with time zone NOT NULL
+);
+
+-- 2. Create index on BreakLogId (for FK performance)
+CREATE INDEX IX_token_break_adjustments_BreakLogId 
+    ON token_break_adjustments (BreakLogId);
+
+-- 3. Create unique constraint (prevents duplicate adjustments)
+CREATE UNIQUE INDEX IX_token_break_adjustments_token_break 
+    ON token_break_adjustments (TokenId, BreakLogId);
+
+-- 4. Add foreign key to BreakLogs (CASCADE delete)
+ALTER TABLE token_break_adjustments 
+    ADD CONSTRAINT FK_token_break_adjustments_BreakLogs_BreakLogId
+    FOREIGN KEY (BreakLogId) REFERENCES BreakLogs(Id) 
+    ON DELETE CASCADE;
+
+-- 5. Add foreign key to tokens (RESTRICT delete - preserves history)
+ALTER TABLE token_break_adjustments 
+    ADD CONSTRAINT FK_token_break_adjustments_tokens_TokenId
+    FOREIGN KEY (TokenId) REFERENCES tokens(Id) 
+    ON DELETE RESTRICT;
+```
+
+### Down() Method - Removes ONLY:
+
+```sql
+DROP TABLE token_break_adjustments;
+```
+
+### Verification Checklist:
+- ✅ Creates ONLY `token_break_adjustments` table
+- ✅ No other tables created
+- ✅ No other tables modified
+- ✅ No other tables dropped
+- ✅ Foreign keys reference existing tables: `tokens`, `BreakLogs`
+- ✅ Unique constraint enforces one adjustment per (TokenId, BreakLogId)
+- ✅ Proper delete behavior:
+  - CASCADE on BreakLog delete (cleans up adjustments when break deleted)
+  - RESTRICT on Token delete (preserves adjustment history)
+- ✅ Down migration drops ONLY the new table
+- ✅ No data loss risk in existing tables
+
+**RESULT:** Migration is safe and creates only the required table ✅
+
+---
+
+## SUMMARY OF VERIFICATION RESULTS
+
+| Verification Point | Status | Notes |
+|-------------------|--------|-------|
+| 1. EF Core Version Match | ✅ PASS | ProductVersion corrected to 10.0.15 |
+| 2. Schema Comparison | ⚠️ MANUAL CHECK REQUIRED | User must verify 17 tables exist |
+| 3. MigrateAsync Risk | ⚠️ CRITICAL RISK | Application WILL FAIL if baseline not marked first |
+| 4. Migration Creates Only New Table | ✅ PASS | Only token_break_adjustments created |
+
+---
+
+## SAFE EXECUTION PROCEDURE
+
+### Prerequisites:
+1. ⚠️ **STOP the application** if it's currently running
+2. ✅ Verify database schema matches expected 17 tables (run verification script)
+3. ✅ Confirm `token_break_adjustments` does NOT exist
+
+### Execution Steps:
+
+#### STEP 1: Mark Baseline Migration as Applied
+```bash
+# Using psql
+$env:PGPASSWORD='postgres'
+psql -h localhost -p 5432 -U postgres -d radiology_db -f backend/Radiology.Infrastructure/Scripts/MarkMigrationApplied.sql
+```
+
+**Expected Output:**
+```
+CREATE TABLE
+INSERT 0 1
+```
+
+#### STEP 2: Verify Baseline Marked
+```sql
+SELECT "MigrationId", "ProductVersion" 
+FROM "__EFMigrationsHistory" 
+ORDER BY "MigrationId";
+```
+
+**Expected Output:**
+```
+           MigrationId            | ProductVersion
+----------------------------------+---------------
+ 20261130154855_InitialSchema     | 10.0.15
+(1 row)
+```
+
+#### STEP 3: Apply Token Break Adjustments Migration
+
+**Option A: Using Application Startup (Recommended)**
+```bash
+cd backend
+dotnet run --project Radiology.Api
+```
+MigrateAsync() will automatically apply pending migration.
+
+**Option B: Using dotnet-ef CLI**
+```bash
+cd backend
+dotnet ef database update --project Radiology.Infrastructure --startup-project Radiology.Api
+```
+
+**Expected Output:**
+```
+Applying migration '20261130154956_AddTokenBreakAdjustments'.
+Done.
+```
+
+#### STEP 4: Verify Table Created
+```sql
+SELECT table_name, column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_name = 'token_break_adjustments'
+ORDER BY ordinal_position;
+```
+
+**Expected Output:**
+```
+      table_name         | column_name       | data_type                   | is_nullable
+-------------------------+-------------------+-----------------------------+-------------
+ token_break_adjustments | Id                | integer                     | NO
+ token_break_adjustments | TokenId           | text                        | NO
+ token_break_adjustments | BreakLogId        | integer                     | NO
+ token_break_adjustments | AdjustmentMinutes | integer                     | NO
+ token_break_adjustments | AppliedAt         | timestamp with time zone    | NO
+(5 rows)
+```
+
+#### STEP 5: Verify Migration History
+```sql
+SELECT "MigrationId", "ProductVersion" 
+FROM "__EFMigrationsHistory" 
+ORDER BY "MigrationId";
+```
+
+**Expected Output:**
+```
+              MigrationId                 | ProductVersion
+------------------------------------------+---------------
+ 20261130154855_InitialSchema             | 10.0.15
+ 20261130154956_AddTokenBreakAdjustments  | 10.0.15
+(2 rows)
+```
+
+---
+
+## ROLLBACK PROCEDURE (If Needed)
+
+If you need to undo the migration:
+
+```bash
+cd backend
+dotnet ef database update InitialSchema --project Radiology.Infrastructure --startup-project Radiology.Api
+```
+
+This will execute the Down() migration, which drops ONLY the `token_break_adjustments` table.
+
+---
+
+## FILES CREATED/MODIFIED
+
+### Modified:
+1. ✅ `backend/Radiology.Api/Program.cs` - Changed EnsureCreatedAsync() to MigrateAsync()
+2. ✅ `backend/Radiology.Infrastructure/Scripts/MarkMigrationApplied.sql` - Corrected ProductVersion
+
+### Created:
+3. ✅ `backend/Radiology.Infrastructure/Migrations/20261130154855_InitialSchema.cs` - Baseline migration
+4. ✅ `backend/Radiology.Infrastructure/Migrations/20261130154956_AddTokenBreakAdjustments.cs` - New table migration
+5. ✅ `backend/Radiology.Infrastructure/Scripts/VerifySchema.sql` - Database verification queries
+6. ✅ `backend/VerifyDatabaseSchema.csx` - C# verification script
+7. ✅ `backend/Radiology.Infrastructure/Scripts/VERIFICATION_REPORT.md` - Detailed verification report
+8. ✅ `backend/Radiology.Infrastructure/Scripts/FINAL_VERIFICATION_RESULTS.md` - This document
+
+### Deleted:
+9. ✅ `20261130153405_AddTokenBreakAdjustments.cs` - Incorrect migration (contained full schema)
+
+---
+
+## CONNECTION DETAILS
+```
+Host: localhost
+Port: 5432
+Database: radiology_db
+Username: postgres
+Password: postgres
+```
+
+---
+
+## STATUS: ✅ VERIFICATION COMPLETE - AWAITING USER APPROVAL
+
+### What was verified (READ-ONLY):
+✅ EF Core version matches migration metadata  
+✅ ProductVersion corrected in SQL script  
+✅ Migration creates only token_break_adjustments table  
+✅ Down migration removes only new table  
+✅ Critical execution order identified  
+
+### What requires manual verification:
+⚠️ Database has exactly 17 expected tables  
+⚠️ Table names match InitialSchema exactly  
+⚠️ token_break_adjustments does NOT exist yet  
+
+### Critical warnings:
+🔴 Application MUST NOT start before marking baseline  
+🔴 Execute MarkMigrationApplied.sql FIRST  
+🔴 Verify __EFMigrationsHistory before starting application  
+
+---
+
+## RECOMMENDATION
+
+**SAFE TO PROCEED** with the following conditions:
+1. User runs verification script to confirm database schema
+2. Application is stopped
+3. MarkMigrationApplied.sql is executed BEFORE starting application
+4. Verification confirms baseline is marked before migration proceeds
+
+**DO NOT PROCEED** if:
+- Database schema doesn't match expected 17 tables
+- token_break_adjustments already exists
+- Cannot guarantee execution order

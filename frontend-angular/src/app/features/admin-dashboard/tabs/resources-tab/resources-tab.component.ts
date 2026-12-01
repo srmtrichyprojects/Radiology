@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { SupabaseService } from '../../../../core/services/supabase.service';
 import { UserService } from '../../../../core/services/user.service';
 import { TokenService } from '../../../../core/services/token.service';
+import { resolveApiUrl } from '../../../../core/services/api-url.helper';
 
 const HOD_LOCK_REASONS = [
   'Machine Maintenance',
@@ -86,11 +87,25 @@ export class ResourcesTabComponent implements OnInit {
   async fetchData(): Promise<void> {
     try {
       this.loading = true;
-      const client = this.supabase.client;
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const [roomsRes, machinesRes, assignRes, staffRes] = await Promise.all([
+      let backendMachines: any[] = [];
+      try {
+        const mRes = await fetch(`${apiUrl}/machines`, { headers });
+        const mJson = await mRes.json();
+        if (mJson.success && Array.isArray(mJson.data) && mJson.data.length > 0) {
+          backendMachines = mJson.data;
+        }
+      } catch (e) {
+        console.warn('Backend machines fetch fallback:', e);
+      }
+
+      const client = this.supabase.client;
+      const [roomsRes, assignRes, staffRes] = await Promise.all([
         client.from('rooms').select('*').order('name'),
-        client.from('machines').select('*').order('name'),
         client.rpc('get_room_assignments'),
         client.rpc('get_active_staff'),
       ]);
@@ -98,8 +113,12 @@ export class ResourcesTabComponent implements OnInit {
       const rawRooms = Array.isArray(roomsRes.data) && roomsRes.data.length > 0 ? roomsRes.data : this.tokenService.getAllRooms();
       this.rooms = (rawRooms || []).filter(r => (r.modality || '').toLowerCase() !== 'doppler' && (r.id || '').toLowerCase() !== 'room-dop601');
 
-      const rawMachines = Array.isArray(machinesRes.data) && machinesRes.data.length > 0 ? machinesRes.data : this.tokenService.getAllMachines();
-      this.machines = (rawMachines || []).filter(m => (m.modality || '').toLowerCase() !== 'doppler' && (m.id || '').toLowerCase() !== 'mch-dop-01');
+      if (backendMachines.length > 0) {
+        this.machines = backendMachines.filter(m => (m.modality || '').toLowerCase() !== 'doppler' && (m.id || '').toLowerCase() !== 'mch-dop-01');
+      } else {
+        const rawMachines = this.tokenService.getAllMachines();
+        this.machines = (rawMachines || []).filter(m => (m.modality || '').toLowerCase() !== 'doppler' && (m.id || '').toLowerCase() !== 'mch-dop-01');
+      }
 
       if (Array.isArray(assignRes.data)) {
         this.assignments = assignRes.data;
@@ -154,10 +173,26 @@ export class ResourcesTabComponent implements OnInit {
     return 'Not Assigned';
   }
 
+  getModalityTag(modality?: string): string {
+    switch ((modality || '').toLowerCase()) {
+      case 'ct': return 'M-CT';
+      case 'mam':
+      case 'mammogram':
+      case 'mammography': return 'M-MAM';
+      case 'mri': return 'M-MRI';
+      case 'usg':
+      case 'ultrasound': return 'M-USG';
+      case 'xray':
+      case 'x-ray': return 'M-XRAY';
+      default: return modality ? `M-${modality.toUpperCase()}` : '';
+    }
+  }
+
   getStatusBadgeClass(status?: string, approvalStatus?: string): string {
-    if (approvalStatus === 'Pending Approval') return 'res-badge--pending';
+    if (approvalStatus === 'Pending Approval' || (status || '').toLowerCase() === 'pending lock') return 'res-badge--pending';
     switch (status?.toLowerCase()) {
-      case 'active': return 'res-badge--active';
+      case 'active':
+      case 'operational': return 'res-badge--active';
       case 'locked': return 'res-badge--locked';
       case 'maintenance': return 'res-badge--maintenance';
       case 'available': return 'res-badge--available';
@@ -166,7 +201,7 @@ export class ResourcesTabComponent implements OnInit {
   }
 
   getStatusText(status?: string, approvalStatus?: string): string {
-    if (approvalStatus === 'Pending Approval') return 'Pending Lock';
+    if (approvalStatus === 'Pending Approval' || (status || '').toLowerCase() === 'pending lock') return 'Pending Lock';
     if (!status) return 'Available';
     return status.charAt(0).toUpperCase() + status.slice(1);
   }
@@ -323,10 +358,16 @@ export class ResourcesTabComponent implements OnInit {
     this.adminLockError = null;
     const reason = this.adminLockReason.trim() || 'Scheduled Maintenance';
     try {
-      await this.supabase.client.from('machines').update({
-        status: 'locked',
-        lock_reason: reason
-      }).eq('id', this.lockingItem.id);
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      await fetch(`${apiUrl}/machines/set-lock?machineId=${encodeURIComponent(this.lockingItem.id)}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ locked: true, reason, requestedBy: 'Admin' })
+      });
 
       this.tokenService.setMachineLock(this.lockingItem.id, true, reason);
       this.lockingItem = null;
@@ -345,14 +386,28 @@ export class ResourcesTabComponent implements OnInit {
     }
 
     try {
-      await this.supabase.client.rpc('create_machine_lock_request', {
-        p_target_type: 'machine',
-        p_target_id: String(this.lockingItem.id),
-        p_target_name: this.lockingItem.name,
-        p_reason: finalReason,
-        p_requested_by: this.loggedInUser?.name || 'Dr. L. Meenakshi',
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`${apiUrl}/machines/request-lock`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          machineId: String(this.lockingItem.id),
+          reason: finalReason,
+          requestedBy: this.loggedInUser?.name || 'HOD'
+        })
       });
 
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to submit lock request.');
+        return;
+      }
+
+      this.tokenService.setMachineApprovalStatus(this.lockingItem.id, 'Pending Approval');
       this.lockingItem = null;
       await this.fetchData();
     } catch (err: any) {
@@ -362,20 +417,28 @@ export class ResourcesTabComponent implements OnInit {
 
   async unlockItem(machine: any): Promise<void> {
     try {
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
       if (this.role === 'Admin') {
-        await this.supabase.client.from('machines').update({
-          status: 'active',
-          lock_reason: null
-        }).eq('id', machine.id);
+        await fetch(`${apiUrl}/machines/set-lock?machineId=${encodeURIComponent(machine.id)}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ locked: false, reason: '', requestedBy: 'Admin' })
+        });
 
         this.tokenService.setMachineLock(machine.id, false);
       } else {
-        await this.supabase.client.rpc('create_machine_lock_request', {
-          p_target_type: 'machine',
-          p_target_id: String(machine.id),
-          p_target_name: machine.name,
-          p_reason: 'Unlock Requested by HOD',
-          p_requested_by: this.loggedInUser?.name || 'HOD User',
+        await fetch(`${apiUrl}/machines/request-lock`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            machineId: String(machine.id),
+            reason: 'Unlock Requested by HOD',
+            requestedBy: this.loggedInUser?.name || 'HOD'
+          })
         });
       }
       await this.fetchData();

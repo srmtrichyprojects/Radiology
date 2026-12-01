@@ -56,8 +56,11 @@
                 <button class="st-btn-approve" (click)="approve(row)">Approve</button>
                 <button class="st-btn-reject"  (click)="reject(row)">Reject</button>
               </ng-container>
-              <span *ngIf="row.status !== 'Pending Approval'" class="st-acted">—</span>
+              <span *ngIf="row.status !== 'Pending Approval'" class="st-acted">Completed</span>
             </td>
+          </tr>
+          <tr *ngIf="requests.length === 0">
+            <td colspan="10" style="text-align: center; padding: 32px; color: #9ca3af;">No access requests found.</td>
           </tr>
         </tbody>
       </table>

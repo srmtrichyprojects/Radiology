@@ -41,7 +41,7 @@
             <span class="res-room-pill">{{ getRoom(m.room)?.name || m.room || 'Unknown' }}</span>
           </td>
           <td>
-            <span class="res-modality-tag">{{ capitalize(m.modality) }}</span>
+            <span class="res-modality-tag">{{ getModalityTag(m.modality) }}</span>
           </td>
           <td>
             <span class="res-val res-val--code">{{ (m.id || '').toUpperCase() }}</span>
@@ -102,10 +102,10 @@
                 <button
                   type="button"
                   class="res-btn res-btn--lock"
-                  [disabled]="m.approvalStatus === 'Pending Approval' || m.status === 'locked' || m.status === 'maintenance'"
+                  [disabled]="m.approvalStatus === 'Pending Approval' || m.status === 'pending lock' || m.status === 'locked' || m.status === 'maintenance'"
                   (click)="handleOpenLock(m, 'request_lock')"
                 >
-                  {{ m.approvalStatus === 'Pending Approval' ? 'Pending Approval' : (m.status === 'locked' || m.status === 'maintenance' ? 'Locked' : 'Request Lock') }}
+                  {{ (m.approvalStatus === 'Pending Approval' || m.status === 'pending lock') ? 'Pending Lock...' : (m.status === 'locked' || m.status === 'maintenance' ? 'Locked' : 'Request Lock') }}
                 </button>
               </ng-container>
             </div>

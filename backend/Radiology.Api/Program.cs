@@ -8,6 +8,7 @@ using Microsoft.OpenApi.Models;
 using Radiology.Application.Common;
 using Radiology.Infrastructure;
 using Radiology.Infrastructure.Data;
+using Radiology.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,7 @@ builder.Services.AddControllers()
 
 // 2. Add Infrastructure Services (DbContext, Repositories, Services)
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHostedService<ScheduledTokenActivationService>();
 
 // 3. Configure CORS for Angular frontend (desktop, local network/mobile & production)
 
@@ -42,6 +44,8 @@ builder.Services.AddCors(options =>
             "http://192.168.0.5:4200",
             "http://192.168.0.7:50516",
             "http://192.168.0.7:4200",
+            "http://192.168.0.9:50516",
+            "http://192.168.0.9:4200",
             "https://radiology-management-system-delta.vercel.app",
             "https://radiology-nu.vercel.app"
         )
@@ -159,7 +163,8 @@ using (var scope = app.Services.CreateScope())
     {
         var db = services.GetRequiredService<RadiologyDbContext>();
         logger.LogInformation("Ensuring PostgreSQL database is created and migrated...");
-        await db.Database.EnsureCreatedAsync();
+        // Use migrations instead of EnsureCreated for proper schema management
+        await db.Database.MigrateAsync();
         logger.LogInformation("Seeding initial development database records...");
         await DatabaseSeeder.SeedAsync(db);
         logger.LogInformation("Database initialization complete.");

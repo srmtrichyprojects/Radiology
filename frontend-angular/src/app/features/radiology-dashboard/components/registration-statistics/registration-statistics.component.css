@@ -20,6 +20,19 @@
   gap: 8px;
   border: 1px solid rgba(0, 0, 0, 0.05);
   box-sizing: border-box;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.rs-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.rs-kpi-card--selected {
+  outline: 2px solid var(--primary-green, #176B5B);
+  outline-offset: -2px;
+  box-shadow: 0 0 0 4px rgba(23, 107, 91, 0.1);
 }
 
 .rs-kpi-card.rs-card-accent {

@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { resolveApiUrl } from '../../../core/services/api-url.helper';
 
 export type ResourceStatus = 'Operational' | 'Pending Lock' | 'Locked' | 'Maintenance';
 
@@ -28,7 +29,7 @@ const DOCTORS = [
   templateUrl: './resources.component.html',
   styleUrls: ['./resources.component.scss']
 })
-export class ResourcesComponent {
+export class ResourcesComponent implements OnInit {
 
   /* ── Dropdown options ───────────────────────────── */
   modalityOptions = ['All Modalities', ...MODALITIES];
@@ -37,7 +38,6 @@ export class ResourcesComponent {
   /* ── Filter state ──────────────────────────────── */
   selectedModality = 'All Modalities';
 
-  /* ── Mock data — exact 5 rows from screenshot ─── */
   resources: Resource[] = [
     {
       id: '1',
@@ -46,7 +46,7 @@ export class ResourcesComponent {
       machineId: 'MAC-CT-1',
       machineName: 'Philips 128 Slice CT',
       assignedDoctor: 'Dr. Anjali Nair',
-      status: 'Pending Lock',
+      status: 'Operational',
       locked: false
     },
     {
@@ -56,8 +56,8 @@ export class ResourcesComponent {
       machineId: 'MAC-MAM-1',
       machineName: 'Hologic Mammography',
       assignedDoctor: 'Dr. Lakshmi Iyer',
-      status: 'Pending Lock',
-      locked: true       // shows Unlock button
+      status: 'Operational',
+      locked: false
     },
     {
       id: '3',
@@ -90,6 +90,66 @@ export class ResourcesComponent {
       locked: false
     }
   ];
+
+  ngOnInit(): void {
+    this.loadResources();
+  }
+
+  async loadResources(): Promise<void> {
+    try {
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`${apiUrl}/machines`, { headers });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+        const roomNameMap: Record<string, string> = {
+          'room-ct301': 'CT Scan Room 1',
+          'room-mam501': 'Mammography Room 1',
+          'room-mri401': 'MRI Room 1',
+          'room-usg101': 'Ultrasound Room 1',
+          'room-xray201': 'X-Ray Room 1'
+        };
+        const modalityMap: Record<string, string> = {
+          'ct': 'CT',
+          'mammogram': 'Mammography',
+          'mri': 'MRI',
+          'ultrasound': 'Ultrasound',
+          'xray': 'X-Ray'
+        };
+
+        this.resources = json.data
+          .filter((m: any) => (m.modality || '').toLowerCase() !== 'doppler' && m.id !== 'MCH-DOP-01')
+          .map((m: any, idx: number) => {
+            const isPending = m.approvalStatus === 'Pending Approval';
+            const isLocked = (m.status || '').toLowerCase() === 'locked';
+            let status: ResourceStatus = 'Operational';
+            if (isPending) {
+              status = 'Pending Lock';
+            } else if (isLocked) {
+              status = 'Locked';
+            } else if ((m.status || '').toLowerCase() === 'maintenance') {
+              status = 'Maintenance';
+            }
+
+            return {
+              id: String(idx + 1),
+              room: roomNameMap[m.room] || m.room || 'Room',
+              modality: modalityMap[(m.modality || '').toLowerCase()] || m.modality,
+              machineId: (m.id || '').toUpperCase(),
+              machineName: m.name,
+              assignedDoctor: m.doctor || 'Dr. Anjali Nair',
+              status: status,
+              locked: isLocked
+            };
+          });
+      }
+    } catch (err) {
+      console.warn('Error loading admin resources:', err);
+    }
+  }
 
   /* ── Filtered list ─────────────────────────────── */
   get filtered(): Resource[] {
@@ -168,12 +228,28 @@ export class ResourcesComponent {
   }
 
   /* ── Lock / Unlock ─────────────────────────────── */
-  toggleLock(r: Resource): void {
+  async toggleLock(r: Resource): Promise<void> {
+    const newLocked = !r.locked;
     this.resources = this.resources.map(res => {
       if (res.id !== r.id) return res;
-      const locked = !res.locked;
-      return { ...res, locked, status: locked ? 'Locked' : 'Operational' };
+      return { ...res, locked: newLocked, status: newLocked ? 'Locked' : 'Operational' };
     });
+
+    try {
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      await fetch(`${apiUrl}/machines/set-lock?machineId=${encodeURIComponent(r.machineId)}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ locked: newLocked, reason: newLocked ? 'Locked by Admin' : '', requestedBy: 'Admin' })
+      });
+      await this.loadResources();
+    } catch (err) {
+      console.warn('Failed to persist lock toggle:', err);
+    }
   }
 
   /* ── Helpers ───────────────────────────────────── */

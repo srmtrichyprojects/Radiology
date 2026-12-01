@@ -171,9 +171,11 @@ public class TokenService : ITokenService
             nextSeq++;
             tokenNum = $"{prefix}-{nextSeq:D3}";
         }
-
-        var isScheduled = request.Priority?.ToUpper() == "P4";
-        var status = isScheduled ? TokenStatus.Scheduled : TokenStatus.Waiting;
+        
+        // Determine status based on appointment date, not priority
+        var isFutureAppointment = !string.IsNullOrWhiteSpace(request.ScheduledDate) && 
+                                  string.Compare(request.ScheduledDate, todayStr, StringComparison.Ordinal) > 0;
+        var status = isFutureAppointment ? TokenStatus.Scheduled : TokenStatus.Waiting;
 
         DateTime? scheduledDateVal = null;
         if (!string.IsNullOrWhiteSpace(request.ScheduledDate) && DateTime.TryParse(request.ScheduledDate, out var parsedSched))
@@ -193,7 +195,7 @@ public class TokenService : ITokenService
             DoctorId = matchedRoom?.Radiologist ?? "DOC001",
             Priority = ParsePriority(request.Priority),
             Status = status,
-            EstimatedWait = isScheduled ? "Scheduled" : $"{durationVal} min",
+            EstimatedWait = isFutureAppointment ? "Scheduled" : $"{durationVal} min",
             ScheduledDate = scheduledDateVal,
             SequenceDate = now.ToString("yyyy-MM-dd"),
             CreatedAt = now
@@ -216,7 +218,7 @@ public class TokenService : ITokenService
             .Include(t => t.Patient)
             .Include(t => t.Room)
             .Include(t => t.Machine)
-            .Where(t => t.Status == TokenStatus.Scheduled || (t.Priority == PriorityLevel.P4 && t.Status != TokenStatus.Completed && t.Status != TokenStatus.NoShow));
+            .Where(t => t.Status == TokenStatus.Scheduled);
 
         if (!string.IsNullOrWhiteSpace(date))
         {
@@ -240,9 +242,30 @@ public class TokenService : ITokenService
             return ApiResponse<TokenDto>.Fail("Token not found.");
         }
 
-        token.Status = TokenStatus.Waiting;
-        token.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        // Database-level atomic conditional update using string status values
+        // Status column uses HasConversion to store enum as lowercase string
+        var affectedRows = await _db.Database.ExecuteSqlRawAsync(
+            @"UPDATE tokens 
+              SET ""Status"" = {0}, ""UpdatedAt"" = {1} 
+              WHERE ""Id"" = {2} AND ""Status"" = {3}",
+            "waiting",           // Status enum stored as lowercase string
+            DateTime.UtcNow,
+            tokenId,
+            "scheduled"          // Status enum stored as lowercase string
+        );
+
+        if (affectedRows > 0)
+        {
+            // Successfully transitioned from Scheduled to Waiting
+            // Reload the token to get updated status
+            await _db.Entry(token).ReloadAsync();
+        }
+        else
+        {
+            // Token was already activated (possibly by background service)
+            // Reload to get current state
+            await _db.Entry(token).ReloadAsync();
+        }
 
         return ApiResponse<TokenDto>.Ok(MapToDto(token), "Appointment checked in successfully.");
     }
@@ -541,5 +564,35 @@ public class QueueService : IQueueService
 
         await _db.SaveChangesAsync();
         return await _tokenService.GetAllTokensAsync();
+    }
+
+    public async Task<ApiResponse<string>> ResetStaleTokenAsync(string tokenId)
+    {
+        var token = await _db.Tokens.FindAsync(tokenId);
+        if (token == null)
+        {
+            return ApiResponse<string>.Fail("Token not found.");
+        }
+
+        // Reset to waiting only if status is 'active' but time_started is null/empty
+        if (token.Status == TokenStatus.Active && string.IsNullOrWhiteSpace(token.TimeStarted))
+        {
+            token.Status = TokenStatus.Waiting;
+            token.TimeStarted = null;
+            
+            _db.QueueHistories.Add(new QueueHistory
+            {
+                TokenNumber = token.TokenNumber,
+                RoomId = token.RoomId,
+                Action = "Reset Stale Active Token",
+                PerformedBy = "System Auto-Recovery",
+                Timestamp = DateTime.UtcNow
+            });
+            
+            await _db.SaveChangesAsync();
+            return ApiResponse<string>.Ok($"Token {token.TokenNumber} reset from stale active to waiting status.");
+        }
+
+        return ApiResponse<string>.Ok($"Token {token.TokenNumber} does not require reset (status: {token.Status}, time_started: {token.TimeStarted}).");
     }
 }

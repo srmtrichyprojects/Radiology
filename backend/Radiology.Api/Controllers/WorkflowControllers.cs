@@ -18,6 +18,7 @@ public class ConsultationsController : ControllerBase
         _consultationService = consultationService;
     }
 
+    [AllowAnonymous]
     [HttpGet("doctor/{doctorId}")]
     public async Task<ActionResult<ApiResponse<List<ConsultationRequestDto>>>> GetForDoctor(string doctorId)
     {

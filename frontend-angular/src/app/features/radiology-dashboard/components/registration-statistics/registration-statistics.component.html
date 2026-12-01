@@ -2,28 +2,36 @@
   <!-- Top 4 KPI Metrics Grid -->
   <div class="rs-kpi-grid">
     <!-- Card 1: Total Registrations (with green border accent) -->
-    <div class="rs-kpi-card rs-card-accent">
+    <div class="rs-kpi-card rs-card-accent" 
+         [class.rs-kpi-card--selected]="selectedCategory === 'all'"
+         (click)="onTileClick('all')">
       <span class="rs-kpi-label">TOTAL REGISTRATIONS</span>
       <span class="rs-kpi-value">{{ totals.total }}</span>
       <span class="rs-kpi-desc">All registered patients</span>
     </div>
 
     <!-- Card 2: Completed -->
-    <div class="rs-kpi-card">
+    <div class="rs-kpi-card"
+         [class.rs-kpi-card--selected]="selectedCategory === 'completed'"
+         (click)="onTileClick('completed')">
       <span class="rs-kpi-label">COMPLETED</span>
       <span class="rs-kpi-value rs-val-completed">{{ totals.completed }}</span>
       <span class="rs-kpi-desc">{{ totals.completedPercent }}% completion rate</span>
     </div>
 
     <!-- Card 3: Emergency Cases -->
-    <div class="rs-kpi-card">
+    <div class="rs-kpi-card"
+         [class.rs-kpi-card--selected]="selectedCategory === 'emergency'"
+         (click)="onTileClick('emergency')">
       <span class="rs-kpi-label rs-label-emergency">EMERGENCY CASES</span>
       <span class="rs-kpi-value rs-val-emergency">{{ totals.emergency }}</span>
       <span class="rs-kpi-desc">{{ totals.emergencyPercent }}% of total volume</span>
     </div>
 
     <!-- Card 4: No-Shows -->
-    <div class="rs-kpi-card">
+    <div class="rs-kpi-card"
+         [class.rs-kpi-card--selected]="selectedCategory === 'noshow'"
+         (click)="onTileClick('noshow')">
       <span class="rs-kpi-label">NO-SHOWS</span>
       <span class="rs-kpi-value rs-val-noshow">{{ totals.noshow }}</span>
       <span class="rs-kpi-desc">{{ totals.noshowPercent }}% missed appointments</span>

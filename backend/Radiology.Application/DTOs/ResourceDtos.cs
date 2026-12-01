@@ -127,3 +127,46 @@ public class SetMachineLockDto
     public string? Reason { get; set; }
     public string? RequestedBy { get; set; }
 }
+
+public class MachineLockRequestDto
+{
+    [JsonPropertyName("reqId")]
+    public string ReqId { get; set; } = string.Empty;
+
+    [JsonPropertyName("machineId")]
+    public string MachineId { get; set; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("request")]
+    public string Request { get; set; } = "Lock";
+
+    [JsonPropertyName("reason")]
+    public string Reason { get; set; } = string.Empty;
+
+    [JsonPropertyName("requestedBy")]
+    public string RequestedBy { get; set; } = "HOD";
+
+    [JsonPropertyName("requestedDate")]
+    public string RequestedDate { get; set; } = string.Empty;
+
+    [JsonPropertyName("status")]
+    public string Status { get; set; } = "Pending Approval";
+
+    [JsonPropertyName("remarks")]
+    public string Remarks { get; set; } = "-";
+}
+
+public class CreateMachineLockRequestDto
+{
+    public string MachineId { get; set; } = string.Empty;
+    public string? MachineName { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string? RequestedBy { get; set; }
+}
+
+public class RejectLockRequestDto
+{
+    public string? Remarks { get; set; }
+}

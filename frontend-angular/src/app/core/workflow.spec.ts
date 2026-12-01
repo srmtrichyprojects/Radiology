@@ -205,12 +205,12 @@ describe('OPD Scheduled Bookings & Queue Priority Workflow (Angular)', () => {
   });
 
   describe('6. Doctor Bio Break Duration & Waiting-Time Calculations', () => {
-    it('Defines central Bio Break duration as exactly 10 minutes (600 seconds)', () => {
-      expect(BIO_BREAK_DURATION_MINUTES).toBe(10);
-      expect(BIO_BREAK_DURATION_SECONDS).toBe(600);
+    it('Defines central Bio Break duration as exactly 15 minutes (900 seconds)', () => {
+      expect(BIO_BREAK_DURATION_MINUTES).toBe(15);
+      expect(BIO_BREAK_DURATION_SECONDS).toBe(900);
     });
 
-    it('Adds 10-minute Bio Break delay to estimated waiting times of affected waiting patients', () => {
+    it('Adds 15-minute Bio Break delay to estimated waiting times of affected waiting patients', () => {
       // 1 active token (started now, 15 min duration) + 1 waiting token
       const baseTime = Date.now();
       const tokens = [

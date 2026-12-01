@@ -3,6 +3,7 @@ using Radiology.Application.Common;
 using Radiology.Application.DTOs;
 using Radiology.Application.Interfaces;
 using Radiology.Domain.Entities;
+using Radiology.Domain.Enums;
 using Radiology.Infrastructure.Data;
 
 namespace Radiology.Infrastructure.Services;
@@ -57,15 +58,64 @@ public class ResourceService : IResourceService
         });
     }
 
+    private static readonly Dictionary<string, string> CanonicalDisplayIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        { "mach-ct01", "MAC-CT-1" },
+        { "mach-mam01", "MAC-MAM-1" },
+        { "mach-mri01", "MAC-MRI-1" },
+        { "mach-usg01", "MAC-USG-1" },
+        { "mach-xray01", "MAC-XR-1" },
+        { "MAC-CT-1", "MAC-CT-1" },
+        { "MAC-MAM-1", "MAC-MAM-1" },
+        { "MAC-MRI-1", "MAC-MRI-1" },
+        { "MAC-USG-1", "MAC-USG-1" },
+        { "MAC-XR-1", "MAC-XR-1" },
+        { "MCH-CT-01", "MAC-CT-1" },
+        { "MCH-MAM-01", "MAC-MAM-1" },
+        { "MCH-MRI-01", "MAC-MRI-1" },
+        { "MCH-USG-01", "MAC-USG-1" },
+        { "MCH-XR-01", "MAC-XR-1" },
+    };
+
+    private static readonly Dictionary<string, string> MachineIdAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        { "MAC-CT-1", "mach-ct01" },
+        { "MAC-MAM-1", "mach-mam01" },
+        { "MAC-MRI-1", "mach-mri01" },
+        { "MAC-USG-1", "mach-usg01" },
+        { "MAC-XR-1", "mach-xray01" },
+        { "MCH-CT-01", "mach-ct01" },
+        { "MCH-MAM-01", "mach-mam01" },
+        { "MCH-MRI-01", "mach-mri01" },
+        { "MCH-USG-01", "mach-usg01" },
+        { "MCH-XR-01", "mach-xray01" },
+    };
+
+    public static string ToCanonicalId(string id) =>
+        CanonicalDisplayIds.TryGetValue(id, out var cId) ? cId : id.ToUpper();
+
+    private async Task<Machine?> FindMachineAsync(string id)
+    {
+        var target = id.Trim();
+        var match = await _db.Machines.FirstOrDefaultAsync(m => m.Id.ToLower() == target.ToLower());
+        if (match != null) return match;
+
+        if (MachineIdAliases.TryGetValue(target, out var dbId))
+        {
+            return await _db.Machines.FirstOrDefaultAsync(m => m.Id.ToLower() == dbId.ToLower());
+        }
+        return null;
+    }
+
     public async Task<ApiResponse<List<MachineDto>>> GetMachinesAsync()
     {
         var machines = await _db.Machines
-            .Where(m => m.Modality.ToLower() != "doppler" && m.Id != "MCH-DOP-01")
+            .Where(m => m.Modality.ToLower() != "doppler" && m.Id != "MCH-DOP-01" && m.Id != "mach-dop01")
             .OrderBy(m => m.Name)
             .ToListAsync();
         var dtos = machines.Select(m => new MachineDto
         {
-            Id = m.Id,
+            Id = ToCanonicalId(m.Id),
             Name = m.Name,
             Modality = m.Modality,
             Room = m.Room,
@@ -84,12 +134,12 @@ public class ResourceService : IResourceService
 
     public async Task<ApiResponse<MachineDto>> GetMachineByIdAsync(string id)
     {
-        var m = await _db.Machines.FindAsync(id);
+        var m = await FindMachineAsync(id);
         if (m == null) return ApiResponse<MachineDto>.Fail("Machine not found.");
 
         return ApiResponse<MachineDto>.Ok(new MachineDto
         {
-            Id = m.Id,
+            Id = ToCanonicalId(m.Id),
             Name = m.Name,
             Modality = m.Modality,
             Room = m.Room,
@@ -243,47 +293,153 @@ public class ResourceService : IResourceService
 
     public async Task<ApiResponse<bool>> StartBioBreakAsync(BioBreakDto dto)
     {
-        var room = await _db.Rooms.FindAsync(dto.RoomId);
-        if (room != null)
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        
+        try
         {
-            room.OnBreak = true;
-            room.Status = "maintenance";
+            // 1. Check for existing active break in this room
+            var existingActiveBreak = await _db.BreakLogs
+                .Where(b => b.RoomId == dto.RoomId && b.BreakEnd == null)
+                .FirstOrDefaultAsync();
+                
+            if (existingActiveBreak != null)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<bool>.Fail("A Bio Break is already active in this room. Please end the current break before starting a new one.");
+            }
+            
+            // 2. Get room and store previous status
+            var room = await _db.Rooms.FindAsync(dto.RoomId);
+            string previousStatus = "available";
+            
+            if (room != null)
+            {
+                previousStatus = string.IsNullOrWhiteSpace(room.Status) ? "available" : room.Status;
+                room.OnBreak = true;
+                room.Status = "maintenance";
+                room.UpdatedAt = DateTime.UtcNow;
+            }
+
+            // 3. Create break log with previous status stored in Reason
+            var breakLog = new BreakLog
+            {
+                RoomId = dto.RoomId,
+                UserId = 1,
+                DurationMinutes = dto.BreakMinutes,
+                Reason = $"BioBreak|PrevStatus:{previousStatus}",
+                BreakStart = DateTime.UtcNow
+            };
+            _db.BreakLogs.Add(breakLog);
+            await _db.SaveChangesAsync(); // Get BreakLog.Id
+            
+            // 4. Query waiting tokens for today (use UTC date for consistency)
+            var currentDate = DateTime.UtcNow.ToString("yyyy-MM-dd");
+            var waitingTokenIds = await _db.Tokens
+                .Where(t => t.RoomId == dto.RoomId && 
+                            t.Status == TokenStatus.Waiting &&
+                            t.SequenceDate == currentDate)
+                .Select(t => t.Id)
+                .ToListAsync();
+
+            // 5. Use parameterized ON CONFLICT DO NOTHING for idempotent inserts
+            if (waitingTokenIds.Any())
+            {
+                // Build parameterized query with unnest for PostgreSQL
+                var parameters = new List<object>();
+                var tokenIdParams = new List<string>();
+                
+                for (int i = 0; i < waitingTokenIds.Count; i++)
+                {
+                    tokenIdParams.Add($"@p{i}");
+                    parameters.Add(waitingTokenIds[i]);
+                }
+                
+                var sql = $@"
+                    INSERT INTO token_break_adjustments (""TokenId"", ""BreakLogId"", ""AdjustmentMinutes"", ""AppliedAt"")
+                    SELECT unnest(ARRAY[{string.Join(", ", tokenIdParams)}]::text[]), @breakLogId, 15, NOW()
+                    ON CONFLICT (""TokenId"", ""BreakLogId"") DO NOTHING";
+                
+                parameters.Add(breakLog.Id);
+                await _db.Database.ExecuteSqlRawAsync(sql, parameters.ToArray());
+            }
+            
+            await transaction.CommitAsync();
+            return ApiResponse<bool>.Ok(true, "Bio break started.");
         }
-
-        _db.BreakLogs.Add(new BreakLog
+        catch (Exception ex)
         {
-            RoomId = dto.RoomId,
-            UserId = 1, // Fallback/resolved
-            DurationMinutes = dto.BreakMinutes,
-            Reason = "BioBreak",
-            BreakStart = DateTime.UtcNow
-        });
-
-        await _db.SaveChangesAsync();
-        return ApiResponse<bool>.Ok(true, "Bio break started.");
+            await transaction.RollbackAsync();
+            return ApiResponse<bool>.Fail($"Failed to start bio break: {ex.Message}");
+        }
     }
 
     public async Task<ApiResponse<bool>> EndBioBreakAsync(string roomId)
     {
-        var room = await _db.Rooms.FindAsync(roomId);
-        if (room != null)
-        {
-            room.OnBreak = false;
-            room.Status = "available";
-        }
-
         var activeBreak = await _db.BreakLogs
             .Where(b => b.RoomId == roomId && b.BreakEnd == null)
             .OrderByDescending(b => b.BreakStart)
             .FirstOrDefaultAsync();
 
-        if (activeBreak != null)
+        // Idempotent: If no active break, return success
+        if (activeBreak == null)
         {
-            activeBreak.BreakEnd = DateTime.UtcNow;
+            return ApiResponse<bool>.Ok(true, "No active break to end.");
+        }
+
+        // Extract previous status from Reason field
+        string restoredStatus = "available";
+        if (!string.IsNullOrWhiteSpace(activeBreak.Reason) && activeBreak.Reason.Contains("PrevStatus:"))
+        {
+            var parts = activeBreak.Reason.Split('|');
+            foreach (var part in parts)
+            {
+                if (part.StartsWith("PrevStatus:"))
+                {
+                    restoredStatus = part.Substring(11).Trim();
+                    break;
+                }
+            }
+        }
+
+        // Set break end and calculate actual duration
+        activeBreak.BreakEnd = DateTime.UtcNow;
+        var actualDuration = (int)(activeBreak.BreakEnd.Value - activeBreak.BreakStart!.Value).TotalMinutes;
+        activeBreak.DurationMinutes = actualDuration;  // Actual elapsed time (separate from fixed 15-min adjustment)
+        activeBreak.UpdatedAt = DateTime.UtcNow;
+
+        // Restore room to previous status
+        var room = await _db.Rooms.FindAsync(roomId);
+        if (room != null)
+        {
+            room.OnBreak = false;
+            room.Status = restoredStatus;
+            room.UpdatedAt = DateTime.UtcNow;
         }
 
         await _db.SaveChangesAsync();
-        return ApiResponse<bool>.Ok(true, "Bio break ended. Resumed scanning.");
+        return ApiResponse<bool>.Ok(true, $"Bio break ended. Room restored to '{restoredStatus}' status.");
+    }
+
+    public async Task<ApiResponse<Dictionary<string, int>>> GetTokenBreakAdjustmentsAsync(string roomId)
+    {
+        var currentDate = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        
+        // Query all adjustments for waiting tokens in this room today
+        var adjustments = await _db.TokenBreakAdjustments
+            .Include(tba => tba.Token)
+            .Include(tba => tba.BreakLog)
+            .Where(tba => tba.BreakLog.RoomId == roomId &&
+                          tba.Token.Status == TokenStatus.Waiting &&
+                          tba.Token.SequenceDate == currentDate)
+            .GroupBy(tba => tba.TokenId)
+            .Select(g => new 
+            { 
+                TokenId = g.Key, 
+                TotalAdjustment = g.Sum(tba => tba.AdjustmentMinutes) 
+            })
+            .ToDictionaryAsync(x => x.TokenId, x => x.TotalAdjustment);
+        
+        return ApiResponse<Dictionary<string, int>>.Ok(adjustments);
     }
 
     public async Task<ApiResponse<bool>> SetMachineLockAsync(string machineId, SetMachineLockDto dto)
@@ -308,5 +464,224 @@ public class ResourceService : IResourceService
 
         await _db.SaveChangesAsync();
         return ApiResponse<bool>.Ok(true, $"Machine lock status updated to {(dto.Locked ? "locked" : "active")}.");
+    }
+
+    public async Task<ApiResponse<List<MachineLockRequestDto>>> GetMachineLockRequestsAsync()
+    {
+        var reqs = await _db.MachineLockRequests
+            .OrderByDescending(r => r.RequestedDate)
+            .ToListAsync();
+
+        var dtos = reqs.Select(r => new MachineLockRequestDto
+        {
+            ReqId = r.RequestId,
+            MachineId = ToCanonicalId(r.MachineId),
+            Name = r.MachineName,
+            Request = "Lock",
+            Reason = r.Reason,
+            RequestedBy = r.RequestedBy,
+            RequestedDate = r.RequestedDate.ToString("yyyy-MM-dd HH:mm"),
+            Status = r.Status,
+            Remarks = string.IsNullOrWhiteSpace(r.Remarks) ? "-" : (r.Remarks.StartsWith("[PrevStatus:") ? "-" : r.Remarks)
+        }).ToList();
+
+        return ApiResponse<List<MachineLockRequestDto>>.Ok(dtos);
+    }
+
+    public async Task<ApiResponse<MachineLockRequestDto>> CreateMachineLockRequestAsync(CreateMachineLockRequestDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.MachineId))
+            return ApiResponse<MachineLockRequestDto>.Fail("MachineId is required.");
+
+        var machine = await FindMachineAsync(dto.MachineId);
+        if (machine == null)
+            return ApiResponse<MachineLockRequestDto>.Fail($"Machine '{dto.MachineId}' not found.");
+
+        var canonicalId = ToCanonicalId(machine.Id);
+
+        // Condition 4: Prevent duplicate pending requests
+        var hasPending = await _db.MachineLockRequests.AnyAsync(r =>
+            (r.MachineId.ToLower() == canonicalId.ToLower() || r.MachineId.ToLower() == machine.Id.ToLower()) &&
+            (r.Status == "Pending Approval" || r.Status == "pending"));
+
+        if (hasPending || machine.ApprovalStatus == "Pending Approval")
+        {
+            return ApiResponse<MachineLockRequestDto>.Fail("A pending lock request already exists for this machine.");
+        }
+
+        // Condition 3: Use database transactions
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            var allReqs = await _db.MachineLockRequests.Select(r => r.RequestId).ToListAsync();
+            int maxNum = 0;
+            foreach (var reqId in allReqs)
+            {
+                if (reqId.StartsWith("REQ-MCH-", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (int.TryParse(reqId.Substring(8), out var n) && n > maxNum)
+                    {
+                        maxNum = n;
+                    }
+                }
+            }
+            var newReqId = $"REQ-MCH-{(maxNum + 1):D3}";
+
+            // Condition 2: Store machine's actual previous status
+            var previousStatus = string.IsNullOrWhiteSpace(machine.Status) ? "active" : machine.Status;
+
+            var request = new MachineLockRequest
+            {
+                RequestId = newReqId,
+                MachineId = canonicalId,
+                MachineName = !string.IsNullOrWhiteSpace(dto.MachineName) ? dto.MachineName : machine.Name,
+                Reason = !string.IsNullOrWhiteSpace(dto.Reason) ? dto.Reason : "Machine Maintenance",
+                RequestedBy = !string.IsNullOrWhiteSpace(dto.RequestedBy) ? dto.RequestedBy : "HOD",
+                RequestedDate = DateTime.UtcNow,
+                Status = "Pending Approval",
+                Remarks = $"[PrevStatus:{previousStatus}] -",
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.MachineLockRequests.Add(request);
+
+            // Update machine to show Pending Lock
+            machine.ApprovalStatus = "Pending Approval";
+            machine.LockReason = $"PrevStatus:{previousStatus}|{request.Reason}";
+            machine.UpdatedAt = DateTime.UtcNow;
+
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            var resultDto = new MachineLockRequestDto
+            {
+                ReqId = request.RequestId,
+                MachineId = canonicalId,
+                Name = request.MachineName,
+                Request = "Lock",
+                Reason = request.Reason,
+                RequestedBy = request.RequestedBy,
+                RequestedDate = request.RequestedDate.ToString("yyyy-MM-dd HH:mm"),
+                Status = request.Status,
+                Remarks = "-"
+            };
+
+            return ApiResponse<MachineLockRequestDto>.Ok(resultDto, "Machine lock request created successfully.");
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            return ApiResponse<MachineLockRequestDto>.Fail($"Failed to create lock request: {ex.Message}");
+        }
+    }
+
+    public async Task<ApiResponse<bool>> ApproveMachineLockRequestAsync(string requestId, string adminName)
+    {
+        var request = await _db.MachineLockRequests.FirstOrDefaultAsync(r => r.RequestId == requestId);
+        if (request == null)
+            return ApiResponse<bool>.Fail($"Lock request '{requestId}' not found.");
+
+        // Condition 4: Prevent repeated actions
+        if (request.Status != "Pending Approval" && request.Status != "pending")
+        {
+            return ApiResponse<bool>.Fail($"Request '{requestId}' has already been processed ({request.Status}).");
+        }
+
+        var machine = await FindMachineAsync(request.MachineId);
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            request.Status = "Approved";
+            request.ApprovedBy = !string.IsNullOrWhiteSpace(adminName) ? adminName : "Admin";
+            request.ApprovalDate = DateTime.UtcNow;
+            request.Remarks = "Approved by Admin";
+            request.UpdatedAt = DateTime.UtcNow;
+
+            if (machine != null)
+            {
+                machine.Status = "locked";
+                machine.ApprovalStatus = null;
+                machine.LockReason = request.Reason;
+                machine.UpdatedAt = DateTime.UtcNow;
+            }
+
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            return ApiResponse<bool>.Ok(true, $"Request '{requestId}' approved successfully. Machine locked.");
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            return ApiResponse<bool>.Fail($"Failed to approve lock request: {ex.Message}");
+        }
+    }
+
+    public async Task<ApiResponse<bool>> RejectMachineLockRequestAsync(string requestId, string adminName, string? remarks)
+    {
+        var request = await _db.MachineLockRequests.FirstOrDefaultAsync(r => r.RequestId == requestId);
+        if (request == null)
+            return ApiResponse<bool>.Fail($"Lock request '{requestId}' not found.");
+
+        // Condition 4: Prevent repeated actions
+        if (request.Status != "Pending Approval" && request.Status != "pending")
+        {
+            return ApiResponse<bool>.Fail($"Request '{requestId}' has already been processed ({request.Status}).");
+        }
+
+        var machine = await FindMachineAsync(request.MachineId);
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            var finalRemarks = !string.IsNullOrWhiteSpace(remarks) ? remarks.Trim() : "Rejected by Admin";
+            request.Status = "Rejected";
+            request.ApprovedBy = !string.IsNullOrWhiteSpace(adminName) ? adminName : "Admin";
+            request.ApprovalDate = DateTime.UtcNow;
+            request.Remarks = finalRemarks;
+            request.UpdatedAt = DateTime.UtcNow;
+
+            if (machine != null)
+            {
+                // Condition 2: Restore machine's exact previous status
+                string restoredStatus = "active";
+                if (!string.IsNullOrWhiteSpace(machine.LockReason) && machine.LockReason.StartsWith("PrevStatus:"))
+                {
+                    var pipeIdx = machine.LockReason.IndexOf('|');
+                    var prevStatusStr = pipeIdx > 0 
+                        ? machine.LockReason.Substring(11, pipeIdx - 11) 
+                        : machine.LockReason.Substring(11);
+                    if (!string.IsNullOrWhiteSpace(prevStatusStr))
+                    {
+                        restoredStatus = prevStatusStr.Trim();
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(request.Remarks) && request.Remarks.Contains("[PrevStatus:"))
+                {
+                    var start = request.Remarks.IndexOf("[PrevStatus:") + 12;
+                    var end = request.Remarks.IndexOf(']', start);
+                    if (end > start)
+                    {
+                        restoredStatus = request.Remarks.Substring(start, end - start).Trim();
+                    }
+                }
+
+                machine.Status = restoredStatus;
+                machine.ApprovalStatus = null;
+                machine.LockReason = null;
+                machine.UpdatedAt = DateTime.UtcNow;
+            }
+
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            return ApiResponse<bool>.Ok(true, $"Request '{requestId}' rejected. Machine status restored to '{machine?.Status}'.");
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            return ApiResponse<bool>.Fail($"Failed to reject lock request: {ex.Message}");
+        }
     }
 }

@@ -27,6 +27,7 @@ public class RadiologyDbContext : DbContext
     public DbSet<BreakLog> BreakLogs => Set<BreakLog>();
     public DbSet<ConsultationRequest> ConsultationRequests => Set<ConsultationRequest>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<TokenBreakAdjustment> TokenBreakAdjustments => Set<TokenBreakAdjustment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -218,6 +219,30 @@ public class RadiologyDbContext : DbContext
         {
             entity.ToTable("notifications");
             entity.HasKey(e => e.Id);
+        });
+
+        // TokenBreakAdjustment
+        modelBuilder.Entity<TokenBreakAdjustment>(entity =>
+        {
+            entity.ToTable("token_break_adjustments");
+            entity.HasKey(e => e.Id);
+            
+            // Unique constraint: one adjustment per token per break
+            entity.HasIndex(e => new { e.TokenId, e.BreakLogId })
+                  .IsUnique()
+                  .HasDatabaseName("IX_token_break_adjustments_token_break");
+            
+            // Foreign key to Token - RESTRICT to preserve history if token deleted
+            entity.HasOne(e => e.Token)
+                  .WithMany()
+                  .HasForeignKey(e => e.TokenId)
+                  .OnDelete(DeleteBehavior.Restrict);
+                  
+            // Foreign key to BreakLog - CASCADE when break log is deleted
+            entity.HasOne(e => e.BreakLog)
+                  .WithMany()
+                  .HasForeignKey(e => e.BreakLogId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 

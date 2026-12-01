@@ -60,7 +60,7 @@
               <div class="break-opt-content">
                 <h4 class="break-opt-title">1. Bio Break</h4>
                 <p class="break-opt-desc">
-                  Take a short 10-minute personal break. Keeps your current room and active queue intact with zero reassignments.
+                  Take a short 15-minute personal break. Keeps your current room and active queue intact with zero reassignments.
                 </p>
               </div>
               <div class="break-opt-arrow">&rarr;</div>
@@ -96,7 +96,7 @@
           <div class="break-form-view">
             <div class="break-info-box">
               <p>
-                Taking a <strong>Bio Break</strong> starts a <strong>10-minute countdown</strong>.
+                Taking a <strong>Bio Break</strong> starts a <strong>15-minute countdown</strong>.
               </p>
               <p class="break-sub-note">
                 Your room <strong>{{ selectedRoom?.name }}</strong> and patient {{ currentPatient?.token ? '(' + currentPatient.token + ' — ' + currentPatient.name + ')' : '' }} remain reserved exclusively for you.
@@ -115,7 +115,7 @@
                 class="break-action-btn break-btn--confirm"
                 (click)="handleBioBreakConfirm()"
               >
-                Start 10-Min Bio Break
+                Start 15-Min Bio Break
               </button>
             </div>
           </div>

@@ -154,4 +154,15 @@ public class QueueController : ControllerBase
         var result = await _queueService.EmergencySwapAsync(dto);
         return Ok(result);
     }
+
+    [HttpPost("reset-stale-token")]
+    public async Task<ActionResult<ApiResponse<string>>> ResetStaleToken([FromBody] TokenActionDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.TokenId))
+        {
+            return BadRequest(ApiResponse<string>.Fail("TokenId is required."));
+        }
+        var result = await _queueService.ResetStaleTokenAsync(dto.TokenId);
+        return Ok(result);
+    }
 }

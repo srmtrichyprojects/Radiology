@@ -123,7 +123,7 @@
             (complete)="complete.emit()"
             (noShow)="noShow.emit()"
             (break)="break.emit()"
-            [disabled]="isOnBioBreak ? { call: true, start: true, complete: true, noShow: true } : buttonDisabled"
+            [disabled]="buttonDisabled"
             [isOnBioBreak]="isOnBioBreak"
           ></app-action-panel>
         </div>
@@ -153,7 +153,7 @@
             (complete)="complete.emit()"
             (noShow)="noShow.emit()"
             (break)="break.emit()"
-            [disabled]="isOnBioBreak ? { call: true, start: true, complete: true, noShow: true } : buttonDisabled"
+            [disabled]="buttonDisabled"
             [isOnBioBreak]="isOnBioBreak"
           ></app-action-panel>
         </div>

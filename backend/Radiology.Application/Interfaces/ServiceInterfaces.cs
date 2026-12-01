@@ -53,6 +53,7 @@ public interface IQueueService
     Task<ApiResponse<List<TokenDto>>> TransferQueueAsync(TransferQueueDto dto, string? changedBy);
     Task<ApiResponse<List<TokenDto>>> SwapRoomAsync(SwapRoomDto dto);
     Task<ApiResponse<List<TokenDto>>> EmergencySwapAsync(EmergencySwapDto dto);
+    Task<ApiResponse<string>> ResetStaleTokenAsync(string tokenId);
 }
 
 public interface IResourceService
@@ -68,7 +69,12 @@ public interface IResourceService
     Task<ApiResponse<bool>> ReassignRoomDoctorAsync(ReassignDoctorDto dto);
     Task<ApiResponse<bool>> StartBioBreakAsync(BioBreakDto dto);
     Task<ApiResponse<bool>> EndBioBreakAsync(string roomId);
+    Task<ApiResponse<Dictionary<string, int>>> GetTokenBreakAdjustmentsAsync(string roomId);
     Task<ApiResponse<bool>> SetMachineLockAsync(string machineId, SetMachineLockDto dto);
+    Task<ApiResponse<List<MachineLockRequestDto>>> GetMachineLockRequestsAsync();
+    Task<ApiResponse<MachineLockRequestDto>> CreateMachineLockRequestAsync(CreateMachineLockRequestDto dto);
+    Task<ApiResponse<bool>> ApproveMachineLockRequestAsync(string requestId, string adminName);
+    Task<ApiResponse<bool>> RejectMachineLockRequestAsync(string requestId, string adminName, string? remarks);
 }
 
 public interface IConsultationService

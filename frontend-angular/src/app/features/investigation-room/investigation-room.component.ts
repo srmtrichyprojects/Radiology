@@ -146,6 +146,8 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
   tokens: any[] = [];
   selectedTokenId: any = null;
   isMutating: boolean = false;
+  isEndingBioBreak: boolean = false;
+  tokenBreakAdjustments: Map<string, number> = new Map();
 
   private authSub?: Subscription;
   private bioBreakTimer: any = null;
@@ -442,6 +444,9 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
       } else {
         this.tokens = data;
       }
+      
+      // Fetch persistent break adjustments from database
+      await this.fetchTokenBreakAdjustments();
     } catch (err) {
       const allToks = this.tokenService.getAllTokens();
       this.tokens = allToks.filter(
@@ -451,6 +456,28 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
       );
     } finally {
       this.cdr.markForCheck();
+    }
+  }
+
+  async fetchTokenBreakAdjustments(): Promise<void> {
+    if (!this.assignedRoom?.id) {
+      this.tokenBreakAdjustments.clear();
+      return;
+    }
+    
+    try {
+      const apiUrl = resolveApiUrl();
+      if (apiUrl) {
+        const response = await fetch(`${apiUrl}/rooms/${this.assignedRoom.id}/break-adjustments`);
+        if (response.ok) {
+          const result = await response.json();
+          if (result.success && result.data) {
+            this.tokenBreakAdjustments = new Map(Object.entries(result.data));
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[InvestigationRoom] Failed to fetch break adjustments:', err);
     }
   }
 
@@ -513,8 +540,8 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
       (t) => t.status === 'waiting' || t.status === 'called'
     );
 
-    const breakDelay = this.isOnBioBreak ? BIO_BREAK_DURATION_MINUTES : 0;
-    const waitMap = calculateRoomWaitTimes(this.tokens, Date.now(), DEFAULT_TURNOVER_MINUTES, breakDelay);
+    // Don't use room.OnBreak anymore, persistent adjustments come from database
+    const waitMap = calculateRoomWaitTimes(this.tokens, Date.now(), DEFAULT_TURNOVER_MINUTES, 0);
     const sorted = [...upcoming].sort((a, b) => {
       if (a.status === 'called' && b.status !== 'called') return -1;
       if (b.status === 'called' && a.status !== 'called') return 1;
@@ -546,7 +573,18 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
         protocol = mockProtocolsList.find((pr) => pr.id === prId);
       }
 
-      const waitInfo = waitMap.get(token.id);
+      let waitInfo = waitMap.get(token.id);
+      
+      // Apply persistent break adjustment from database
+      const adjustment = this.tokenBreakAdjustments.get(token.id) || 0;
+      if (adjustment > 0 && waitInfo) {
+        const adjustedMinutes = waitInfo.waitMinutes + adjustment;
+        waitInfo = {
+          ...waitInfo,
+          waitMinutes: adjustedMinutes,
+          wait: adjustedMinutes === 0 ? 'Next' : `~${adjustedMinutes} min`
+        };
+      }
 
       return {
         id: token.id,
@@ -570,9 +608,10 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
       return { call: true, start: true, complete: true, noShow: true };
     }
 
-    // While Bio Break is in progress (countdown > 0), disable all actions
-    if (this.isOnBioBreak && this.bioBreakSecondsLeft > 0) {
-      return { call: true, start: true, complete: true, noShow: true };
+    // CRITICAL: During Bio Break, Call Patient MUST remain enabled if waiting patients exist
+    // Scan actions (start, complete, noShow) are disabled during break
+    if (this.isOnBioBreak) {
+      return { call: !this.hasWaitingPatients, start: true, complete: true, noShow: true };
     }
 
     if (!this.currentToken) {
@@ -676,35 +715,64 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
   }
 
   private async clearCompletedBioBreak(): Promise<void> {
-    if (this.bioBreakTimer) {
-      clearInterval(this.bioBreakTimer);
-      this.bioBreakTimer = null;
+    // Guard: Prevent duplicate break-end calls
+    if (this.isEndingBioBreak) {
+      return;
     }
-    this.isOnBioBreak = false;
-    this.isBioBreakCompleted = false;
-    this.bioBreakStartedAt = null;
-    this.bioBreakSecondsLeft = BIO_BREAK_DURATION_SECONDS;
-    this.saveLocalBioBreak();
-
-    if (this.resolvedDoctorDbId && isSupabaseConfigured()) {
-      try {
-        await withTimeout<any>(
-          this.supabase.client.rpc('end_doctor_bio_break', {
-            p_doctor_id: this.resolvedDoctorDbId,
-          }),
-          1000,
-          null
-        );
-      } catch (e) {}
-    }
-
-    if (this.assignedRoom?.id) {
-      try {
+    
+    this.isEndingBioBreak = true;
+    let apiSuccess = false;
+    
+    try {
+      // Try .NET API first (authoritative mechanism)
+      if (this.assignedRoom?.id) {
         const apiUrl = resolveApiUrl();
         if (apiUrl) {
-          fetch(`${apiUrl}/rooms/bio-break/end?roomId=${this.assignedRoom.id}`, { method: 'POST' }).catch(() => {});
+          try {
+            const response = await fetch(`${apiUrl}/rooms/bio-break/end?roomId=${this.assignedRoom.id}`, { 
+              method: 'POST' 
+            });
+            apiSuccess = response.ok;
+          } catch (e) {
+            console.warn('[InvestigationRoom] .NET API break-end failed:', e);
+          }
         }
-      } catch (e) {}
+      }
+
+      // Try Supabase RPC as fallback (if .NET API failed)
+      if (!apiSuccess && this.resolvedDoctorDbId && isSupabaseConfigured()) {
+        try {
+          const { error } = await withTimeout<any>(
+            this.supabase.client.rpc('end_doctor_bio_break', {
+              p_doctor_id: this.resolvedDoctorDbId,
+            }),
+            1000,
+            { error: new Error('timeout') }
+          );
+          apiSuccess = !error;
+        } catch (e) {
+          console.warn('[InvestigationRoom] Supabase RPC break-end failed:', e);
+        }
+      }
+
+      // Only clear frontend state if backend succeeded
+      if (apiSuccess) {
+        if (this.bioBreakTimer) {
+          clearInterval(this.bioBreakTimer);
+          this.bioBreakTimer = null;
+        }
+        
+        this.isOnBioBreak = false;
+        this.isBioBreakCompleted = false;
+        this.bioBreakStartedAt = null;
+        this.bioBreakSecondsLeft = BIO_BREAK_DURATION_SECONDS;
+        this.saveLocalBioBreak();
+        this.cdr.markForCheck();
+      } else {
+        this.toast('Failed to end break. Please try again or contact support.');
+      }
+    } finally {
+      this.isEndingBioBreak = false;
     }
   }
 
@@ -737,18 +805,46 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
   async handleCallPatient(): Promise<void> {
     if (!this.assignedRoom?.id) return;
 
-    if (this.isOnBioBreak) {
-      if (this.bioBreakSecondsLeft > 0) {
-        this.toast('Bio break is in progress. Please wait until the 10-minute break completes.');
-        return;
-      }
-      await this.clearCompletedBioBreak();
+    // Guard: Prevent duplicate operations
+    if (this.isMutating || this.isEndingBioBreak) {
+      return;
     }
 
-    const activeToken = this.tokens.find((t) => t.status === 'active');
+    // End bio break immediately if active (allow calling patient during break)
+    if (this.isOnBioBreak) {
+      await this.clearCompletedBioBreak();
+      // After clearing break, refresh tokens to get latest state
+      await this.fetchRoomTokens();
+    }
+
+    // Guard: Prevent calling if there's a genuinely active scan
+    // A scan is genuinely active only if status='active' AND time_started is set
+    const activeToken = this.tokens.find((t) => 
+      t.status === 'active' && (t.time_started || t.timeStarted)
+    );
     if (activeToken) {
       this.toast('Cannot call patient: A scan is currently in progress.');
       return;
+    }
+
+    // If there's a token marked 'active' but without time_started, it's stale - reset it
+    const staleActiveToken = this.tokens.find((t) => 
+      t.status === 'active' && !(t.time_started || t.timeStarted)
+    );
+    if (staleActiveToken) {
+      console.warn('[InvestigationRoom] Found stale active token, resetting:', staleActiveToken.id);
+      // Reset via backend
+      try {
+        const apiUrl = resolveApiUrl();
+        await fetch(`${apiUrl}/queue/reset-stale-token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tokenId: staleActiveToken.id })
+        });
+        await this.fetchRoomTokens();
+      } catch (e) {
+        console.error('[InvestigationRoom] Failed to reset stale token:', e);
+      }
     }
 
     const calledToken = this.tokens.find((t) => t.status === 'called');
@@ -965,7 +1061,7 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
       this.bioBreakSecondsLeft = BIO_BREAK_DURATION_SECONDS;
       this.saveLocalBioBreak();
       this.startBioBreakTicker();
-      this.toast('Bio break started (10-minute countdown).');
+      this.toast('Bio break started (15-minute countdown).');
     } catch (err) {
       this.isOnBioBreak = true;
       this.isBioBreakCompleted = false;
@@ -973,7 +1069,7 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
       this.bioBreakSecondsLeft = BIO_BREAK_DURATION_SECONDS;
       this.saveLocalBioBreak();
       this.startBioBreakTicker();
-      this.toast('Bio break started (10-minute countdown).');
+      this.toast('Bio break started (15-minute countdown).');
     } finally {
       this.cdr.markForCheck();
     }
@@ -981,7 +1077,7 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
 
   async handleEndBioBreak(): Promise<void> {
     if (this.isOnBioBreak && this.bioBreakSecondsLeft > 0) {
-      this.toast('Bio break cannot be terminated early. Please wait for the 10-minute duration to finish.');
+      this.toast('Bio break cannot be terminated early. Please wait for the 15-minute duration to finish.');
       return;
     }
     await this.clearCompletedBioBreak();
