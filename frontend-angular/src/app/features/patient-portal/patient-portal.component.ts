@@ -46,8 +46,11 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    console.log('[Patient Portal] Initializing');
+    
     // 1. Synchronously resolve token from route snapshot
     let token = this.route.snapshot.paramMap.get('token');
+    
     if (!token) {
       token = this.route.snapshot.queryParamMap.get('token');
     }
@@ -62,6 +65,7 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
 
     if (token) {
       this.currentToken = token.trim();
+      console.log('[Patient Portal] Token extracted, length:', this.currentToken.length);
       this.startTracking();
     } else {
       // If no token immediately present, subscribe for reactive route params
@@ -140,6 +144,10 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
     const cleanToken = tokenToFetch.trim();
     const apiUrl = resolveApiUrl();
 
+    // Log only hostname and endpoint path, not token value
+    const apiHostname = apiUrl.includes('onrender.com') ? 'onrender.com' : apiUrl.includes('localhost') ? 'localhost' : 'unknown';
+    console.log('[Patient Portal] API endpoint:', apiHostname, '/patient-portal/track');
+
     let raw: any = null;
     let fetchError: any = null;
 
@@ -150,9 +158,14 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
           headers: { 'Accept': 'application/json' }
         })
       );
+      console.log('[Patient Portal] Primary request: SUCCESS');
     } catch (err: any) {
       fetchError = err;
-      console.warn('Primary HttpClient fetch failed:', err);
+      console.error('[Patient Portal] Primary request: FAILED', {
+        status: err?.status || 0,
+        type: err?.name || 'Unknown',
+        network: err?.status === 0 ? 'timeout or CORS' : 'HTTP error'
+      });
 
       // If server returned 404, the token does not exist in PostgreSQL
       if (err?.status === 404) {
@@ -173,8 +186,15 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
             headers: { 'Accept': 'application/json' }
           })
         );
+        console.log('[Patient Portal] Fallback request: SUCCESS');
       } catch (fallbackErr: any) {
+        console.error('[Patient Portal] Fallback request: FAILED', {
+          status: fallbackErr?.status || 0,
+          type: fallbackErr?.name || 'Unknown'
+        });
+        
         if (fallbackErr?.status === 404) {
+          console.log('[Patient Portal] Token not found (404)');
           this.stopPolling();
           this.loading = false;
           this.refreshing = false;
@@ -184,7 +204,6 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
           this.cdr.detectChanges();
           return;
         }
-        console.warn('Proxy fallback HttpClient fetch failed:', fallbackErr);
       }
     }
 
@@ -199,9 +218,13 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
         });
         clearTimeout(timeoutId);
 
+        console.log('[Patient Portal] Tertiary fetch: status', res.status);
+        
         if (res.ok) {
           raw = await res.json();
+          console.log('[Patient Portal] Tertiary fetch: SUCCESS');
         } else if (res.status === 404) {
+          console.log('[Patient Portal] Token not found (404)');
           this.stopPolling();
           this.loading = false;
           this.refreshing = false;
@@ -210,16 +233,23 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
           this.error = null;
           this.cdr.detectChanges();
           return;
+        } else {
+          console.error('[Patient Portal] Tertiary fetch: HTTP error', res.status);
         }
-      } catch (nativeErr) {
-        console.warn('Tertiary native fetch also failed:', nativeErr);
+      } catch (nativeErr: any) {
+        const errorType = nativeErr?.name === 'AbortError' ? 'timeout' : 'network failure';
+        console.error('[Patient Portal] Tertiary fetch: FAILED', errorType);
       }
     }
 
     // 4. Safely unwrap data envelope
+    const hasData = !!(raw && (raw.data || raw.tokenNumber || raw.tokenId));
+    console.log('[Patient Portal] Response received:', hasData ? 'valid data structure' : 'invalid or empty');
+    
     const d = (raw && raw.data) ? raw.data : raw;
 
     if (d && (d.tokenNumber || d.tokenId || d.token_number || d.patientName)) {
+      console.log('[Patient Portal] Patient data validated, rendering view');
       const status = (d.status || 'waiting').toLowerCase();
       const formattedScheduledDate = d.scheduledDate || '';
       const createdTimeStr = d.createdAt ? formatTime(d.createdAt) : (d.createdTime || 'Today');
@@ -322,6 +352,8 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
     }
 
     // 5. Handling Failure / Offline State
+    console.error('[Patient Portal] All fetch attempts failed or returned invalid data structure');
+    
     this.loading = false;
     this.refreshing = false;
     if (!this.patient) {

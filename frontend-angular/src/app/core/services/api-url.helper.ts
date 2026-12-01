@@ -23,7 +23,6 @@ export function resolveApiUrl(): string {
   // This covers all production deployments and ensures mobile devices use the correct backend
   if (typeof window !== 'undefined' && window.location?.protocol === 'https:') {
     const prodUrl = environment.apiUrl || 'https://radiology-backend-tbnu.onrender.com/api';
-    console.log('[API URL] HTTPS detected, using production backend:', prodUrl);
     return prodUrl.replace(/\/+$/, '');
   }
 
@@ -33,11 +32,9 @@ export function resolveApiUrl(): string {
     const isPrivateLanIp = /^192\.168\.|^10\.|^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host);
     if (isPrivateLanIp) {
       const lanUrl = `http://${host}:5001/api`;
-      console.log('[API URL] LAN IP detected, using local network backend:', lanUrl);
       return lanUrl;
     }
     if (host === 'localhost' || host === '127.0.0.1') {
-      console.log('[API URL] Localhost detected, using local backend');
       return 'http://127.0.0.1:5001/api';
     }
   }
@@ -45,7 +42,6 @@ export function resolveApiUrl(): string {
   // 3. In production environment (server-side rendering or production fallback)
   if (environment.production) {
     const prodUrl = environment.apiUrl || 'https://radiology-backend-tbnu.onrender.com/api';
-    console.log('[API URL] Production environment, using:', prodUrl);
     return prodUrl.replace(/\/+$/, '');
   }
 
@@ -53,10 +49,8 @@ export function resolveApiUrl(): string {
   if (environment.apiUrl) {
     const trimmed = environment.apiUrl.replace(/\/+$/, '');
     const resolved = trimmed.replace('localhost:5001', '127.0.0.1:5001');
-    console.log('[API URL] Fallback to environment URL:', resolved);
     return resolved;
   }
-  console.log('[API URL] Final fallback to 127.0.0.1');
   return 'http://127.0.0.1:5001/api';
 }
 
