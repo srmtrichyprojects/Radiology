@@ -20,8 +20,11 @@ export const TARGET_LAN_IP = '192.168.0.3';
  */
 export function resolveApiUrl(): string {
   // 1. When loaded over HTTPS (e.g. deployed on Vercel), always use the secure production API URL
+  // This covers all production deployments and ensures mobile devices use the correct backend
   if (typeof window !== 'undefined' && window.location?.protocol === 'https:') {
-    return (environment.apiUrl || 'https://radiology-backend-tbnu.onrender.com/api').replace(/\/+$/, '');
+    const prodUrl = environment.apiUrl || 'https://radiology-backend-tbnu.onrender.com/api';
+    console.log('[API URL] HTTPS detected, using production backend:', prodUrl);
+    return prodUrl.replace(/\/+$/, '');
   }
 
   // 2. If loaded in a browser on a private LAN IP (testing on local Wi-Fi, e.g. 192.168.0.5:4200)
@@ -29,23 +32,31 @@ export function resolveApiUrl(): string {
     const host = window.location.hostname;
     const isPrivateLanIp = /^192\.168\.|^10\.|^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host);
     if (isPrivateLanIp) {
-      return `http://${host}:5001/api`;
+      const lanUrl = `http://${host}:5001/api`;
+      console.log('[API URL] LAN IP detected, using local network backend:', lanUrl);
+      return lanUrl;
     }
     if (host === 'localhost' || host === '127.0.0.1') {
+      console.log('[API URL] Localhost detected, using local backend');
       return 'http://127.0.0.1:5001/api';
     }
   }
 
   // 3. In production environment (server-side rendering or production fallback)
   if (environment.production) {
-    return (environment.apiUrl || 'https://radiology-backend-tbnu.onrender.com/api').replace(/\/+$/, '');
+    const prodUrl = environment.apiUrl || 'https://radiology-backend-tbnu.onrender.com/api';
+    console.log('[API URL] Production environment, using:', prodUrl);
+    return prodUrl.replace(/\/+$/, '');
   }
 
   // 4. Fallback to configured environment URL or IPv4 localhost
   if (environment.apiUrl) {
     const trimmed = environment.apiUrl.replace(/\/+$/, '');
-    return trimmed.replace('localhost:5001', '127.0.0.1:5001');
+    const resolved = trimmed.replace('localhost:5001', '127.0.0.1:5001');
+    console.log('[API URL] Fallback to environment URL:', resolved);
+    return resolved;
   }
+  console.log('[API URL] Final fallback to 127.0.0.1');
   return 'http://127.0.0.1:5001/api';
 }
 
