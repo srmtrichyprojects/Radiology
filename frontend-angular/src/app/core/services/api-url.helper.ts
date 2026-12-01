@@ -1,12 +1,10 @@
 import { environment } from '../../../environments/environment';
 
-export const TARGET_LAN_IP = '192.168.0.3';
-
 /**
  * Resolves the backend API URL based on environment configuration.
  * 
  * Production build uses environment.prod.ts with HTTPS backend.
- * Development build uses environment.ts with localhost backend.
+ * Development build uses environment.ts with LAN IP backend.
  */
 export function resolveApiUrl(): string {
   // Always use environment.apiUrl as the source of truth

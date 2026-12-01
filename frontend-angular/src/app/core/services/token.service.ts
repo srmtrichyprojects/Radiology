@@ -395,13 +395,17 @@ export class TokenService {
           this.emitChange();
           return created;
         }
-      } else {
-        console.warn('Backend /tokens/generate returned HTTP', res.status);
       }
-    } catch (e) {
-      console.warn('Backend /tokens/generate failed, falling back:', e);
+      
+      // Backend returned non-200 response
+      const errorText = await res.text().catch(() => 'Unknown error');
+      console.error(`Backend /tokens/generate returned HTTP ${res.status}:`, errorText);
+      throw new Error(`Token generation failed: HTTP ${res.status} - ${errorText}`);
+    } catch (e: any) {
+      console.error('Backend /tokens/generate failed:', e);
+      // Re-throw error so caller can handle it (display error message to user)
+      throw new Error(e.message || 'Failed to connect to token generation service. Please check backend connection.');
     }
-    return null;
   }
 
   public addToken(token: Token): Token {

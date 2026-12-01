@@ -178,40 +178,13 @@ export class PatientPortalComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
         return;
       }
-
-      // 2. Secondary fallback via same-origin dev server proxy /api
-      try {
-        raw = await firstValueFrom(
-          this.http.get<any>(`/api/patient-portal/track/${encodeURIComponent(cleanToken)}`, {
-            headers: { 'Accept': 'application/json' }
-          })
-        );
-        console.log('[Patient Portal] Fallback request: SUCCESS');
-      } catch (fallbackErr: any) {
-        console.error('[Patient Portal] Fallback request: FAILED', {
-          status: fallbackErr?.status || 0,
-          type: fallbackErr?.name || 'Unknown'
-        });
-        
-        if (fallbackErr?.status === 404) {
-          console.log('[Patient Portal] Token not found (404)');
-          this.stopPolling();
-          this.loading = false;
-          this.refreshing = false;
-          this.notFound = true;
-          this.patient = null;
-          this.error = null;
-          this.cdr.detectChanges();
-          return;
-        }
-      }
     }
 
-    // 3. Tertiary fallback via native fetch with 5-second AbortController timeout
+    // 2. Tertiary fallback via native fetch with 10-second timeout (increased from 5s)
     if (!raw && !fetchError?.status) {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        const timeoutId = setTimeout(() => controller.abort(), 10000); // Increased timeout
         const res = await fetch(`${apiUrl}/patient-portal/track/${encodeURIComponent(cleanToken)}`, {
           signal: controller.signal,
           headers: { 'Accept': 'application/json' },

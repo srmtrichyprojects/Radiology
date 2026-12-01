@@ -192,35 +192,41 @@ export class OpdBookingComponent implements OnInit {
         mobility: patientDataSnapshot.mobility || 'Ambulatory',
       });
 
-      if (realToken) {
-        const tokNum = realToken.tokenNumber || realToken.token_number || realToken.id;
-        const tokStr = String(tokNum || '');
-        const seqPart = tokStr.includes('-') ? tokStr.split('-')[1] : tokStr;
-        const roomDisplay = (realToken as any).room?.name || (realToken as any).rooms?.name || realToken.roomId || 'Room 101';
-        const roomNum = selectedModalitySnapshot.toLowerCase().includes('mam') ? 'R-105' : (realToken.roomId || 'R-101');
-        const resolvedProtocolName = (realToken as any).protocol?.name || protocolName;
-
-        this.tokenData = {
-          id: realToken.id,
-          tokenNumber: tokStr,
-          patientName: (realToken as any).patient?.name || patientDataSnapshot.name,
-          patient: (realToken as any).patient?.name || patientDataSnapshot.name,
-          patientSource: patientDataSnapshot.patientSource || 'Outpatient (OP)',
-          mobility: patientDataSnapshot.mobility || 'Ambulatory',
-          patientNumber: seqPart,
-          modality: modalityName,
-          room: roomDisplay,
-          roomNumber: roomNum,
-          protocolName: resolvedProtocolName,
-          generatedTime,
-          estWait: estWaitTime,
-          isScheduled,
-          scheduledDate: patientDataSnapshot.appointmentDate,
-        };
-        this.isTokenGenerated = true;
+      if (!realToken) {
+        // Should never reach here as generateToken now throws on failure
+        this.errors['general'] = 'Failed to generate token. Please try again.';
+        return;
       }
+
+      const tokNum = realToken.tokenNumber || realToken.token_number || realToken.id;
+      const tokStr = String(tokNum || '');
+      const seqPart = tokStr.includes('-') ? tokStr.split('-')[1] : tokStr;
+      const roomDisplay = (realToken as any).room?.name || (realToken as any).rooms?.name || realToken.roomId || 'Room 101';
+      const roomNum = selectedModalitySnapshot.toLowerCase().includes('mam') ? 'R-105' : (realToken.roomId || 'R-101');
+      const resolvedProtocolName = (realToken as any).protocol?.name || protocolName;
+
+      this.tokenData = {
+        id: realToken.id,
+        tokenNumber: tokStr,
+        patientName: (realToken as any).patient?.name || patientDataSnapshot.name,
+        patient: (realToken as any).patient?.name || patientDataSnapshot.name,
+        patientSource: patientDataSnapshot.patientSource || 'Outpatient (OP)',
+        mobility: patientDataSnapshot.mobility || 'Ambulatory',
+        patientNumber: seqPart,
+        modality: modalityName,
+        room: roomDisplay,
+        roomNumber: roomNum,
+        protocolName: resolvedProtocolName,
+        generatedTime,
+        estWait: estWaitTime,
+        isScheduled,
+        scheduledDate: patientDataSnapshot.appointmentDate,
+      };
+      this.isTokenGenerated = true;
     } catch (err: any) {
       console.error('Error in token generation:', err);
+      // Display clear error to user instead of silently failing
+      this.errors['general'] = err.message || 'Failed to generate token. Please check your connection and try again.';
     } finally {
       this.isSubmitting = false;
       this.cdr.detectChanges(); // Immediately triggers view re-render with generated token card!

@@ -34,18 +34,12 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAngularDev", policy =>
     {
         policy.WithOrigins(
-            "http://localhost:50516",
-            "http://127.0.0.1:50516",
+            // Localhost origins
             "http://localhost:4200",
             "http://127.0.0.1:4200",
-            "http://192.168.0.3:50516",
-            "http://192.168.0.3:4200",
-            "http://192.168.0.5:50516",
-            "http://192.168.0.5:4200",
-            "http://192.168.0.7:50516",
-            "http://192.168.0.7:4200",
-            "http://192.168.0.9:50516",
-            "http://192.168.0.9:4200",
+            // Current LAN IP for mobile testing
+            "http://172.31.99.203:4200",
+            // Production origins
             "https://radiology-management-system-delta.vercel.app",
             "https://radiology-nu.vercel.app"
         )
