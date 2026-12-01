@@ -418,12 +418,25 @@ public class PatientPortalService : IPatientPortalService
         string estWait;
         
         // Fetch persistent break adjustment for this token (if any)
+        // Handle case where TokenBreakAdjustments table may not exist in production database
         int breakAdjustmentMinutes = 0;
         if (token.Status == TokenStatus.Waiting || token.Status == TokenStatus.Called)
         {
-            breakAdjustmentMinutes = await _db.TokenBreakAdjustments
-                .Where(adj => adj.TokenId == token.Id)
-                .SumAsync(adj => adj.AdjustmentMinutes);
+            try
+            {
+                breakAdjustmentMinutes = await _db.TokenBreakAdjustments
+                    .Where(adj => adj.TokenId == token.Id)
+                    .SumAsync(adj => adj.AdjustmentMinutes);
+            }
+            catch (Npgsql.PostgresException pgEx) when (pgEx.SqlState == "42P01" && 
+                                                         (pgEx.MessageText?.Contains("token_break_adjustments") ?? false))
+            {
+                // PostgreSQL error 42P01: relation "token_break_adjustments" does not exist
+                // Table not yet created in production database - skip break adjustments
+                Console.WriteLine($"[WARNING] token_break_adjustments table not found. Break adjustments skipped for token {token.Id}");
+                breakAdjustmentMinutes = 0;
+            }
+            // All other exceptions (connection failures, timeouts, permission errors, etc.) propagate normally
         }
         
         if (token.Status == TokenStatus.Scheduled)
