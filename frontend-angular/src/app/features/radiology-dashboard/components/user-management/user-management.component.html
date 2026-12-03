@@ -32,7 +32,7 @@
             <td>
               @if (isAverageScansApplicable(user.role) && (user.average_scans_per_day !== undefined && user.average_scans_per_day !== null || user.scanCount !== undefined && user.scanCount !== null)) {
                 <span class="um-scan-count-badge">
-                  <strong>{{ user.average_scans_per_day ?? user.scanCount }}</strong> / day
+                  <strong>{{ user.average_scans_per_day ?? user.scanCount }}</strong>
                 </span>
               } @else {
                 <span class="um-text-muted">—</span>

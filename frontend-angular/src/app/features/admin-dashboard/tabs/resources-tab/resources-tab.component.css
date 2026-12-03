@@ -388,6 +388,22 @@
   background-color: #fee2e2;
 }
 
+.res-btn--pending {
+  background-color: #fff7ed;
+  color: #ea580c;
+  border: 1px solid #fed7aa;
+  flex: 1;
+  cursor: not-allowed;
+}
+
+.res-btn--locked-state {
+  background-color: #f8f9fa;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  flex: 1;
+  cursor: not-allowed;
+}
+
 .res-btn--unlock {
   background-color: var(--primary-green-lighter);
   color: var(--primary-green-dark);
@@ -491,4 +507,162 @@
   font-size: 11.5px;
   margin-top: 4px;
   font-weight: 500;
+}
+
+/* ===================================================
+   ASSIGN STAFF MODAL - Specific Styling
+   =================================================== */
+
+.admin-modal--assign {
+  max-width: 540px;
+  width: 90%;
+}
+
+.admin-modal-header h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--black);
+  margin: 0;
+}
+
+.res-modal-close {
+  background: transparent;
+  color: var(--gray-text);
+  font-size: 24px;
+  line-height: 1;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: background-color 0.15s ease;
+}
+
+.res-modal-close:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.res-form-row--two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .res-form-row--two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.res-select,
+.res-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid var(--gray-border);
+  border-radius: 8px;
+  font-family: var(--font-family);
+  font-size: 14px;
+  color: var(--black);
+  background-color: var(--white);
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  line-height: 1.5;
+}
+
+.res-select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+
+.res-select:focus,
+.res-input:focus {
+  border-color: var(--primary-green);
+  box-shadow: 0 0 0 3px rgba(76, 175, 147, 0.1);
+}
+
+.res-autocomplete {
+  position: relative;
+  width: 100%;
+}
+
+.res-autocomplete-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: var(--white);
+  border: 1.5px solid var(--gray-border);
+  border-radius: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+  z-index: 300;
+  list-style: none;
+  padding: 6px 0;
+  margin: 0;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+}
+
+.res-autocomplete-item {
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--black);
+  transition: background-color 0.1s ease;
+}
+
+.res-autocomplete-item:hover {
+  background-color: var(--primary-green-lighter);
+  color: var(--primary-green-dark);
+}
+
+.admin-modal-footer--horizontal {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.admin-modal-footer--horizontal .res-btn {
+  min-width: 120px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.res-btn--cancel {
+  background-color: var(--white);
+  color: var(--black);
+  border: 1.5px solid var(--gray-border);
+}
+
+.res-btn--cancel:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.res-btn--save {
+  background-color: var(--primary-green);
+  color: var(--white);
+  border: 1.5px solid var(--primary-green);
+  box-shadow: 0 1px 3px rgba(76, 175, 147, 0.3);
+}
+
+.res-btn--save:hover:not(:disabled) {
+  background-color: var(--primary-green-dark);
+  border-color: var(--primary-green-dark);
+  box-shadow: 0 2px 6px rgba(76, 175, 147, 0.4);
+}
+
+.res-btn--save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

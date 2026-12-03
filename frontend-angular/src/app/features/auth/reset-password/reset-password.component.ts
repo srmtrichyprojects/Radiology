@@ -1,8 +1,9 @@
-﻿import { Component, inject } from '@angular/core';
+﻿import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
+import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-reset-password',
@@ -11,10 +12,12 @@ import { AuthService } from '../../../core/services/auth.service';
   templateUrl: './reset-password.component.html',
   styleUrls: ['../login/login.component.css', '../forgot-password/forgot-password.component.css', './reset-password.component.css'],
 })
-export class ResetPasswordComponent {
-  private authService = inject(AuthService);
+export class ResetPasswordComponent implements OnInit {
+  private http = inject(HttpClient);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
+  resetToken = '';
   password = '';
   confirmPassword = '';
   showPassword = false;
@@ -22,6 +25,18 @@ export class ResetPasswordComponent {
   error = '';
   successMsg = '';
   loading = false;
+  tokenMissing = false;
+
+  ngOnInit(): void {
+    // Extract token from URL query parameter
+    this.route.queryParams.subscribe(params => {
+      this.resetToken = params['token'] || '';
+      if (!this.resetToken) {
+        this.tokenMissing = true;
+        this.error = 'Invalid or missing reset token. Please request a new password reset.';
+      }
+    });
+  }
 
   getStrength(): { label: string; color: string; width: string } {
     const pass = this.password;
@@ -43,14 +58,21 @@ export class ResetPasswordComponent {
     this.error = '';
     this.successMsg = '';
 
+    if (this.tokenMissing || !this.resetToken) {
+      this.error = 'Invalid or missing reset token. Please request a new password reset.';
+      return;
+    }
+
     if (!this.password || !this.confirmPassword) {
       this.error = 'Please fill in all fields.';
       return;
     }
+
     if (this.password !== this.confirmPassword) {
       this.error = 'Passwords do not match.';
       return;
     }
+
     if (this.password.length < 6) {
       this.error = 'Password must be at least 6 characters long.';
       return;
@@ -58,17 +80,31 @@ export class ResetPasswordComponent {
 
     this.loading = true;
     try {
-      const res = await this.authService.updatePassword(this.password);
-      if (res.success) {
-        this.successMsg = 'Password updated successfully! Redirecting to login...';
+      const response = await this.http.post<any>(
+        `${environment.apiUrl}/auth/reset-password`,
+        {
+          token: this.resetToken,
+          newPassword: this.password,
+          confirmPassword: this.confirmPassword
+        },
+        { headers: new HttpHeaders({ 'Content-Type': 'application/json' }) }
+      ).toPromise();
+
+      if (response && response.success) {
+        this.successMsg = response.message || 'Password reset successfully! Redirecting to login...';
         setTimeout(() => {
           this.router.navigate(['/login']);
-        }, 1800);
+        }, 2000);
       } else {
-        this.error = res.message || 'Failed to update password.';
+        this.error = response?.message || 'Failed to reset password.';
       }
     } catch (err: any) {
-      this.error = err.message || 'An unexpected error occurred.';
+      console.error('Password reset error:', err);
+      if (err.status === 400 && err.error?.message) {
+        this.error = err.error.message;
+      } else {
+        this.error = 'Failed to reset password. The link may have expired.';
+      }
     } finally {
       this.loading = false;
     }

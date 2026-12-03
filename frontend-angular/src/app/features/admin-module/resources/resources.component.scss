@@ -95,6 +95,33 @@
   &:hover { background: #163f35; }
 }
 
+/* Refresh button */
+.res-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  background: #f3f4f6;
+  color: #374151;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+
+  &:hover {
+    background: #e5e7eb;
+    color: #111827;
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
 /* ═══════════════════════════════════════
    TABLE PANEL
 ═══════════════════════════════════════ */
@@ -240,6 +267,12 @@
   transition: opacity 0.15s, background 0.15s;
 
   &:hover { opacity: 0.82; }
+  
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
 }
 
 .res-btn-edit {

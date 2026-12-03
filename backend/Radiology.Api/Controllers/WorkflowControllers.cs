@@ -12,12 +12,17 @@ namespace Radiology.Api.Controllers;
 public class ConsultationsController : ControllerBase
 {
     private readonly IConsultationService _consultationService;
+    private readonly ILogger<ConsultationsController> _logger;
 
-    public ConsultationsController(IConsultationService consultationService)
+    public ConsultationsController(
+        IConsultationService consultationService,
+        ILogger<ConsultationsController> logger)
     {
         _consultationService = consultationService;
+        _logger = logger;
     }
 
+    // Legacy endpoints
     [AllowAnonymous]
     [HttpGet("doctor/{doctorId}")]
     public async Task<ActionResult<ApiResponse<List<ConsultationRequestDto>>>> GetForDoctor(string doctorId)
@@ -26,8 +31,8 @@ public class ConsultationsController : ControllerBase
         return Ok(result);
     }
 
-    [HttpPost("send")]
-    public async Task<ActionResult<ApiResponse<ConsultationRequestDto>>> Send([FromBody] ConsultationRequestDto dto)
+    [HttpPost("send-legacy")]
+    public async Task<ActionResult<ApiResponse<ConsultationRequestDto>>> SendLegacy([FromBody] ConsultationRequestDto dto)
     {
         var result = await _consultationService.SendRequestAsync(dto);
         return Ok(result);
@@ -44,6 +49,82 @@ public class ConsultationsController : ControllerBase
     public async Task<ActionResult<ApiResponse<bool>>> Reassign(string requestId, [FromBody] ReassignDoctorRequestDto dto)
     {
         var result = await _consultationService.ReassignDoctorAsync(requestId, dto.NewDoctorId, dto.NewDoctorName);
+        return Ok(result);
+    }
+
+    // ===== PHASE 2 ENDPOINTS =====
+
+    /// <summary>
+    /// Get available duty-cover staff by category
+    /// </summary>
+    [HttpGet("duty-cover")]
+    public async Task<IActionResult> GetDutyCoverStaff(
+        [FromQuery] string category,
+        [FromQuery] int excludeUserId)
+    {
+        var result = await _consultationService.GetDutyCoverStaffAsync(category, excludeUserId);
+
+        if (!result.Success)
+            return BadRequest(result);
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Send expert discussion request (Phase 2)
+    /// </summary>
+    [HttpPost("send")]
+    public async Task<IActionResult> SendExpertDiscussionRequest([FromBody] SendDiscussionRequestDto dto)
+    {
+        var result = await _consultationService.SendExpertDiscussionRequestAsync(dto);
+
+        if (!result.Success)
+            return BadRequest(result);
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Start discussion (transition: Accepted → InConsultation)
+    /// Only consulting doctor can start
+    /// </summary>
+    [HttpPost("{requestId}/start")]
+    public async Task<IActionResult> StartDiscussion(string requestId)
+    {
+        var result = await _consultationService.StartDiscussionAsync(requestId, User);
+
+        if (!result.Success)
+            return BadRequest(result);
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// End discussion (transition: InConsultation → Completed)
+    /// Either consulting doctor OR duty-cover person can end
+    /// </summary>
+    [HttpPost("{requestId}/end")]
+    public async Task<IActionResult> EndDiscussion(string requestId)
+    {
+        var result = await _consultationService.EndDiscussionAsync(requestId, User);
+
+        if (!result.Success)
+            return BadRequest(result);
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Get active discussion for current user (any role) - derives user ID from authentication claims
+    /// </summary>
+    [HttpGet("active")]
+    public async Task<IActionResult> GetActiveDiscussion()
+    {
+        var result = await _consultationService.GetActiveDiscussionAsync(User);
+
+        if (!result.Success)
+            return BadRequest(result);
+
         return Ok(result);
     }
 }

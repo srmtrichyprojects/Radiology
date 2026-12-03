@@ -3,13 +3,42 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DashboardService, User } from '../services/dashboard.service';
 
-const ROLES = ['Admin', 'Radiologist', 'HOD', 'Receptionist', 'Nurse', 'Technician', 'Others'];
+const ROLES = ['Radiologist', 'PGStudent', 'Intern', 'UGStudent', 'Nurse', 'Technician', 'Receptionist', 'HOD'];
+
+// Role → Department mapping
+const ROLE_DEPARTMENT_MAP: Record<string, string> = {
+  'Radiologist': 'Radiology',
+  'PGStudent': 'Radiology',
+  'Intern': 'Radiology',
+  'UGStudent': 'Radiology',
+  'Nurse': 'Radiology',
+  'Technician': 'Radiology',
+  'HOD': 'Radiology',
+  'Receptionist': 'Front Desk',
+  'Admin': 'IT / Administration'
+};
+
+// Role → Display label mapping
+const ROLE_DISPLAY_MAP: Record<string, string> = {
+  'PGStudent': 'PG',
+  'UGStudent': 'UG',
+  'Radiologist': 'Radiologist',
+  'Intern': 'Intern',
+  'Nurse': 'Nurse',
+  'Technician': 'Technician',
+  'Receptionist': 'Receptionist',
+  'HOD': 'HOD',
+  'Admin': 'Admin'
+};
 
 // Role → CSS class (matches screenshot badge colors exactly)
 const ROLE_CLASS: Record<string, string> = {
   Admin:        'um-role--admin',
   HOD:          'um-role--hod',
   Radiologist:  'um-role--radiologist',
+  PGStudent:    'um-role--radiologist',
+  UGStudent:    'um-role--radiologist',
+  Intern:       'um-role--radiologist',
   Nurse:        'um-role--nurse',
   Receptionist: 'um-role--receptionist',
   Technician:   'um-role--technician',
@@ -25,6 +54,8 @@ const ROLE_CLASS: Record<string, string> = {
 export class UsersTabComponent implements OnInit {
   users: User[] = [];
   loading = false;
+  saving = false;
+  deleting = false;
   error   = '';
   showModal  = false;
   editing: User | null = null;
@@ -53,14 +84,24 @@ export class UsersTabComponent implements OnInit {
     return {
       employee_id: '', name: '', email: '',
       role: 'Radiologist', customRole: '',
-      department: '', phone: '', scanCount: ''
+      department: 'Radiology', phone: '', scanCount: ''
     };
   }
 
   roleClass(role: string): string { return ROLE_CLASS[role] || 'um-role--default'; }
 
+  roleDisplayName(role: string): string { return ROLE_DISPLAY_MAP[role] || role; }
+
   scanApplicable(role: string): boolean {
     return role === 'Radiologist' || role === 'HOD';
+  }
+
+  onRoleChange(): void {
+    // Automatically assign department based on role
+    const department = ROLE_DEPARTMENT_MAP[this.form.role];
+    if (department) {
+      this.form.department = department;
+    }
   }
 
   openCreate(): void {
@@ -77,42 +118,90 @@ export class UsersTabComponent implements OnInit {
       name: user.name, email: user.email || '',
       role: isStd ? user.role : 'Others',
       customRole: isStd ? '' : user.role,
-      department: user.department || '',
+      department: user.department || ROLE_DEPARTMENT_MAP[user.role] || '',
       phone: user.phone_number || user.phone || '',
       scanCount: user.average_scans_per_day ?? ''
     };
     this.showModal = true;
   }
 
-  saveUser(): void {
-    if (!this.form.name.trim()) { alert('Please enter a name.'); return; }
-    const finalRole = this.form.role === 'Others' ? this.form.customRole : this.form.role;
-    const newUser: User = {
-      id: this.editing ? this.editing.id : String(Date.now()),
-      employee_id: String(this.form.employee_id),
-      name: this.form.name,
-      email: this.form.email,
-      role: finalRole,
-      department: this.form.department,
-      phone_number: this.form.phone || '-',
-      average_scans_per_day: this.scanApplicable(finalRole)
-        ? (this.form.scanCount !== '' ? Number(this.form.scanCount) : null)
-        : null
-    };
-    if (this.editing) {
-      this.users = this.users.map(u =>
-        String(u.id) === String(this.editing!.id) ? { ...u, ...newUser } : u
-      );
-    } else {
-      this.users = [...this.users, newUser];
+  async saveUser(): Promise<void> {
+    if (!this.form.name.trim()) { 
+      alert('Please enter a name.'); 
+      return; 
     }
-    this.showModal = false;
+    
+    const finalRole = this.form.role === 'Others' ? this.form.customRole : this.form.role;
+    
+    if (this.editing) {
+      // Edit mode: Call backend API
+      this.saving = true;
+      this.error = '';
+      
+      try {
+        const updates: Partial<User> = {
+          name: this.form.name.trim(),
+          email: this.form.email.trim(),
+          role: finalRole,
+          department: this.form.department,
+          phone_number: this.form.phone || '-',
+          average_scans_per_day: this.scanApplicable(finalRole)
+            ? (this.form.scanCount !== '' ? Number(this.form.scanCount) : null)
+            : null
+        };
+        
+        await this.svc.updateUser(Number(this.editing.id), updates);
+        
+        // Refresh table from backend
+        await this.loadUsers();
+        
+        this.showModal = false;
+        this.editing = null;
+      } catch (e: any) {
+        this.error = e?.message || 'Failed to update user.';
+        alert(this.error);
+      } finally {
+        this.saving = false;
+        this.cdr.detectChanges();
+      }
+    } else {
+      // Create mode: Keep existing behavior (local only for now)
+      const newUser: User = {
+        id: String(Date.now()),
+        employee_id: String(this.form.employee_id),
+        name: this.form.name,
+        email: this.form.email,
+        role: finalRole,
+        department: this.form.department,
+        phone_number: this.form.phone || '-',
+        average_scans_per_day: this.scanApplicable(finalRole)
+          ? (this.form.scanCount !== '' ? Number(this.form.scanCount) : null)
+          : null
+      };
+      this.users = [...this.users, newUser];
+      this.showModal = false;
+    }
   }
 
-  confirmDelete(): void {
-    if (this.deletingId) {
-      this.users = this.users.filter(u => String(u.id) !== String(this.deletingId));
+  async confirmDelete(): Promise<void> {
+    if (!this.deletingId) return;
+    
+    this.deleting = true;
+    this.error = '';
+    
+    try {
+      await this.svc.deleteUser(Number(this.deletingId));
+      
+      // Refresh table from backend
+      await this.loadUsers();
+      
       this.deletingId = null;
+    } catch (e: any) {
+      this.error = e?.message || 'Failed to delete user.';
+      alert(this.error);
+    } finally {
+      this.deleting = false;
+      this.cdr.detectChanges();
     }
   }
 

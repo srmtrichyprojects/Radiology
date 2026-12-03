@@ -1,6 +1,7 @@
 using Radiology.Application.Common;
 using Radiology.Application.DTOs;
 using Radiology.Domain.Entities;
+using System.Security.Claims;
 
 namespace Radiology.Application.Interfaces;
 
@@ -75,14 +76,27 @@ public interface IResourceService
     Task<ApiResponse<MachineLockRequestDto>> CreateMachineLockRequestAsync(CreateMachineLockRequestDto dto);
     Task<ApiResponse<bool>> ApproveMachineLockRequestAsync(string requestId, string adminName);
     Task<ApiResponse<bool>> RejectMachineLockRequestAsync(string requestId, string adminName, string? remarks);
+    
+    // Machine Staff Assignment methods
+    Task<ApiResponse<bool>> AssignStaffToMachineAsync(string machineId, AssignStaffToMachineDto dto);
+    Task<ApiResponse<MachineStaffDto>> GetMachineStaffAssignmentsAsync(string machineId);
+    Task<ApiResponse<bool>> RemoveStaffAssignmentAsync(string machineId, string role);
 }
 
 public interface IConsultationService
 {
+    // Legacy methods (keep for backward compatibility)
     Task<ApiResponse<List<ConsultationRequestDto>>> GetRequestsForDoctorAsync(string doctorId);
     Task<ApiResponse<ConsultationRequestDto>> SendRequestAsync(ConsultationRequestDto dto);
     Task<ApiResponse<bool>> UpdateStatusAsync(string requestId, string status);
     Task<ApiResponse<bool>> ReassignDoctorAsync(string requestId, string newDoctorId, string newDoctorName);
+    
+    // Phase 2 methods
+    Task<ApiResponse<DutyCoverStaffResponseDto>> GetDutyCoverStaffAsync(string category, int excludeUserId);
+    Task<ApiResponse<string>> SendExpertDiscussionRequestAsync(SendDiscussionRequestDto dto);
+    Task<ApiResponse<DiscussionTimingDto>> StartDiscussionAsync(string requestId, ClaimsPrincipal currentUser);
+    Task<ApiResponse<DiscussionTimingDto>> EndDiscussionAsync(string requestId, ClaimsPrincipal currentUser);
+    Task<ApiResponse<ActiveDiscussionResponseDto>> GetActiveDiscussionAsync(ClaimsPrincipal currentUser);
 }
 
 public interface IStatisticsService

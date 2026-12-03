@@ -1,5 +1,5 @@
 <div class="qf-container">
-  <!-- Top Filter Row: Room, Status, Priority + Transfer Patient Button -->
+  <!-- Top Filter Row: Room, Status, Priority, Search + Transfer Patient Button -->
   <div class="qf-bar">
     <div class="qf-left">
       <!-- Filter 1: Room -->
@@ -47,6 +47,19 @@
           }
         </select>
       </div>
+
+      <!-- Filter 4: Search -->
+      <div class="qf-group">
+        <label for="qf-search" class="qf-label">Search</label>
+        <input
+          id="qf-search"
+          type="text"
+          class="qf-input"
+          placeholder="Patient or token"
+          [ngModel]="searchQuery"
+          (ngModelChange)="onSearch($event)"
+        />
+      </div>
     </div>
 
     <!-- Transfer Patient Button -->
@@ -61,20 +74,5 @@
       </svg>
       <span>Transfer Patient{{ selectedCount > 0 ? ' (' + selectedCount + ')' : '' }}</span>
     </button>
-  </div>
-
-  <!-- Bottom Filter Row: Search -->
-  <div class="qf-search-row">
-    <div class="qf-group">
-      <label for="qf-search" class="qf-label">Search</label>
-      <input
-        id="qf-search"
-        type="text"
-        class="qf-input"
-        placeholder="Patient or token"
-        [ngModel]="searchQuery"
-        (ngModelChange)="onSearch($event)"
-      />
-    </div>
   </div>
 </div>

@@ -94,6 +94,7 @@ public class MachinesController : ControllerBase
         return Ok(result);
     }
 
+    [AllowAnonymous]
     [HttpPost("set-lock")]
     public async Task<ActionResult<ApiResponse<bool>>> SetLock([FromQuery] string machineId, [FromBody] SetMachineLockDto dto)
     {
@@ -133,6 +134,50 @@ public class MachinesController : ControllerBase
     {
         var result = await _resourceService.RejectMachineLockRequestAsync(id, adminName ?? "Admin", dto?.Remarks);
         if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Assign staff to a machine (all 5 roles: Radiologist, Nurse, Technician, PGStudent, Intern)
+    /// POST /api/machines/{machineId}/assign-staff
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("{machineId}/assign-staff")]
+    public async Task<ActionResult<ApiResponse<bool>>> AssignStaff(
+        string machineId,
+        [FromBody] AssignStaffToMachineDto dto)
+    {
+        dto.MachineId = machineId; // Ensure consistency
+        var result = await _resourceService.AssignStaffToMachineAsync(machineId, dto);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Get staff assignments for a machine
+    /// GET /api/machines/{machineId}/staff-assignments
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("{machineId}/staff-assignments")]
+    public async Task<ActionResult<ApiResponse<MachineStaffDto>>> GetStaffAssignments(string machineId)
+    {
+        var result = await _resourceService.GetMachineStaffAssignmentsAsync(machineId);
+        if (!result.Success) return NotFound(result);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Remove a staff assignment by role
+    /// DELETE /api/machines/{machineId}/staff-assignments/{role}
+    /// </summary>
+    [AllowAnonymous]
+    [HttpDelete("{machineId}/staff-assignments/{role}")]
+    public async Task<ActionResult<ApiResponse<bool>>> RemoveStaffAssignment(
+        string machineId,
+        string role)
+    {
+        var result = await _resourceService.RemoveStaffAssignmentAsync(machineId, role);
+        if (!result.Success) return NotFound(result);
         return Ok(result);
     }
 }

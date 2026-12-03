@@ -27,4 +27,9 @@ public class User
     public ICollection<WorkLog> WorkLogs { get; set; } = new List<WorkLog>();
     public ICollection<BreakLog> BreakLogs { get; set; } = new List<BreakLog>();
     public ICollection<Notification> Notifications { get; set; } = new List<Notification>();
+    
+    /// <summary>
+    /// Machine staff assignments where this user is assigned
+    /// </summary>
+    public ICollection<MachineStaffAssignment> MachineAssignments { get; set; } = new List<MachineStaffAssignment>();
 }

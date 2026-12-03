@@ -222,11 +222,33 @@ public class TokenService : ITokenService
 
         if (!string.IsNullOrWhiteSpace(date))
         {
-            query = query.Where(t => t.SequenceDate == date);
+            // Filter by ScheduledDate if provided
+            if (DateTime.TryParse(date, out var parsedDate))
+            {
+                var dateOnly = parsedDate.Date;
+                query = query.Where(t => t.ScheduledDate.HasValue && t.ScheduledDate.Value.Date == dateOnly);
+            }
+            else
+            {
+                // Fallback to SequenceDate format "yyyy-MM-dd"
+                query = query.Where(t => t.SequenceDate == date);
+            }
         }
 
-        var tokens = await query.OrderByDescending(t => t.CreatedAt).ToListAsync();
-        return ApiResponse<List<TokenDto>>.Ok(tokens.Select(MapToDto).ToList());
+        var tokens = await query.OrderBy(t => t.ScheduledDate ?? t.CreatedAt).ToListAsync();
+        
+        // Load protocols for each token
+        var protocolIds = tokens.Where(t => !string.IsNullOrEmpty(t.ProtocolId)).Select(t => t.ProtocolId).Distinct().ToList();
+        var protocols = await _db.ScanProtocols.Where(p => protocolIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p);
+        
+        var dtos = tokens.Select(t => {
+            var protocol = !string.IsNullOrEmpty(t.ProtocolId) && protocols.ContainsKey(t.ProtocolId) 
+                ? protocols[t.ProtocolId] 
+                : null;
+            return MapToDto(t, protocol);
+        }).ToList();
+        
+        return ApiResponse<List<TokenDto>>.Ok(dtos);
     }
 
     public async Task<ApiResponse<TokenDto>> CheckInScheduledTokenAsync(string tokenId)

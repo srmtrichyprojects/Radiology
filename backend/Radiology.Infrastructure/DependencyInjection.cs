@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Radiology.Application.DTOs;
 using Radiology.Application.Interfaces;
 using Radiology.Infrastructure.Data;
 using Radiology.Infrastructure.Services;
@@ -18,6 +19,20 @@ public static class DependencyInjection
         services.AddDbContext<RadiologyDbContext>(options =>
             options.UseNpgsql(connectionString));
 
+        // Configure EmailSettings from appsettings.json - manual approach for .NET 10 compatibility
+        var emailSection = configuration.GetSection("EmailSettings");
+        var emailSettings = new EmailSettings
+        {
+            SmtpHost = emailSection[nameof(EmailSettings.SmtpHost)] ?? "",
+            SmtpPort = int.TryParse(emailSection[nameof(EmailSettings.SmtpPort)], out var port) ? port : 587,
+            EnableSsl = bool.TryParse(emailSection[nameof(EmailSettings.EnableSsl)], out var ssl) && ssl,
+            SenderEmail = emailSection[nameof(EmailSettings.SenderEmail)] ?? "",
+            SenderName = emailSection[nameof(EmailSettings.SenderName)] ?? "",
+            Username = emailSection[nameof(EmailSettings.Username)] ?? "",
+            Password = emailSection[nameof(EmailSettings.Password)] ?? ""
+        };
+        services.AddSingleton(Microsoft.Extensions.Options.Options.Create(emailSettings));
+        
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
@@ -29,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IStatisticsService, StatisticsService>();
         services.AddScoped<IWorkLogService, WorkLogService>();
         services.AddScoped<IPatientPortalService, PatientPortalService>();
+        services.AddScoped<IEmailService, EmailService>();
 
         return services;
     }

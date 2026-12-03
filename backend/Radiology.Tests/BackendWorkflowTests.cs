@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Radiology.Application.DTOs;
 using Radiology.Application.Interfaces;
 using Radiology.Domain.Entities;
@@ -224,7 +225,7 @@ public class BackendWorkflowTests
     public async Task Consultation_SendAcceptComplete_WorksCorrectly()
     {
         using var db = CreateInMemoryDbContext();
-        var consultService = new ConsultationService(db);
+        var consultService = new ConsultationService(db, NullLogger<ConsultationService>.Instance);
 
         // Send request
         var sendResult = await consultService.SendRequestAsync(new ConsultationRequestDto

@@ -58,13 +58,24 @@ export class ResourcesTabComponent implements OnInit {
   assignData: any = null;
   assignForm = {
     radiologistId: '',
+    nurseId: '',
     technicianId: '',
-    pgStudent: '',
-    intern: '',
+    pgStudentId: '',
+    internId: '',
     notes: ''
   };
   isSavingAssign: boolean = false;
   assignError: string | null = null;
+
+  // Autocomplete state for PG Student
+  pgStudentInput: string = '';
+  showPGSuggestions: boolean = false;
+  filteredPGStudents: any[] = [];
+
+  // Autocomplete state for Intern
+  internInput: string = '';
+  showInternSuggestions: boolean = false;
+  filteredInterns: any[] = [];
 
   // Lock Modal
   lockingItem: any = null;
@@ -152,8 +163,20 @@ export class ResourcesTabComponent implements OnInit {
     return this.staffList.filter((s) => s.role === 'Radiologist' || s.role === 'HOD');
   }
 
+  get nurses(): any[] {
+    return this.staffList.filter((s) => s.role === 'Nurse');
+  }
+
   get technicians(): any[] {
     return this.staffList.filter((s) => s.role === 'Technician');
+  }
+
+  get pgStudents(): any[] {
+    return this.staffList.filter((s) => s.role === 'PGStudent');
+  }
+
+  get interns(): any[] {
+    return this.staffList.filter((s) => s.role === 'Intern');
   }
 
   getRoom(roomId: string): any {
@@ -299,13 +322,40 @@ export class ResourcesTabComponent implements OnInit {
     const room = this.getRoom(machine.room);
     const roomId = room?.id || machine.room;
     const current = this.getRoomAssignment(roomId);
+    
+    // Initialize form with current assignments
     this.assignForm = {
       radiologistId: current?.radiologist_id ? String(current.radiologist_id) : '',
+      nurseId: '',
       technicianId: current?.technician_id ? String(current.technician_id) : '',
-      pgStudent: current?.pg_student || '',
-      intern: current?.intern || '',
+      pgStudentId: '',
+      internId: '',
       notes: current?.notes || '',
     };
+
+    // Initialize PG Student autocomplete input
+    if (current?.pg_student) {
+      this.pgStudentInput = current.pg_student;
+      this.assignForm.pgStudentId = '';
+    } else {
+      this.pgStudentInput = '';
+      this.assignForm.pgStudentId = '';
+    }
+
+    // Initialize Intern autocomplete input
+    if (current?.intern) {
+      this.internInput = current.intern;
+      this.assignForm.internId = '';
+    } else {
+      this.internInput = '';
+      this.assignForm.internId = '';
+    }
+
+    // Reset autocomplete states
+    this.showPGSuggestions = false;
+    this.showInternSuggestions = false;
+    this.filteredPGStudents = [];
+    this.filteredInterns = [];
   }
 
   async saveAssignment(): Promise<void> {
@@ -338,6 +388,68 @@ export class ResourcesTabComponent implements OnInit {
     } finally {
       this.isSavingAssign = false;
     }
+  }
+
+  // --- PG Student Autocomplete Methods ---
+  onPGStudentFocus(): void {
+    this.filteredPGStudents = this.pgStudents;
+    this.showPGSuggestions = this.filteredPGStudents.length > 0;
+  }
+
+  onPGStudentInput(): void {
+    const query = this.pgStudentInput.toLowerCase().trim();
+    if (query === '') {
+      this.filteredPGStudents = this.pgStudents;
+    } else {
+      this.filteredPGStudents = this.pgStudents.filter(s => 
+        s.name.toLowerCase().includes(query)
+      );
+    }
+    this.showPGSuggestions = this.filteredPGStudents.length > 0;
+  }
+
+  onPGStudentBlur(): void {
+    // Delay to allow click event on suggestion to fire
+    setTimeout(() => {
+      this.showPGSuggestions = false;
+    }, 200);
+  }
+
+  selectPGStudent(student: any): void {
+    this.pgStudentInput = student.name;
+    this.assignForm.pgStudentId = String(student.id);
+    this.showPGSuggestions = false;
+  }
+
+  // --- Intern Autocomplete Methods ---
+  onInternFocus(): void {
+    this.filteredInterns = this.interns;
+    this.showInternSuggestions = this.filteredInterns.length > 0;
+  }
+
+  onInternInput(): void {
+    const query = this.internInput.toLowerCase().trim();
+    if (query === '') {
+      this.filteredInterns = this.interns;
+    } else {
+      this.filteredInterns = this.interns.filter(s => 
+        s.name.toLowerCase().includes(query)
+      );
+    }
+    this.showInternSuggestions = this.filteredInterns.length > 0;
+  }
+
+  onInternBlur(): void {
+    // Delay to allow click event on suggestion to fire
+    setTimeout(() => {
+      this.showInternSuggestions = false;
+    }, 200);
+  }
+
+  selectIntern(intern: any): void {
+    this.internInput = intern.name;
+    this.assignForm.internId = String(intern.id);
+    this.showInternSuggestions = false;
   }
 
   // --- Lock / Unlock ---

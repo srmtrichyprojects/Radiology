@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 
-import { LandingComponent } from './features/landing/landing.component';
 import { LoginComponent } from './features/auth/login/login.component';
 import { ForgotPasswordComponent } from './features/auth/forgot-password/forgot-password.component';
 import { OtpVerificationComponent } from './features/auth/otp-verification/otp-verification.component';
@@ -22,8 +21,8 @@ import { RadiologyDashboardComponent } from './features/radiology-dashboard/radi
 import { ADMIN_MODULE_ROUTES } from './features/admin-module/admin-module.routes';
 
 export const routes: Routes = [
-  // Public landing page shown before staff authentication
-  { path: '', component: LandingComponent, pathMatch: 'full' },
+  // Redirect root to Staff Login page
+  { path: '', redirectTo: '/login', pathMatch: 'full' },
 
   // Public Auth Routes
   { path: 'login', component: LoginComponent },

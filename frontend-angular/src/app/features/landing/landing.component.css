@@ -19,7 +19,7 @@
   overflow-y: auto;
   color: var(--landing-white);
   background:
-    radial-gradient(ellipse at 80% 50%, rgba(14, 165, 233, 0.18) 0%, transparent 48%),
+    radial-gradient(ellipse at 80% 50%, rgba(11, 144, 106, 0.18) 0%, transparent 48%),
     radial-gradient(ellipse at 20% 50%, rgba(37, 99, 235, 0.15) 0%, transparent 45%),
     linear-gradient(112deg, #091a3e 0%, #0c2347 52%, #061530 100%);
 }

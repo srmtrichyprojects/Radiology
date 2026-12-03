@@ -1,4 +1,7 @@
-import { describe, it, expect } from 'vitest';
+/// <reference types="jasmine" />
+// Angular/Jasmine test file - Testing OPD workflow and queue control logic
+// Uses Jasmine testing framework (describe, it, expect are globally available)
+
 import { getNavItems, getPermissions, isAuthorized, ROLES, OPD_SUBITEMS } from './config/role.config';
 import {
   calculateRoomWaitTimes,
@@ -236,10 +239,10 @@ describe('OPD Scheduled Bookings & Queue Priority Workflow (Angular)', () => {
       expect(normalWaitMap.get('tok-waiting')?.waitMinutes).toBe(20);
       expect(normalWaitMap.get('tok-waiting')?.wait).toBe('~20 min');
 
-      // With 10-min Bio Break delay: 20 min + 10 min = 30 min
+      // With 15-min Bio Break delay: 20 min + 15 min = 35 min
       const breakWaitMap = calculateRoomWaitTimes(tokens, baseTime, DEFAULT_TURNOVER_MINUTES, BIO_BREAK_DURATION_MINUTES);
-      expect(breakWaitMap.get('tok-waiting')?.waitMinutes).toBe(30);
-      expect(breakWaitMap.get('tok-waiting')?.wait).toBe('~30 min');
+      expect(breakWaitMap.get('tok-waiting')?.waitMinutes).toBe(35);
+      expect(breakWaitMap.get('tok-waiting')?.wait).toBe('~35 min');
     });
 
     it('Applies the delay only to the room on break, leaving other rooms unaffected', () => {
@@ -285,9 +288,9 @@ describe('OPD Scheduled Bookings & Queue Priority Workflow (Angular)', () => {
 
       const queueWaitMap = calculateQueueWaitTimes(allTokens, baseTime, DEFAULT_TURNOVER_MINUTES, roomBreakMap);
 
-      // X-Ray waiting patient has 30 min wait (20 + 10)
-      expect(queueWaitMap.get('tok-xray-wait')?.waitMinutes).toBe(30);
-      expect(queueWaitMap.get('tok-xray-wait')?.wait).toBe('~30 min');
+      // X-Ray waiting patient has 35 min wait (20 + 15)
+      expect(queueWaitMap.get('tok-xray-wait')?.waitMinutes).toBe(35);
+      expect(queueWaitMap.get('tok-xray-wait')?.wait).toBe('~35 min');
 
       // CT Scan waiting patient is unaffected and has 20 min wait
       expect(queueWaitMap.get('tok-ct-wait')?.waitMinutes).toBe(20);
@@ -307,16 +310,17 @@ describe('OPD Scheduled Bookings & Queue Priority Workflow (Angular)', () => {
         },
       ];
 
-      // First run
-      const res1 = calculateRoomWaitTimes(tokens, baseTime, DEFAULT_TURNOVER_MINUTES, 10);
+      // First run with 15-min break delay
+      const res1 = calculateRoomWaitTimes(tokens, baseTime, DEFAULT_TURNOVER_MINUTES, BIO_BREAK_DURATION_MINUTES);
       // Second run (simulating component re-render / timer tick)
-      const res2 = calculateRoomWaitTimes(tokens, baseTime, DEFAULT_TURNOVER_MINUTES, 10);
+      const res2 = calculateRoomWaitTimes(tokens, baseTime, DEFAULT_TURNOVER_MINUTES, BIO_BREAK_DURATION_MINUTES);
       // Third run (simulating page reload)
-      const res3 = calculateRoomWaitTimes(tokens, baseTime, DEFAULT_TURNOVER_MINUTES, 10);
+      const res3 = calculateRoomWaitTimes(tokens, baseTime, DEFAULT_TURNOVER_MINUTES, BIO_BREAK_DURATION_MINUTES);
 
-      expect(res1.get('tok-wait-1')?.waitMinutes).toBe(15); // 10 break + 5 turnover
-      expect(res2.get('tok-wait-1')?.waitMinutes).toBe(15);
-      expect(res3.get('tok-wait-1')?.waitMinutes).toBe(15);
+      // All three runs should return the same result: 15 break + 5 turnover = 20 min total wait
+      expect(res1.get('tok-wait-1')?.waitMinutes).toBe(20);
+      expect(res2.get('tok-wait-1')?.waitMinutes).toBe(20);
+      expect(res3.get('tok-wait-1')?.waitMinutes).toBe(20);
     });
   });
 });

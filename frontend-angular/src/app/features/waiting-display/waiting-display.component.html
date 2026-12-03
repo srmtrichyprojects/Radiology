@@ -6,10 +6,9 @@
       (enterFullScreen)="enterFullScreen()"
     ></app-display-header>
 
-    <!-- Room Selection Tabs: 2-Row Exact Image 1 Match -->
+    <!-- Room Selection Tabs: Single Horizontal Row -->
     <div class="wd-room-tabs">
-      <!-- Row 1: Auto rotate + 4 rooms (5 buttons total) -->
-      <div class="wd-tabs-row wd-tabs-row--top">
+      <div class="wd-tabs-row">
         <button
           type="button"
           class="wd-tab-btn"
@@ -19,34 +18,20 @@
           Auto rotate
         </button>
 
-        @for (room of topRooms; track room.id; let i = $index) {
+        @for (room of displayRooms; track room.id; let i = $index) {
           <button
             type="button"
             class="wd-tab-btn"
-            [class.wd-tab-active]="activeRoomIndex === i"
+            [class.wd-tab-active]="!isAutoRotate && activeRoomIndex === i"
             (click)="selectRoom(i)"
           >
             {{ room.tabLabel }}
           </button>
         }
       </div>
-
-      <!-- Row 2: X-Ray Room 1 (centered) -->
-      <div class="wd-tabs-row wd-tabs-row--bottom">
-        @if (bottomRoom) {
-          <button
-            type="button"
-            class="wd-tab-btn"
-            [class.wd-tab-active]="activeRoomIndex === 4"
-            (click)="selectRoom(4)"
-          >
-            {{ bottomRoom.tabLabel }}
-          </button>
-        }
-      </div>
     </div>
 
-    <!-- Main Body: Announcement Panel ONLY (Extra next patient token card REMOVED) -->
+    <!-- Main Body: Announcement Panel + Next 5 Patients Waiting Card -->
     <main class="waiting-display-body">
       <div class="wd-room-viewport wd-fade-enter" [attr.data-key]="transitionKey">
         <app-room-announcement
@@ -54,6 +39,43 @@
           [activeToken]="activeToken"
           [isWaitingOnly]="isWaitingOnly"
         ></app-room-announcement>
+
+        <!-- Next 5 Patients Waiting Card -->
+        <div class="wd-next-patients-card">
+          <div class="wd-card-header">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <h2 class="wd-card-title">Next 5 Patients Waiting – {{ currentRoom.tabLabel }}</h2>
+          </div>
+
+          <div class="wd-patients-table">
+            <div class="wd-table-header">
+              <div class="wd-th wd-th-name">Patient Name</div>
+              <div class="wd-th wd-th-token">Token</div>
+              <div class="wd-th wd-th-protocol">Protocol</div>
+            </div>
+
+            @if (nextFiveWaitingPatients.length === 0) {
+              <div class="wd-empty-state">
+                <p>No patients currently waiting</p>
+              </div>
+            } @else {
+              @for (patient of nextFiveWaitingPatients; track patient.id) {
+                <div class="wd-table-row">
+                  <div class="wd-td wd-td-name">{{ patient.patientName }}</div>
+                  <div class="wd-td wd-td-token">
+                    <span class="wd-token-badge">{{ patient.tokenNumber }}</span>
+                  </div>
+                  <div class="wd-td wd-td-protocol">{{ patient.protocol }}</div>
+                </div>
+              }
+            }
+          </div>
+        </div>
       </div>
     </main>
 

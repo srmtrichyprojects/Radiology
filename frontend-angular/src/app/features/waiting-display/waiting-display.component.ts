@@ -53,7 +53,7 @@ export const DISPLAY_ROOMS: DisplayRoomConfig[] = [
   }
 ];
 
-const AUTO_ROTATE_INTERVAL_MS = 5000;
+const AUTO_ROTATE_INTERVAL_MS = 30000; // 30 seconds per room
 const POLLING_INTERVAL_MS = 10000;
 
 @Component({
@@ -70,14 +70,6 @@ const POLLING_INTERVAL_MS = 10000;
 })
 export class WaitingDisplayComponent implements OnInit, OnDestroy {
   readonly displayRooms: DisplayRoomConfig[] = DISPLAY_ROOMS;
-
-  get topRooms(): DisplayRoomConfig[] {
-    return this.displayRooms.slice(0, 4);
-  }
-
-  get bottomRoom(): DisplayRoomConfig {
-    return this.displayRooms[4];
-  }
 
   tokens: any[] = [];
   rooms: any[] = [];
@@ -268,7 +260,11 @@ export class WaitingDisplayComponent implements OnInit, OnDestroy {
             time_started,
             estimated_duration,
             created_at,
-            queue_entered_at
+            queue_entered_at,
+            patients (
+              name,
+              uhid
+            )
           `)
           .eq('sequence_date', todayDate)
           .in('status', ['waiting', 'called', 'active'])
@@ -411,6 +407,56 @@ export class WaitingDisplayComponent implements OnInit, OnDestroy {
       return {
         ...t,
         wait: waitInfo?.wait || '',
+      };
+    });
+  }
+
+  get nextFiveWaitingPatients(): any[] {
+    return this.sortedWaitingTokens.slice(0, 5).map((t) => {
+      // Extract patient name from various possible sources
+      let patientName = 'Unknown Patient';
+      if (t.patients) {
+        // Supabase nested relation
+        if (Array.isArray(t.patients) && t.patients.length > 0) {
+          patientName = t.patients[0].name || patientName;
+        } else if (t.patients.name) {
+          patientName = t.patients.name;
+        }
+      } else if (t.patient_name) {
+        patientName = t.patient_name;
+      } else if (t.patientName) {
+        patientName = t.patientName;
+      }
+
+      // Extract token number
+      const tokenNumber = t.token_number || t.tokenNumber || 'N/A';
+      
+      // Extract protocol - try to get a readable protocol name
+      let protocol = 'General Scan';
+      if (t.protocol_id) {
+        // Map protocol IDs to readable names based on common patterns
+        const protocolId = t.protocol_id.toLowerCase();
+        if (protocolId.includes('brain')) protocol = 'Brain Scan';
+        else if (protocolId.includes('spine')) protocol = 'Spine Scan';
+        else if (protocolId.includes('knee')) protocol = 'Knee Scan';
+        else if (protocolId.includes('abdomen')) protocol = 'Abdomen Scan';
+        else if (protocolId.includes('pelvis')) protocol = 'Pelvis Scan';
+        else if (protocolId.includes('chest')) protocol = 'Chest Scan';
+        else if (protocolId.includes('mri')) protocol = 'MRI Scan';
+        else if (protocolId.includes('ct')) protocol = 'CT Scan';
+        else if (protocolId.includes('xray') || protocolId.includes('x-ray')) protocol = 'X-Ray';
+        else if (protocolId.includes('ultrasound') || protocolId.includes('usg')) protocol = 'Ultrasound';
+        else if (protocolId.includes('mammo')) protocol = 'Mammography';
+        else protocol = t.protocol_id;
+      } else if (t.protocolId) {
+        protocol = t.protocolId;
+      }
+      
+      return {
+        id: t.id,
+        patientName,
+        tokenNumber,
+        protocol
       };
     });
   }

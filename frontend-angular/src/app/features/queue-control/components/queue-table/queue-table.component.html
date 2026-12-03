@@ -87,20 +87,19 @@
               }
             </span>
           </th>
-          <th class="qt-th qt-th-manual">MANUAL ORDER</th>
         </tr>
       </thead>
 
       <tbody>
         @if (loading) {
           <tr>
-            <td colspan="9" class="qt-empty">
+            <td colspan="8" class="qt-empty">
               Loading live queue...
             </td>
           </tr>
         } @else if (sortedRows.length === 0) {
           <tr>
-            <td colspan="9" class="qt-empty">
+            <td colspan="8" class="qt-empty">
               No patients found.
             </td>
           </tr>
@@ -168,34 +167,6 @@
                 <span class="qt-status-badge" [ngClass]="getStatusClass(row.queue)">
                   {{ row.statusDisplay }}
                 </span>
-              </td>
-              <td class="qt-td qt-td-manual">
-                <div class="qt-move-controls">
-                  <button
-                    type="button"
-                    class="qt-move-btn"
-                    [disabled]="!canMoveUp(row, $index)"
-                    (click)="onMoveUp(row)"
-                    title="Move up within room and priority"
-                    aria-label="Move up"
-                  >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="18 15 12 9 6 15"/>
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    class="qt-move-btn"
-                    [disabled]="!canMoveDown(row, $index)"
-                    (click)="onMoveDown(row)"
-                    title="Move down within room and priority"
-                    aria-label="Move down"
-                  >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="6 9 12 15 18 9"/>
-                    </svg>
-                  </button>
-                </div>
               </td>
             </tr>
           }

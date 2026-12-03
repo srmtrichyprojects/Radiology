@@ -38,8 +38,6 @@ export class QueueTableComponent {
 
   @Output() selectIds = new EventEmitter<any[]>();
   @Output() openChangePriority = new EventEmitter<QueueRow>();
-  @Output() moveUp = new EventEmitter<QueueRow>();
-  @Output() moveDown = new EventEmitter<QueueRow>();
 
   sortConfig: { key: string | null; direction: 'asc' | 'desc' } = { key: null, direction: 'asc' };
 
@@ -123,43 +121,5 @@ export class QueueTableComponent {
 
   onPriorityEdit(row: QueueRow) {
     this.openChangePriority.emit(row);
-  }
-
-  canMoveUp(row: QueueRow, index: number): boolean {
-    const st = (row.status || '').toLowerCase();
-    if (st === 'active' || st === 'called' || st === 'completed' || st === 'no-show') {
-      return false;
-    }
-    if (index <= 0) return false;
-    const prev = this.sortedRows[index - 1];
-    const prevSt = (prev.status || '').toLowerCase();
-    return (
-      prev.roomId === row.roomId &&
-      prev.priority === row.priority &&
-      (prevSt === 'waiting' || prevSt === 'pending')
-    );
-  }
-
-  canMoveDown(row: QueueRow, index: number): boolean {
-    const st = (row.status || '').toLowerCase();
-    if (st === 'active' || st === 'called' || st === 'completed' || st === 'no-show') {
-      return false;
-    }
-    if (index >= this.sortedRows.length - 1) return false;
-    const next = this.sortedRows[index + 1];
-    const nextSt = (next.status || '').toLowerCase();
-    return (
-      next.roomId === row.roomId &&
-      next.priority === row.priority &&
-      (nextSt === 'waiting' || nextSt === 'pending')
-    );
-  }
-
-  onMoveUp(row: QueueRow) {
-    this.moveUp.emit(row);
-  }
-
-  onMoveDown(row: QueueRow) {
-    this.moveDown.emit(row);
   }
 }

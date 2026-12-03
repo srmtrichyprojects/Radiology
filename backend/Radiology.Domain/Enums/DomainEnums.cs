@@ -7,7 +7,10 @@ public enum UserRole
     Receptionist,
     Radiologist,
     Nurse,
-    Technician
+    Technician,
+    PGStudent,
+    UGStudent,
+    Intern
 }
 
 public enum PriorityLevel

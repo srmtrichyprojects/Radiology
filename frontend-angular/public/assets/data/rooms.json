@@ -1,7 +1,7 @@
 [
   {
     "id": "room-usg101",
-    "name": "Ultrasound Room 1",
+    "name": "USG Room 1",
     "modality": "ultrasound",
     "status": "occupied",
     "radiologist": "Dr. Rajesh Kumar"
@@ -29,7 +29,7 @@
   },
   {
     "id": "room-mam501",
-    "name": "Mammography Room 1",
+    "name": "Mammo Room 1",
     "modality": "mammogram",
     "status": "available",
     "radiologist": "Dr. Anand"

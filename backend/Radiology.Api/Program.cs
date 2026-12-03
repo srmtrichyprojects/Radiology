@@ -26,6 +26,7 @@ builder.Services.AddControllers()
 // 2. Add Infrastructure Services (DbContext, Repositories, Services)
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<ScheduledTokenActivationService>();
+builder.Services.AddHostedService<ExpertDiscussionExpirationService>();
 
 // 3. Configure CORS for Angular frontend (desktop, local network/mobile & production)
 
@@ -37,8 +38,10 @@ builder.Services.AddCors(options =>
             // Localhost origins
             "http://localhost:4200",
             "http://127.0.0.1:4200",
-            // Current LAN IP for mobile testing
+            // LAN IPs for mobile/network testing
             "http://172.31.99.203:4200",
+            "http://172.31.99.204:4200",
+            "http://192.168.0.9:4200",
             // Production origins
             "https://radiology-management-system-delta.vercel.app",
             "https://radiology-nu.vercel.app"

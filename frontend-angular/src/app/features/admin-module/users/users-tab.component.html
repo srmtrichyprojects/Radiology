@@ -27,6 +27,7 @@
             <th class="um-th">DEPARTMENT</th>
             <th class="um-th">PHONE NUMBER</th>
             <th class="um-th">LOGIN ACCESS</th>
+            <th class="um-th" style="text-align: right;">ACTIONS</th>
           </tr>
         </thead>
         <tbody>
@@ -44,7 +45,7 @@
             <!-- Role badge -->
             <td class="um-td">
               <span class="um-role-badge" [ngClass]="roleClass(u.role)">
-                <span class="um-role-dot"></span>{{ u.role }}
+                <span class="um-role-dot"></span>{{ roleDisplayName(u.role) }}
               </span>
             </td>
 
@@ -67,6 +68,12 @@
             <!-- Login Access -->
             <td class="um-td">
               <span class="um-login-ready">Ready</span>
+            </td>
+
+            <!-- Actions -->
+            <td class="um-td um-td-actions">
+              <span class="um-action-link um-action-link--edit" (click)="openEdit(u)" [class.disabled]="saving || deleting">Edit</span>
+              <span class="um-action-link um-action-link--delete" (click)="deletingId = u.id" [class.disabled]="saving || deleting">Delete</span>
             </td>
 
           </tr>
@@ -105,8 +112,8 @@
       </div>
       <div class="um-form-group">
         <label class="um-form-label">Role</label>
-        <select class="um-form-select" [(ngModel)]="form.role">
-          <option *ngFor="let r of roles" [value]="r">{{ r }}</option>
+        <select class="um-form-select" [(ngModel)]="form.role" (ngModelChange)="onRoleChange()">
+          <option *ngFor="let r of roles" [value]="r">{{ roleDisplayName(r) }}</option>
         </select>
       </div>
       <div class="um-form-group" *ngIf="form.role === 'Others'">
@@ -115,7 +122,7 @@
       </div>
       <div class="um-form-group">
         <label class="um-form-label">Department</label>
-        <input class="um-form-input" [(ngModel)]="form.department" placeholder="Department"/>
+        <input class="um-form-input" [(ngModel)]="form.department" placeholder="Department" readonly style="background-color: #f3f4f6; cursor: not-allowed;"/>
       </div>
       <div class="um-form-group">
         <label class="um-form-label">Phone</label>

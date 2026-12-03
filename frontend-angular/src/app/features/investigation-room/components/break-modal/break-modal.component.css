@@ -332,3 +332,135 @@
 .break-btn--end:hover {
   filter: brightness(1.1);
 }
+
+/* Read-only field style */
+.break-read-only-field {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 13px;
+  padding: 9px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  color: #1e293b;
+  background: #f8fafc;
+}
+
+/* Error message style */
+.break-sub-note--error {
+  color: #dc2626 !important;
+  font-weight: 600;
+}
+
+/* Confirmation Dialog Overlay */
+.break-confirmation-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 16px;
+}
+
+.break-confirmation-card {
+  background: var(--white, #ffffff);
+  border-radius: var(--radius-lg, 14px);
+  box-shadow: 0 25px 30px -5px rgba(0, 0, 0, 0.25), 0 15px 15px -5px rgba(0, 0, 0, 0.08);
+  width: 100%;
+  max-width: 520px;
+  overflow: hidden;
+  animation: confirmPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid #e2e8f0;
+}
+
+@keyframes confirmPop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.break-confirmation-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background: linear-gradient(to bottom, #f8fafc, #ffffff);
+}
+
+.break-confirmation-title {
+  font-family: var(--font-family, 'Poppins', sans-serif);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--black, #1e293b);
+  margin: 0;
+}
+
+.break-confirmation-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.break-confirmation-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.break-confirmation-row--full {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.break-confirmation-row:last-child {
+  border-bottom: none;
+}
+
+.break-confirmation-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+  min-width: 140px;
+}
+
+.break-confirmation-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: #1e293b;
+  text-align: right;
+  flex: 1;
+}
+
+.break-confirmation-row--full .break-confirmation-value {
+  text-align: left;
+  margin-top: 6px;
+}
+
+.break-confirmation-notes {
+  background: #f8fafc;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.break-confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}

@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { resolveApiUrl } from '../../../core/services/api-url.helper';
 
 export type ResourceStatus = 'Operational' | 'Pending Lock' | 'Locked' | 'Maintenance';
@@ -30,6 +31,8 @@ const DOCTORS = [
   styleUrls: ['./resources.component.scss']
 })
 export class ResourcesComponent implements OnInit {
+
+  private http = inject(HttpClient);
 
   /* ── Dropdown options ───────────────────────────── */
   modalityOptions = ['All Modalities', ...MODALITIES];
@@ -95,16 +98,21 @@ export class ResourcesComponent implements OnInit {
     this.loadResources();
   }
 
+  private getAuthHeaders(): HttpHeaders {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+    let headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+    if (token) {
+      headers = headers.set('Authorization', `Bearer ${token}`);
+    }
+    return headers;
+  }
+
   async loadResources(): Promise<void> {
     try {
       const apiUrl = resolveApiUrl();
-      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`${apiUrl}/machines`, { headers });
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+      const response = await this.http.get<any>(`${apiUrl}/machines`, { headers: this.getAuthHeaders() }).toPromise();
+      
+      if (response && response.success && Array.isArray(response.data) && response.data.length > 0) {
         const roomNameMap: Record<string, string> = {
           'room-ct301': 'CT Scan Room 1',
           'room-mam501': 'Mammography Room 1',
@@ -120,7 +128,7 @@ export class ResourcesComponent implements OnInit {
           'xray': 'X-Ray'
         };
 
-        this.resources = json.data
+        this.resources = response.data
           .filter((m: any) => (m.modality || '').toLowerCase() !== 'doppler' && m.id !== 'MCH-DOP-01')
           .map((m: any, idx: number) => {
             const isPending = m.approvalStatus === 'Pending Approval';
@@ -147,7 +155,7 @@ export class ResourcesComponent implements OnInit {
           });
       }
     } catch (err) {
-      console.warn('Error loading admin resources:', err);
+      console.error('Error loading resources:', err);
     }
   }
 
@@ -228,28 +236,51 @@ export class ResourcesComponent implements OnInit {
   }
 
   /* ── Lock / Unlock ─────────────────────────────── */
+  lockingMachineId: string | null = null;
+
   async toggleLock(r: Resource): Promise<void> {
+    // Prevent multiple simultaneous requests for the same machine
+    if (this.lockingMachineId === r.machineId) {
+      return;
+    }
+
     const newLocked = !r.locked;
-    this.resources = this.resources.map(res => {
-      if (res.id !== r.id) return res;
-      return { ...res, locked: newLocked, status: newLocked ? 'Locked' : 'Operational' };
-    });
+    const action = newLocked ? 'lock' : 'unlock';
+
+    // Set the specific machine as being processed
+    this.lockingMachineId = r.machineId;
 
     try {
       const apiUrl = resolveApiUrl();
-      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const requestUrl = `${apiUrl}/machines/set-lock?machineId=${encodeURIComponent(r.machineId)}`;
+      const requestBody = { 
+        locked: newLocked, 
+        reason: newLocked ? 'Locked by Admin' : '', 
+        requestedBy: 'Admin' 
+      };
 
-      await fetch(`${apiUrl}/machines/set-lock?machineId=${encodeURIComponent(r.machineId)}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ locked: newLocked, reason: newLocked ? 'Locked by Admin' : '', requestedBy: 'Admin' })
-      });
+      const response = await this.http.post<any>(requestUrl, requestBody, { headers: this.getAuthHeaders() }).toPromise();
+
+      if (!response || !response.success) {
+        alert(response?.message || `Failed to ${action} machine.`);
+        return;
+      }
+
+      // Success: Refresh data from backend
       await this.loadResources();
-    } catch (err) {
-      console.warn('Failed to persist lock toggle:', err);
+      
+    } catch (err: any) {
+      console.error('Error toggling machine lock:', err);
+      alert(err.message || `Network error: Failed to ${action} machine.`);
+    } finally {
+      // Always clear the flag, even if an error occurred
+      this.lockingMachineId = null;
     }
+  }
+
+  // Helper method to check if a specific machine is being processed
+  isMachineProcessing(machineId: string): boolean {
+    return this.lockingMachineId !== null && this.lockingMachineId === machineId;
   }
 
   /* ── Helpers ───────────────────────────────────── */

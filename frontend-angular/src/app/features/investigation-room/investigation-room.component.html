@@ -91,6 +91,34 @@
       </div>
     </div>
 
+    <!-- Active Discussion Banner (Phase 2) -->
+    @if (activeDiscussion) {
+      <div class="ir-active-discussion-banner">
+        <div class="discussion-banner-content">
+          <div class="discussion-info">
+            <span class="discussion-role">{{ getRoleDisplayName(activeDiscussion.role) }}</span>
+            <span class="discussion-patient">
+              {{ activeDiscussion.tokenNumber }} • {{ activeDiscussion.patientName }}
+            </span>
+            <span class="discussion-timing">
+              Elapsed: <strong>{{ activeDiscussion.elapsedMinutes }}min</strong> / 
+              Remaining: <strong>{{ activeDiscussion.minutesRemaining }}min</strong>
+            </span>
+          </div>
+          @if (canEndDiscussion()) {
+            <button
+              type="button"
+              class="discussion-end-btn"
+              (click)="endDiscussion()"
+              [disabled]="isEndingDiscussion"
+            >
+              {{ isEndingDiscussion ? 'Ending...' : 'End Discussion' }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+
     <!-- Main Workspace Layout -->
     <div class="ir-content-layout">
       <!-- 1. Primary Central Focus: Current Patient -->
@@ -129,8 +157,8 @@
       [activeToken]="currentToken?.status === 'active' ? currentToken : null"
       [isOnBioBreak]="isOnBioBreak"
       [bioBreakSecondsLeft]="bioBreakSecondsLeft"
-      [expertDiscussionDisabled]="true"
-      [expertDiscussionDisabledReason]="'Expert Discussion is currently disabled.'"
+      
+      
       (close)="showBreakModal = false"
       (toast)="toast($event)"
       (startBioBreak)="handleStartBioBreak()"
@@ -139,3 +167,4 @@
     ></app-break-modal>
   }
 </div>
+

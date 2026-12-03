@@ -1,0 +1,51 @@
+﻿node.exe : npm notice run frontend-angular@0.0.0 build
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\pushp\AppData\Roaming\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm notice run ...lar@0.0.0 build 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+npm notice run ng build
+[33m>[39m Building...
+[32mΓêÜ[39m Building...
+[1mInitial chunk files[22m  [2m | [22m[1mNames[22m                     [2m | [22m [1mRaw size[22m[2m | [22m[1mEstimated transfer size[22m
+[32mmain-VME2BCTS.js[39m     [2m | [22m[2mmain[22m                      [2m | [22m[36m925.02 kB[39m[2m | [22m              [36m187.33 kB[39m
+[32mchunk-URKHWCVX.js[39m    [2m | [22m[2m-[22m                         [2m | [22m[36m236.06 kB[39m[2m | [22m               [36m50.88 kB[39m
+[32mchunk-GDJF45ZW.js[39m    [2m | [22m[2m-[22m                         [2m | [22m[36m182.01 kB[39m[2m | [22m               [36m52.48 kB[39m
+[32mchunk-YY4TTM7L.js[39m    [2m | [22m[2m-[22m                         [2m | [22m[36m109.47 kB[39m[2m | [22m               [36m27.84 kB[39m
+[32mchunk-ZFO2QVZP.js[39m    [2m | [22m[2m-[22m                         [2m | [22m [36m36.75 kB[39m[2m | [22m                [36m7.67 kB[39m
+[32mpolyfills-5CFQRCPP.js[39m[2m | [22m[2mpolyfills[22m                 [2m | [22m [36m34.59 kB[39m[2m | [22m               [36m11.33 kB[39m
+[32mstyles-UCABFHCD.css[39m  [2m | [22m[2mstyles[22m                    [2m | [22m [36m10.51 kB[39m[2m | [22m                [36m1.79 kB[39m
+[32mchunk-FNX3HSBT.js[39m    [2m | [22m[2m-[22m                         [2m | [22m  [36m7.92 kB[39m[2m | [22m                [36m2.67 kB[39m
+[32mchunk-3TF4SMQ6.js[39m    [2m | [22m[2m-[22m                         [2m | [22m  [36m6.28 kB[39m[2m | [22m                [36m1.94 kB[39m
+[32mchunk-V4FNBKAF.js[39m    [2m | [22m[2m-[22m                         [2m | [22m[36m503 bytes[39m[2m | [22m              [36m503 bytes[39m
+
+[1m [22m                    [2m | [22m[1mInitial total[22m             [2m | [22m  [1m1.55 MB[22m[2m | [22m              [1m344.43 kB[22m
+
+[1mLazy chunk files[22m     [2m | [22m[1mNames[22m                     [2m | [22m [1mRaw size[22m[2m | [22m[1mEstimated transfer size[22m
+[32mchunk-IRUISZYS.js[39m    [2m | [22m[2mworklog-component[22m         [2m | [22m [36m25.85 kB[39m[2m | [22m                [36m4.90 kB[39m
+[32mchunk-CTBBULIG.js[39m    [2m | [22m[2mresources-component[22m       [2m | [22m [36m21.46 kB[39m[2m | [22m                [36m4.81 kB[39m
+[32mchunk-SDV5HV6Z.js[39m    [2m | [22m[2moverview-tab-component[22m    [2m | [22m [36m17.17 kB[39m[2m | [22m                [36m4.82 kB[39m
+[32mchunk-H57DP2GL.js[39m    [2m | [22m[2musers-tab-component[22m       [2m | [22m [36m16.77 kB[39m[2m | [22m                [36m4.20 kB[39m
+[32mchunk-STJYOXFA.js[39m    [2m | [22m[2mqueue-control-component[22m   [2m | [22m [36m14.06 kB[39m[2m | [22m                [36m3.60 kB[39m
+[32mchunk-FS55INI5.js[39m    [2m | [22m[2mduration-component[22m        [2m | [22m [36m10.76 kB[39m[2m | [22m                [36m2.68 kB[39m
+[32mchunk-7BA6CHGB.js[39m    [2m | [22m[2mmachines-tab-component[22m    [2m | [22m  [36m9.02 kB[39m[2m | [22m                [36m2.42 kB[39m
+[32mchunk-B6OMQFOB.js[39m    [2m | [22m[2mrooms-tab-component[22m       [2m | [22m  [36m8.79 kB[39m[2m | [22m                [36m2.63 kB[39m
+[32mchunk-D357TXND.js[39m    [2m | [22m[2mstatus-component[22m          [2m | [22m  [36m8.69 kB[39m[2m | [22m                [36m2.37 kB[39m
+[32mchunk-4JAPLX3Z.js[39m    [2m | [22m[2mstatistics-cards-component[22m[2m | [22m  [36m8.39 kB[39m[2m | [22m                [36m2.53 kB[39m
+[32mchunk-JGVEJWAR.js[39m    [2m | [22m[2m-[22m                         [2m | [22m  [36m4.87 kB[39m[2m | [22m                [36m1.23 kB[39m
+[32mchunk-YPHAB4UQ.js[39m    [2m | [22m[2mnotifications-component[22m   [2m | [22m  [36m3.67 kB[39m[2m | [22m                [36m1.33 kB[39m
+
+Application bundle generation complete. [7.703 seconds] - 2026-12-01T14:04:50.999Z
+
+[1m[33m[33mΓû▓ [43;33m[[43;30mWARNING[43;33m][0m [1mModule 'qrcode' 
+used by 'src/app/shared/components/qr-code/qr-code.component.ts' is not ESM[0m
+
+  CommonJS or AMD dependencies can cause optimization bailouts.
+  For more information see: 
+[4mhttps://angular.dev/tools/cli/build#configuring-commonjs-dependencies[0m
+
+[39m[22m
+Output location: C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\frontend-angular\dist\frontend-angular
+

@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { SupabaseService } from '../../core/services/supabase.service';
 import { TokenService } from '../../core/services/token.service';
+import { ConsultationService } from '../../core/services/consultation.service';
 import {
   calculateRoomWaitTimes,
   getPriorityRank,
@@ -127,6 +128,7 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
   private authService = inject(AuthService);
   private supabase = inject(SupabaseService);
   private tokenService = inject(TokenService);
+  private consultationService = inject(ConsultationService);
 
   loggedInUser: any = null;
   assignedRoom: any = null;
@@ -143,6 +145,10 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
   resolvedDoctorDbId: number | null = null;
   discussionRequests: any[] = [];
 
+  // Active Discussion Phase 2
+  activeDiscussion: any = null;
+  isEndingDiscussion: boolean = false;
+
   tokens: any[] = [];
   selectedTokenId: any = null;
   isMutating: boolean = false;
@@ -153,6 +159,7 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
   private bioBreakTimer: any = null;
   private tokenPollTimer: any = null;
   private toastTimer: any = null;
+  private activeDiscussionPollTimer: any = null;
 
   ngOnInit(): void {
     this.authSub = this.authService.currentUser$.subscribe((user: any) => {
@@ -172,6 +179,9 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
         this.fetchRoomTokens();
       }
     }, 4000);
+    
+    // Start active discussion polling
+    this.startActiveDiscussionPolling();
   }
 
   ngOnDestroy(): void {
@@ -179,6 +189,7 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
     if (this.bioBreakTimer) clearInterval(this.bioBreakTimer);
     if (this.tokenPollTimer) clearInterval(this.tokenPollTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);
+    if (this.activeDiscussionPollTimer) clearInterval(this.activeDiscussionPollTimer);
   }
 
   toast(msg: string): void {
@@ -1083,5 +1094,79 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
     await this.clearCompletedBioBreak();
     this.toast('Bio break ended. Welcome back to active scanning.');
     this.cdr.markForCheck();
+  }
+
+  // ===== ACTIVE DISCUSSION PHASE 2 METHODS =====
+
+  async checkActiveDiscussion(): Promise<void> {
+    if (!this.resolvedDoctorDbId) return;
+
+    try {
+      const response = await this.consultationService.getActiveDiscussion();
+      
+      if (response.hasActiveDiscussion && response.activeDiscussion) {
+        this.activeDiscussion = response.activeDiscussion;
+      } else {
+        this.activeDiscussion = null;
+      }
+      
+      this.cdr.markForCheck();
+    } catch (error) {
+      console.error('Error checking active discussion:', error);
+    }
+  }
+
+  startActiveDiscussionPolling(): void {
+    // Initial check
+    this.checkActiveDiscussion();
+    
+    // Poll every 60 seconds
+    this.activeDiscussionPollTimer = setInterval(() => {
+      this.checkActiveDiscussion();
+    }, 60000);
+  }
+
+  async endDiscussion(): Promise<void> {
+    if (!this.activeDiscussion) return;
+
+    if (this.isEndingDiscussion) return;
+
+    try {
+      this.isEndingDiscussion = true;
+      
+      const result = await this.consultationService.endDiscussion(this.activeDiscussion.requestId);
+      
+      if (result.success) {
+        this.activeDiscussion = null;
+        this.toast('Discussion ended successfully');
+      } else {
+        this.toast(result.message || 'Failed to end discussion');
+      }
+    } catch (error: any) {
+      console.error('Error ending discussion:', error);
+      this.toast(error.message || 'Failed to end discussion');
+    } finally {
+      this.isEndingDiscussion = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  getRoleDisplayName(role: string): string {
+    switch (role) {
+      case 'consulting_doctor':
+        return 'Consulting';
+      case 'requesting_doctor':
+        return 'Requested discussion';
+      case 'duty_cover_person':
+        return 'Covering duties';
+      default:
+        return role;
+    }
+  }
+
+  canEndDiscussion(): boolean {
+    if (!this.activeDiscussion) return false;
+    // Consulting doctor and duty-cover person can end
+    return this.activeDiscussion.role === 'consulting_doctor' || this.activeDiscussion.role === 'duty_cover_person';
   }
 }

@@ -46,7 +46,7 @@ export const DEFAULT_ADMIN_SECTIONS: ModalitySection[] = [
   },
   {
     key: 'usg',
-    label: 'Ultrasound (USG)',
+    label: 'Ultrasound',
     protocols: [
       { id: 6, name: 'USG Abdomen', protocolId: 'P-USG-ABD', modality_id: 'ultrasound', duration: 15 },
       { id: 7, name: 'USG Pelvis',  protocolId: 'P-USG-PEL', modality_id: 'ultrasound', duration: 15 },

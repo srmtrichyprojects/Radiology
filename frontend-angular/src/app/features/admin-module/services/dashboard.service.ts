@@ -122,6 +122,68 @@ export class DashboardService {
     );
   }
 
+  async updateUser(id: number, updates: Partial<User>): Promise<User> {
+    const apiUrl = resolveApiUrl();
+    const payload: any = {};
+    
+    if (updates.name !== undefined) payload.name = updates.name;
+    if (updates.email !== undefined) payload.email = updates.email;
+    if (updates.role !== undefined) payload.role = updates.role;
+    if (updates.department !== undefined) payload.department = updates.department;
+    if (updates.phone_number !== undefined) payload.phone = updates.phone_number;
+    if (updates.average_scans_per_day !== undefined) payload.averageScansPerDay = updates.average_scans_per_day;
+
+    const res = await fetch(`${apiUrl}/users/${id}`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      const errorMsg = body?.message || body?.error || `Failed to update user: HTTP ${res.status}`;
+      throw new Error(errorMsg);
+    }
+
+    const body = await res.json();
+    if (!body.success) {
+      throw new Error(body.message || 'Update failed');
+    }
+
+    return {
+      id: body.data.id,
+      employee_id: body.data.employee_id || body.data.employeeId,
+      name: body.data.name,
+      email: body.data.email,
+      role: body.data.role,
+      department: body.data.department,
+      phone_number: body.data.phone || body.data.phone_number || '-',
+      average_scans_per_day: body.data.averageScansPerDay ?? body.data.average_scans_per_day ?? null
+    };
+  }
+
+  async deleteUser(id: number): Promise<boolean> {
+    const apiUrl = resolveApiUrl();
+    
+    const res = await fetch(`${apiUrl}/users/${id}`, {
+      method: 'DELETE',
+      headers: this.getHeaders()
+    });
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      const errorMsg = body?.message || body?.error || `Failed to delete user: HTTP ${res.status}`;
+      throw new Error(errorMsg);
+    }
+
+    const body = await res.json();
+    if (!body.success) {
+      throw new Error(body.message || 'Delete failed');
+    }
+
+    return true;
+  }
+
   async getMachines(): Promise<Machine[]> {
     const apiUrl = resolveApiUrl();
     try {

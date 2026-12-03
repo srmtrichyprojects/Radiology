@@ -72,6 +72,12 @@ public class MachineDto
 
     [JsonPropertyName("lockReason")]
     public string? LockReason { get; set; }
+    
+    /// <summary>
+    /// Staff assignments via normalized junction table (source of truth)
+    /// </summary>
+    [JsonPropertyName("staffAssignments")]
+    public MachineStaffDto? StaffAssignments { get; set; }
 }
 
 public class ModalityDto

@@ -271,24 +271,72 @@ public class ResourceService : IResourceService
 
     public async Task<ApiResponse<bool>> ReassignRoomDoctorAsync(ReassignDoctorDto dto)
     {
-        var room = await _db.Rooms.FindAsync(dto.RoomId);
-        if (room != null)
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        
+        try
         {
-            room.Radiologist = dto.NewDoctorName;
-            if (int.TryParse(dto.NewDoctorId, out var dId))
+            var room = await _db.Rooms.FindAsync(dto.RoomId);
+            if (room != null)
             {
-                room.RadiologistId = dId;
+                room.Radiologist = dto.NewDoctorName;
+                if (int.TryParse(dto.NewDoctorId, out var dId))
+                {
+                    room.RadiologistId = dId;
+                }
             }
-        }
 
-        var machine = await _db.Machines.FirstOrDefaultAsync(m => m.AssignedRoomId == dto.RoomId || m.Room == dto.RoomId);
-        if (machine != null)
+            var machine = await _db.Machines.FirstOrDefaultAsync(m => m.AssignedRoomId == dto.RoomId || m.Room == dto.RoomId);
+            if (machine != null)
+            {
+                // Legacy field - preserve for backward compatibility
+                machine.Doctor = dto.NewDoctorName;
+                
+                // ✅ DUAL-WRITE: Update junction table to maintain consistency
+                if (int.TryParse(dto.NewDoctorId, out var userId))
+                {
+                    var user = await _db.Users.FindAsync(userId);
+                    if (user != null && user.IsActive && (user.Role == UserRole.Radiologist || user.Role == UserRole.HOD))
+                    {
+                        var existing = await _db.MachineStaffAssignments
+                            .FirstOrDefaultAsync(a => a.MachineId == machine.Id && a.Role == "Radiologist");
+                        
+                        if (existing != null)
+                        {
+                            // Update existing assignment (reassignment)
+                            existing.UserId = userId;
+                            existing.AssignedAt = DateTime.UtcNow;
+                            existing.AssignedBy = "HOD Reassignment";
+                            existing.UpdatedAt = DateTime.UtcNow;
+                        }
+                        else
+                        {
+                            // Create new assignment if none exists
+                            _db.MachineStaffAssignments.Add(new MachineStaffAssignment
+                            {
+                                MachineId = machine.Id,
+                                UserId = userId,
+                                Role = "Radiologist",
+                                AssignedAt = DateTime.UtcNow,
+                                AssignedBy = "HOD Reassignment",
+                                CreatedAt = DateTime.UtcNow
+                            });
+                        }
+                    }
+                }
+                
+                machine.UpdatedAt = DateTime.UtcNow;
+            }
+
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+            
+            return ApiResponse<bool>.Ok(true, "Doctor reassigned to room successfully.");
+        }
+        catch (Exception ex)
         {
-            machine.Doctor = dto.NewDoctorName;
+            await transaction.RollbackAsync();
+            return ApiResponse<bool>.Fail($"Failed to reassign doctor: {ex.Message}");
         }
-
-        await _db.SaveChangesAsync();
-        return ApiResponse<bool>.Ok(true, "Doctor reassigned to room successfully.");
     }
 
     public async Task<ApiResponse<bool>> StartBioBreakAsync(BioBreakDto dto)
@@ -444,18 +492,21 @@ public class ResourceService : IResourceService
 
     public async Task<ApiResponse<bool>> SetMachineLockAsync(string machineId, SetMachineLockDto dto)
     {
-        var machine = await _db.Machines.FindAsync(machineId);
-        if (machine != null)
+        var machine = await FindMachineAsync(machineId);
+        if (machine == null)
         {
-            machine.Status = dto.Locked ? "locked" : "active";
-            machine.LockReason = dto.Reason;
+            return ApiResponse<bool>.Fail($"Machine '{machineId}' not found.");
         }
+
+        machine.Status = dto.Locked ? "locked" : "active";
+        machine.LockReason = dto.Reason;
+        machine.UpdatedAt = DateTime.UtcNow;
 
         _db.MachineLockRequests.Add(new MachineLockRequest
         {
             RequestId = $"req-{DateTime.UtcNow.Ticks}",
-            MachineId = machineId,
-            MachineName = machine?.Name ?? machineId,
+            MachineId = machine.Id,
+            MachineName = machine.Name,
             Reason = dto.Reason ?? (dto.Locked ? "Locked" : "Unlocked"),
             RequestedBy = dto.RequestedBy ?? "Staff",
             Status = dto.Locked ? "approved" : "cleared",
@@ -682,6 +733,190 @@ public class ResourceService : IResourceService
         {
             await tx.RollbackAsync();
             return ApiResponse<bool>.Fail($"Failed to reject lock request: {ex.Message}");
+        }
+    }
+
+    // ============================================
+    // Machine Staff Assignment Methods
+    // ============================================
+
+    public async Task<ApiResponse<bool>> AssignStaffToMachineAsync(string machineId, AssignStaffToMachineDto dto)
+    {
+        var machine = await FindMachineAsync(machineId);
+        if (machine == null)
+            return ApiResponse<bool>.Fail($"Machine {machineId} not found.");
+
+        var roleAssignments = new Dictionary<string, int?>
+        {
+            { "Radiologist", dto.RadiologistId },
+            { "Nurse", dto.NurseId },
+            { "Technician", dto.TechnicianId },
+            { "PGStudent", dto.PGStudentId },
+            { "Intern", dto.InternId }
+        };
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            foreach (var (role, userId) in roleAssignments)
+            {
+                // Find existing assignment for this role
+                var existing = await _db.MachineStaffAssignments
+                    .FirstOrDefaultAsync(a => a.MachineId == machine.Id && a.Role == role);
+
+                if (userId.HasValue)
+                {
+                    // Validate user exists and is active
+                    var user = await _db.Users.FindAsync(userId.Value);
+                    if (user == null)
+                        return ApiResponse<bool>.Fail($"User with ID {userId} not found.");
+                    
+                    if (!user.IsActive)
+                        return ApiResponse<bool>.Fail($"User {user.Name} (ID {userId}) is not active.");
+
+                    // Validate user has correct role (Radiologist accepts HOD)
+                    var userRoleStr = user.Role.ToString();
+                    if (userRoleStr != role && !(role == "Radiologist" && userRoleStr == "HOD"))
+                    {
+                        return ApiResponse<bool>.Fail($"User {user.Name} has role {userRoleStr}, cannot be assigned as {role}.");
+                    }
+
+                    if (existing != null)
+                    {
+                        // Update existing assignment (reassignment)
+                        existing.UserId = userId.Value;
+                        existing.AssignedAt = DateTime.UtcNow;
+                        existing.AssignedBy = dto.AssignedBy;
+                        existing.UpdatedAt = DateTime.UtcNow;
+                    }
+                    else
+                    {
+                        // Create new assignment
+                        _db.MachineStaffAssignments.Add(new MachineStaffAssignment
+                        {
+                            MachineId = machine.Id,
+                            UserId = userId.Value,
+                            Role = role,
+                            AssignedAt = DateTime.UtcNow,
+                            AssignedBy = dto.AssignedBy,
+                            CreatedAt = DateTime.UtcNow
+                        });
+                    }
+
+                    // Dual-write: Maintain legacy Machine.Doctor for backward compatibility
+                    if (role == "Radiologist")
+                    {
+                        machine.Doctor = user.Name;
+                    }
+                }
+                else if (existing != null)
+                {
+                    // Remove assignment if userId is null
+                    _db.MachineStaffAssignments.Remove(existing);
+
+                    // Clear legacy field
+                    if (role == "Radiologist")
+                    {
+                        machine.Doctor = null;
+                    }
+                }
+            }
+
+            machine.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return ApiResponse<bool>.Ok(true, "Staff assigned successfully.");
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            return ApiResponse<bool>.Fail($"Failed to assign staff: {ex.Message}");
+        }
+    }
+
+    public async Task<ApiResponse<MachineStaffDto>> GetMachineStaffAssignmentsAsync(string machineId)
+    {
+        var machine = await FindMachineAsync(machineId);
+        if (machine == null)
+            return ApiResponse<MachineStaffDto>.Fail($"Machine {machineId} not found.");
+
+        var assignments = await _db.MachineStaffAssignments
+            .Include(a => a.User)
+            .Where(a => a.MachineId == machine.Id)
+            .ToListAsync();
+
+        var dto = new MachineStaffDto();
+
+        foreach (var assignment in assignments)
+        {
+            if (assignment.User == null) continue;
+
+            switch (assignment.Role)
+            {
+                case "Radiologist":
+                    dto.RadiologistId = assignment.UserId;
+                    dto.RadiologistName = assignment.User.Name;
+                    break;
+                case "Nurse":
+                    dto.NurseId = assignment.UserId;
+                    dto.NurseName = assignment.User.Name;
+                    break;
+                case "Technician":
+                    dto.TechnicianId = assignment.UserId;
+                    dto.TechnicianName = assignment.User.Name;
+                    break;
+                case "PGStudent":
+                    dto.PGStudentId = assignment.UserId;
+                    dto.PGStudentName = assignment.User.Name;
+                    break;
+                case "Intern":
+                    dto.InternId = assignment.UserId;
+                    dto.InternName = assignment.User.Name;
+                    break;
+            }
+        }
+
+        return ApiResponse<MachineStaffDto>.Ok(dto);
+    }
+
+    public async Task<ApiResponse<bool>> RemoveStaffAssignmentAsync(string machineId, string role)
+    {
+        var machine = await FindMachineAsync(machineId);
+        if (machine == null)
+            return ApiResponse<bool>.Fail($"Machine {machineId} not found.");
+
+        var validRoles = new[] { "Radiologist", "Nurse", "Technician", "PGStudent", "Intern" };
+        if (!validRoles.Contains(role))
+            return ApiResponse<bool>.Fail($"Invalid role: {role}. Must be one of: {string.Join(", ", validRoles)}");
+
+        var assignment = await _db.MachineStaffAssignments
+            .FirstOrDefaultAsync(a => a.MachineId == machine.Id && a.Role == role);
+
+        if (assignment == null)
+            return ApiResponse<bool>.Fail($"No {role} assignment found for machine {machineId}.");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            _db.MachineStaffAssignments.Remove(assignment);
+
+            // Clear legacy field if Radiologist removed
+            if (role == "Radiologist")
+            {
+                machine.Doctor = null;
+            }
+
+            machine.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return ApiResponse<bool>.Ok(true, $"{role} assignment removed successfully.");
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            return ApiResponse<bool>.Fail($"Failed to remove {role} assignment: {ex.Message}");
         }
     }
 }

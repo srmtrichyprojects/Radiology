@@ -12,6 +12,7 @@ public class RadiologyDbContext : DbContext
 
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<LoginLog> LoginLogs => Set<LoginLog>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Patient> Patients => Set<Patient>();
@@ -28,6 +29,8 @@ public class RadiologyDbContext : DbContext
     public DbSet<ConsultationRequest> ConsultationRequests => Set<ConsultationRequest>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<TokenBreakAdjustment> TokenBreakAdjustments => Set<TokenBreakAdjustment>();
+    public DbSet<ActiveDiscussionAssignment> ActiveDiscussionAssignments => Set<ActiveDiscussionAssignment>();
+    public DbSet<MachineStaffAssignment> MachineStaffAssignments => Set<MachineStaffAssignment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -52,6 +55,20 @@ public class RadiologyDbContext : DbContext
                   .WithMany(u => u.RefreshTokens)
                   .HasForeignKey(e => e.UserId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // PasswordResetToken
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.ToTable("PasswordResetTokens");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.TokenHash).IsRequired().HasMaxLength(256);
+            entity.HasOne(e => e.User)
+                  .WithMany()
+                  .HasForeignKey(e => e.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.TokenHash);
+            entity.HasIndex(e => new { e.UserId, e.ExpiresAt });
         });
 
         // LoginLog
@@ -243,6 +260,81 @@ public class RadiologyDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(e => e.BreakLogId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ActiveDiscussionAssignment
+        modelBuilder.Entity<ActiveDiscussionAssignment>(entity =>
+        {
+            entity.ToTable("active_discussion_assignments");
+            entity.HasKey(e => e.Id);
+            
+            // ✅ CRITICAL: Cross-role uniqueness constraint
+            // One user can only be in ONE active discussion across ALL roles
+            entity.HasIndex(e => e.UserId)
+                  .IsUnique()
+                  .HasDatabaseName("UQ_ActiveDiscussionAssignments_UserId");
+            
+            // Index on ConsultationRequestId for efficient cleanup
+            entity.HasIndex(e => e.ConsultationRequestId)
+                  .HasDatabaseName("IX_ActiveDiscussionAssignments_ConsultationRequestId");
+            
+            // Foreign key to ConsultationRequest - CASCADE delete
+            entity.HasOne(e => e.ConsultationRequest)
+                  .WithMany()
+                  .HasForeignKey(e => e.ConsultationRequestId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            
+            // Foreign key to User - CASCADE delete
+            entity.HasOne(e => e.User)
+                  .WithMany()
+                  .HasForeignKey(e => e.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // MachineStaffAssignment
+        modelBuilder.Entity<MachineStaffAssignment>(entity =>
+        {
+            entity.ToTable("machine_staff_assignments");
+            entity.HasKey(e => e.Id);
+            
+            entity.Property(e => e.MachineId)
+                .IsRequired()
+                .HasMaxLength(50);
+            
+            entity.Property(e => e.Role)
+                .IsRequired()
+                .HasMaxLength(50);
+            
+            entity.Property(e => e.AssignedBy)
+                .HasMaxLength(255);
+            
+            // ✅ CRITICAL: UNIQUE constraint on (MachineId, Role)
+            // Ensures only one staff per role per machine
+            entity.HasIndex(e => new { e.MachineId, e.Role })
+                .IsUnique()
+                .HasDatabaseName("UQ_MachineStaffAssignments_Machine_Role");
+            
+            // Indexes for query optimization
+            entity.HasIndex(e => e.MachineId)
+                .HasDatabaseName("IX_MachineStaffAssignments_MachineId");
+            
+            entity.HasIndex(e => e.UserId)
+                .HasDatabaseName("IX_MachineStaffAssignments_UserId");
+            
+            entity.HasIndex(e => e.Role)
+                .HasDatabaseName("IX_MachineStaffAssignments_Role");
+            
+            // Foreign key to Machine - CASCADE delete
+            entity.HasOne(e => e.Machine)
+                .WithMany(m => m.StaffAssignments)
+                .HasForeignKey(e => e.MachineId)
+                .OnDelete(DeleteBehavior.Cascade);
+            
+            // Foreign key to User - CASCADE delete
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.MachineAssignments)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 

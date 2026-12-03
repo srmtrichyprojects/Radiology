@@ -62,7 +62,7 @@
       <div class="sci-loading-state">
         <span>Loading scheduled patients...</span>
       </div>
-    } @else if (filteredTokens.length === 0) {
+    } @else if (filteredAppointments.length === 0) {
       <div class="sci-empty-state">
         <p class="sci-empty-text">
           No scheduled patients found for {{ formatDisplayDate(selectedDate) }}.
@@ -72,69 +72,41 @@
       <table class="sci-table">
         <thead>
           <tr>
-            <th>Token</th>
             <th>Patient</th>
-            <th>Modality</th>
-            <th>Assigned Room</th>
-            <th>Scheduled Date</th>
-            <th>Priority</th>
-            <th style="text-align: right;">Action</th>
+            <th>Appointment Date</th>
+            <th>Doctor</th>
+            <th>Protocol</th>
+            <th>Room</th>
           </tr>
         </thead>
         <tbody>
-          @for (token of filteredTokens; track token.id) {
+          @for (appointment of filteredAppointments; track appointment.id) {
             <tr>
-              <td>
-                <span class="sci-token-cell">{{ token.token_number || token.tokenNumber || token.id }}</span>
-              </td>
-
               <td>
                 <div class="sci-patient-cell">
                   <span class="sci-patient-name">
-                    {{ (token.patient || token.patients)?.name || 'Unknown Patient' }}
+                    {{ appointment.patient.name }}
                   </span>
                   <span class="sci-patient-uhid">
-                    {{ (token.patient || token.patients)?.uhid || '—' }}
+                    Patient ID: {{ appointment.patient.id }}
                   </span>
                 </div>
               </td>
 
               <td>
-                <span class="sci-modality-cell">{{ formatModality(token) }}</span>
+                <span class="sci-date-cell">{{ formatDisplayDate(appointment.scheduledDate) }}</span>
               </td>
 
               <td>
-                <span class="sci-room-cell">
-                  {{ getRoomName(token) }}
-                </span>
+                <span class="sci-doctor-cell">{{ appointment.doctor }}</span>
               </td>
 
               <td>
-                <span class="sci-date-cell">{{ formatDisplayDate(token.scheduled_date || token.sequence_date) }}</span>
+                <span class="sci-protocol-cell">{{ appointment.protocol }}</span>
               </td>
 
               <td>
-                <span class="sci-priority-cell">
-                  {{ token.priority === 'P4' ? 'Elective' : (token.priority || 'Elective') }}
-                </span>
-              </td>
-
-              <td style="text-align: right;">
-                <div class="sci-action-cell">
-                  @if (token.status === 'waiting' || token.status === 'called' || token.status === 'active') {
-                    <span class="sci-checkedin-text">Checked In</span>
-                  } @else {
-                    <button
-                      type="button"
-                      class="sci-btn-checkin"
-                      [disabled]="checkingInId === token.id || isFutureDate(token)"
-                      (click)="onCheckIn(token)"
-                      [title]="isFutureDate(token) ? 'Scheduled for future date. Only today\'s bookings can check in.' : ''"
-                    >
-                      {{ checkingInId === token.id ? 'Checking In...' : 'Check In' }}
-                    </button>
-                  }
-                </div>
+                <span class="sci-room-cell">{{ appointment.room }}</span>
               </td>
             </tr>
           }

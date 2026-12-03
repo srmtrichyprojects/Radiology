@@ -236,78 +236,31 @@
 .sci-patient-uhid {
   font-size: 12px;
   color: #64748b;
-  font-family: monospace;
 }
 
-/* Modality & Room Cells */
-.sci-modality-cell {
-  font-weight: 500;
-  color: #1e293b;
-}
-
-.sci-room-cell {
-  font-weight: 500;
-  color: #334155;
-}
-
-/* Scheduled Date Cell */
+/* Date Cell */
 .sci-date-cell {
   font-weight: 500;
   color: #334155;
   white-space: nowrap;
 }
 
-/* Priority Cell */
-.sci-priority-cell {
-  font-weight: 600;
-  color: #7c3aed;
-  background: #f5f3ff;
-  border: 1px solid #ddd6fe;
-  padding: 3px 10px;
-  border-radius: 6px;
-  display: inline-block;
-  font-size: 12.5px;
-  letter-spacing: 0.02em;
+/* Doctor Cell */
+.sci-doctor-cell {
+  font-weight: 500;
+  color: #1e293b;
 }
 
-/* Action Cell */
-.sci-action-cell {
-  text-align: right;
-  white-space: nowrap;
+/* Protocol Cell */
+.sci-protocol-cell {
+  font-weight: 500;
+  color: #334155;
 }
 
-.sci-btn-checkin {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--primary-green, #176B5B);
-  color: #ffffff;
-  font-family: var(--font-family, 'Poppins', sans-serif);
-  font-size: 13.5px;
-  font-weight: 600;
-  padding: 8px 22px;
-  border-radius: 6px;
-  border: none;
-  cursor: pointer;
-  transition: background-color 0.15s, opacity 0.15s;
-}
-
-.sci-btn-checkin:hover:not(:disabled) {
-  background-color: #125246;
-}
-
-.sci-btn-checkin:disabled {
-  background-color: #cbd5e1;
-  color: #64748b;
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-.sci-checkedin-text {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #059669;
-  display: inline-block;
+/* Room Cell */
+.sci-room-cell {
+  font-weight: 500;
+  color: #334155;
 }
 
 /* Empty / Loading States */

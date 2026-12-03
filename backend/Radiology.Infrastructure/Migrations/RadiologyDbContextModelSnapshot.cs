@@ -22,6 +22,40 @@ namespace Radiology.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Radiology.Domain.Entities.ActiveDiscussionAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ConsultationRequestId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsultationRequestId")
+                        .HasDatabaseName("IX_ActiveDiscussionAssignments_ConsultationRequestId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ActiveDiscussionAssignments_UserId");
+
+                    b.ToTable("active_discussion_assignments", (string)null);
+                });
+
             modelBuilder.Entity("Radiology.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<int>("Id")
@@ -110,6 +144,15 @@ namespace Radiology.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DutyCoverCategory")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("DutyCoverPersonId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("FromDoctorId")
                         .IsRequired()
                         .HasColumnType("text");
@@ -143,6 +186,12 @@ namespace Radiology.Infrastructure.Migrations
 
                     b.Property<string>("ReassignmentDetails")
                         .HasColumnType("text");
+
+                    b.Property<int?>("RequestedDurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -877,6 +926,25 @@ namespace Radiology.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("WorkLogs", (string)null);
+                });
+
+            modelBuilder.Entity("Radiology.Domain.Entities.ActiveDiscussionAssignment", b =>
+                {
+                    b.HasOne("Radiology.Domain.Entities.ConsultationRequest", "ConsultationRequest")
+                        .WithMany()
+                        .HasForeignKey("ConsultationRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Radiology.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ConsultationRequest");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Radiology.Domain.Entities.BreakLog", b =>

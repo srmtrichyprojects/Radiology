@@ -99,13 +99,32 @@
 
               <!-- HOD Request Lock -->
               <ng-container *ngIf="role === 'HOD'">
+                <!-- Pending Lock State -->
                 <button
+                  *ngIf="m.approvalStatus === 'Pending Approval'"
+                  type="button"
+                  class="res-btn res-btn--pending"
+                  disabled
+                >
+                  Pending Lock...
+                </button>
+                <!-- Locked State -->
+                <button
+                  *ngIf="!m.approvalStatus && (m.status === 'locked' || m.status === 'maintenance')"
+                  type="button"
+                  class="res-btn res-btn--locked-state"
+                  disabled
+                >
+                  Locked
+                </button>
+                <!-- Request Lock Button -->
+                <button
+                  *ngIf="!m.approvalStatus && m.status !== 'locked' && m.status !== 'maintenance'"
                   type="button"
                   class="res-btn res-btn--lock"
-                  [disabled]="m.approvalStatus === 'Pending Approval' || m.status === 'pending lock' || m.status === 'locked' || m.status === 'maintenance'"
                   (click)="handleOpenLock(m, 'request_lock')"
                 >
-                  {{ (m.approvalStatus === 'Pending Approval' || m.status === 'pending lock') ? 'Pending Lock...' : (m.status === 'locked' || m.status === 'maintenance' ? 'Locked' : 'Request Lock') }}
+                  Request Lock
                 </button>
               </ng-container>
             </div>
@@ -195,47 +214,105 @@
     </div>
   </div>
 
-  <!-- Assign Resource Modal -->
+  <!-- Assign Staff Modal -->
   <div class="admin-overlay" *ngIf="assignData" (click)="assignData = null">
-    <div class="admin-modal" (click)="$event.stopPropagation()">
+    <div class="admin-modal admin-modal--assign" (click)="$event.stopPropagation()">
       <div class="admin-modal-header">
-        <h2>Assign Staff — {{ assignData.name }}</h2>
-        <button class="res-btn" style="background: transparent; color: var(--gray-text); font-size: 20px;" (click)="assignData = null">&times;</button>
+        <h2>Assign Staff</h2>
+        <button class="res-btn res-modal-close" (click)="assignData = null">&times;</button>
       </div>
       <div class="admin-modal-body">
-        <div class="res-error" *ngIf="assignError" style="margin-bottom: 12px; padding: 8px 12px; background: #fee2e2; border: 1px solid #ef4444; border-radius: 6px; color: #b91c1c; font-size: 13px;">
+        <div class="res-error" *ngIf="assignError" style="margin-bottom: 14px; padding: 10px 14px; background: #fee2e2; border: 1px solid #ef4444; border-radius: 6px; color: #b91c1c; font-size: 13px;">
           {{ assignError }}
         </div>
+        
+        <!-- Assigned Doctor -->
         <div class="res-form-group">
-          <label>Radiologist / Doctor</label>
-          <select [(ngModel)]="assignForm.radiologistId">
-            <option value="">-- Select Radiologist --</option>
+          <label>Assigned Doctor</label>
+          <select [(ngModel)]="assignForm.radiologistId" class="res-select">
+            <option value="">-- Select Doctor --</option>
             <option *ngFor="let doc of radiologists" [value]="doc.id">
-              {{ doc.name }} ({{ doc.role }})
+              {{ doc.name }}
             </option>
           </select>
         </div>
+
+        <!-- PG Student -->
         <div class="res-form-group">
-          <label>Technician</label>
-          <select [(ngModel)]="assignForm.technicianId">
-            <option value="">-- Select Technician --</option>
-            <option *ngFor="let t of technicians" [value]="t.id">
-              {{ t.name }}
-            </option>
-          </select>
+          <label>PG Student</label>
+          <div class="res-autocomplete">
+            <input 
+              type="text" 
+              [(ngModel)]="pgStudentInput"
+              (focus)="onPGStudentFocus()"
+              (input)="onPGStudentInput()"
+              (blur)="onPGStudentBlur()"
+              placeholder="Type or select PG student name..."
+              class="res-input"
+            />
+            <ul *ngIf="showPGSuggestions && filteredPGStudents.length > 0" class="res-autocomplete-list">
+              <li 
+                *ngFor="let student of filteredPGStudents" 
+                (mousedown)="selectPGStudent(student)"
+                class="res-autocomplete-item"
+              >
+                {{ student.name }}
+              </li>
+            </ul>
+          </div>
         </div>
-        <div class="res-form-group">
-          <label>PG Student (Optional)</label>
-          <input type="text" [(ngModel)]="assignForm.pgStudent" placeholder="e.g. Dr. Aakash Verma (PG)" />
+
+        <!-- Nurse and FNA / Technician (side by side) -->
+        <div class="res-form-row res-form-row--two-col">
+          <div class="res-form-group">
+            <label>Nurse</label>
+            <select [(ngModel)]="assignForm.nurseId" class="res-select">
+              <option value="">-- Select Nurse --</option>
+              <option *ngFor="let nurse of nurses" [value]="nurse.id">
+                {{ nurse.name }}
+              </option>
+            </select>
+          </div>
+          <div class="res-form-group">
+            <label>FNA / Technician</label>
+            <select [(ngModel)]="assignForm.technicianId" class="res-select">
+              <option value="">-- Select Technician --</option>
+              <option *ngFor="let tech of technicians" [value]="tech.id">
+                {{ tech.name }}
+              </option>
+            </select>
+          </div>
         </div>
+
+        <!-- Intern -->
         <div class="res-form-group">
-          <label>Intern (Optional)</label>
-          <input type="text" [(ngModel)]="assignForm.intern" placeholder="e.g. Rahul Sharma" />
+          <label>Intern</label>
+          <div class="res-autocomplete">
+            <input 
+              type="text" 
+              [(ngModel)]="internInput"
+              (focus)="onInternFocus()"
+              (input)="onInternInput()"
+              (blur)="onInternBlur()"
+              placeholder="Type or select intern name..."
+              class="res-input"
+            />
+            <ul *ngIf="showInternSuggestions && filteredInterns.length > 0" class="res-autocomplete-list">
+              <li 
+                *ngFor="let intern of filteredInterns" 
+                (mousedown)="selectIntern(intern)"
+                class="res-autocomplete-item"
+              >
+                {{ intern.name }}
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
-      <div class="admin-modal-footer">
-        <button class="res-btn res-btn--edit" (click)="assignData = null">Cancel</button>
-        <button class="res-btn res-btn--create" [disabled]="isSavingAssign" (click)="saveAssignment()">
+      
+      <div class="admin-modal-footer admin-modal-footer--horizontal">
+        <button class="res-btn res-btn--cancel" (click)="assignData = null">Cancel</button>
+        <button class="res-btn res-btn--save" [disabled]="isSavingAssign" (click)="saveAssignment()">
           {{ isSavingAssign ? 'Saving...' : 'Save Assignment' }}
         </button>
       </div>

@@ -4,10 +4,7 @@
       <!-- Modal Header -->
       <div class="break-modal-header">
         <div class="break-header-text">
-          <h3 class="break-modal-title">Doctor Break &amp; Consultation</h3>
-          <p class="break-modal-sub">
-            Select an action to temporarily take a personal break or request expert clinical collaboration.
-          </p>
+          <h3 class="break-modal-title">Expert Discussion Break</h3>
         </div>
         <button type="button" class="break-close-btn" (click)="handleClose()">
           &times;
@@ -66,11 +63,10 @@
               <div class="break-opt-arrow">&rarr;</div>
             </div>
 
-            <!-- Option 2: Expert Discussion (Disabled) -->
+            <!-- Option 2: Expert Discussion (Now Enabled) -->
             <div
-              class="break-option-card break-option-card--disabled"
-              (click)="toast.emit('Expert Discussion is currently disabled.')"
-              title="Expert Discussion is currently disabled."
+              class="break-option-card"
+              (click)="selectedOption = 'expert'"
             >
               <div class="break-opt-icon-box break-opt-icon--expert">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -85,10 +81,8 @@
                 <p class="break-opt-desc">
                   Request clinical assistance or second opinion from another specialist doctor for this active case.
                 </p>
-                <div class="break-opt-disabled-badge">
-                  Disabled
-                </div>
               </div>
+              <div class="break-opt-arrow">&rarr;</div>
             </div>
           </div>
         } @else if (selectedOption === 'bio') {
@@ -126,46 +120,122 @@
             <div class="break-case-pill">
               <span class="case-label">ACTIVE CASE:</span>
               <span class="case-value">
-                <strong>{{ currentPatient?.token || 'T-003' }}</strong> • {{ currentPatient?.name || 'Patient' }} ({{ currentPatient?.protocol || 'Scan' }}) in {{ selectedRoom?.name }}
+                <strong>{{ currentPatient?.token || activeToken?.token_number || 'T-003' }}</strong> • {{ currentPatient?.name || activeToken?.patient_name || 'Patient' }} ({{ currentPatient?.protocol || activeToken?.protocol || 'Scan' }}) in {{ selectedRoom?.name }}
               </span>
             </div>
 
             <!-- Requesting Doctor Info -->
-            <div class="break-doctor-info">
-              <span class="case-label">REQUESTING DOCTOR:</span>
-              <span class="case-value"><strong>{{ loggedInUser?.name }}</strong> ({{ selectedRoom?.name }})</span>
+            <div class="break-form-group">
+              <label class="break-label">REQUESTING DOCTOR</label>
+              <div class="break-read-only-field">
+                <strong>{{ assignedDoctorName || loggedInUser?.name || 'Unknown Doctor' }}</strong> ({{ selectedRoom?.name || 'Unknown Room' }})
+              </div>
             </div>
 
             <!-- Target Doctor Selection -->
             <div class="break-form-group">
-              <label class="break-label">Select Specialist / Doctor to Request *</label>
+              <label class="break-label">Select Consulting Doctor *</label>
               <select
                 class="break-select"
                 [(ngModel)]="targetDoctorId"
                 name="targetDoctor"
-                [disabled]="isLoadingSpecialists || isSubmitting"
+                [disabled]="isLoadingDoctors || isSubmitting"
                 required
               >
                 <option value="">
-                  @if (isLoadingSpecialists) {
-                    -- Loading available specialists... --
-                  } @else if (availableSpecialists.length === 0) {
-                    -- No specialists available --
+                  @if (isLoadingDoctors) {
+                    -- Loading available doctors... --
+                  } @else if (availableDoctors.length === 0) {
+                    -- No radiologists available --
                   } @else {
-                    -- Select Specialist Doctor --
+                    -- Select Consulting Doctor --
                   }
                 </option>
-                @for (doc of availableSpecialists; track doc.id) {
-                  <option [value]="doc.id">
-                    {{ doc.name }} — {{ doc.specialization }}
+                @for (doc of availableDoctors; track doc.userId) {
+                  <option [value]="doc.userId" [disabled]="!doc.isAvailable">
+                    {{ doc.fullName }} ({{ doc.employeeId }})
+                    @if (!doc.isAvailable) {
+                      — {{ doc.unavailableReason }}
+                    }
                   </option>
                 }
               </select>
             </div>
 
+            <!-- Discussion Duration -->
+            <div class="break-form-group">
+              <label class="break-label">Expected Duration (minutes) *</label>
+              <input
+                type="number"
+                class="break-select"
+                [(ngModel)]="requestedDurationMinutes"
+                name="duration"
+                min="1"
+                step="1"
+                [disabled]="isSubmitting"
+                required
+              />
+            </div>
+
+            <!-- Duty-Cover Category Selection -->
+            <div class="break-form-group">
+              <label class="break-label">Duty-Cover Category *</label>
+              <select
+                class="break-select"
+                [(ngModel)]="selectedDutyCoverCategory"
+                name="dutyCoverCategory"
+                (change)="loadDutyCoverStaff(selectedDutyCoverCategory)"
+                [disabled]="isSubmitting"
+                required
+              >
+                <option value="">Select who will cover your duties...</option>
+                <option value="PGStudent">PG</option>
+                <option value="Intern">Intern</option>
+                <option value="UGStudent">UG</option>
+                <option value="Nurse">Nurse</option>
+                <option value="Technician">Technician</option>
+              </select>
+              <small class="break-sub-note">Required: someone must cover your patient duties during the discussion.</small>
+            </div>
+
+            <!-- Duty-Cover Person Selection -->
+            @if (selectedDutyCoverCategory) {
+              <div class="break-form-group">
+                <label class="break-label">Select Duty-Cover Person *</label>
+                <select
+                  class="break-select"
+                  [(ngModel)]="selectedDutyCoverPersonId"
+                  name="dutyCoverPerson"
+                  [disabled]="isLoadingDutyCover || isSubmitting"
+                  required
+                >
+                  <option [value]="0">
+                    @if (isLoadingDutyCover) {
+                      -- Loading staff... --
+                    } @else if (dutyCoverStaff.length === 0) {
+                      -- No staff available in this category --
+                    } @else {
+                      -- Select Duty-Cover Person --
+                    }
+                  </option>
+                  @for (staff of dutyCoverStaff; track staff.userId) {
+                    <option [value]="staff.userId" [disabled]="!staff.isAvailable">
+                      {{ staff.fullName }} ({{ staff.employeeId }})
+                      @if (!staff.isAvailable) {
+                        — {{ staff.unavailableReason }}
+                      }
+                    </option>
+                  }
+                </select>
+                @if (dutyCoverStaff.length === 0 && !isLoadingDutyCover) {
+                  <small class="break-sub-note">No staff available in this category. Try another category.</small>
+                }
+              </div>
+            }
+
             <!-- Clinical Notes -->
             <div class="break-form-group">
-              <label class="break-label">Clinical Query / Notes (Optional)</label>
+              <label class="break-label">Clinical Query / Notes *</label>
               <textarea
                 class="break-textarea"
                 rows="3"
@@ -173,7 +243,9 @@
                 [(ngModel)]="clinicalNotes"
                 name="clinicalNotes"
                 [disabled]="isSubmitting"
+                required
               ></textarea>
+              <small class="break-sub-note break-sub-note--error" *ngIf="showClinicalNotesError">Clinical notes are required and cannot be empty.</small>
             </div>
 
             <!-- Actions -->
@@ -189,12 +261,71 @@
               <button
                 type="submit"
                 class="break-action-btn break-btn--confirm"
-                [disabled]="isSubmitting || isLoadingSpecialists"
+                [disabled]="isSubmitting || isLoadingDoctors || isLoadingDutyCover"
               >
                 {{ isSubmitting ? 'Sending Request...' : 'Send Discussion Request' }}
               </button>
             </div>
           </form>
+        }
+
+        <!-- Confirmation Dialog -->
+        @if (showConfirmation) {
+          <div class="break-confirmation-overlay" (click)="cancelConfirmation()">
+            <div class="break-confirmation-card" (click)="$event.stopPropagation()">
+              <div class="break-confirmation-header">
+                <h4 class="break-confirmation-title">Confirm Expert Discussion Request</h4>
+              </div>
+              <div class="break-confirmation-body">
+                <div class="break-confirmation-row">
+                  <span class="break-confirmation-label">Requesting Doctor:</span>
+                  <span class="break-confirmation-value">{{ assignedDoctorName || loggedInUser?.name }}</span>
+                </div>
+                <div class="break-confirmation-row">
+                  <span class="break-confirmation-label">Assigned Room:</span>
+                  <span class="break-confirmation-value">{{ selectedRoom?.name }}</span>
+                </div>
+                <div class="break-confirmation-row">
+                  <span class="break-confirmation-label">Consulting Doctor:</span>
+                  <span class="break-confirmation-value">{{ getSelectedDoctorName() }}</span>
+                </div>
+                <div class="break-confirmation-row">
+                  <span class="break-confirmation-label">Expected Duration:</span>
+                  <span class="break-confirmation-value">{{ requestedDurationMinutes }} minutes</span>
+                </div>
+                <div class="break-confirmation-row">
+                  <span class="break-confirmation-label">Duty-Cover Category:</span>
+                  <span class="break-confirmation-value">{{ getDutyCoverCategoryDisplay() }}</span>
+                </div>
+                <div class="break-confirmation-row">
+                  <span class="break-confirmation-label">Duty-Cover Person:</span>
+                  <span class="break-confirmation-value">{{ getSelectedDutyCoverName() }}</span>
+                </div>
+                <div class="break-confirmation-row break-confirmation-row--full">
+                  <span class="break-confirmation-label">Clinical Notes:</span>
+                  <span class="break-confirmation-value break-confirmation-notes">{{ clinicalNotes }}</span>
+                </div>
+              </div>
+              <div class="break-confirmation-actions">
+                <button
+                  type="button"
+                  class="break-btn-secondary"
+                  (click)="cancelConfirmation()"
+                  [disabled]="isSubmitting"
+                >
+                  No — Go Back
+                </button>
+                <button
+                  type="button"
+                  class="break-action-btn break-btn--confirm"
+                  (click)="confirmAndSend()"
+                  [disabled]="isSubmitting"
+                >
+                  {{ isSubmitting ? 'Sending...' : 'Yes — Send Request' }}
+                </button>
+              </div>
+            </div>
+          </div>
         }
       </div>
     </div>

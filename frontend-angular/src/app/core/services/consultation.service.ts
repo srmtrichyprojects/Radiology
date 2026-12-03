@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { SupabaseService } from './supabase.service';
 import { DiscussionRequest } from '../models';
 import { environment } from '../../../environments/environment';
@@ -49,10 +50,54 @@ const DEFAULT_REQUESTS: DiscussionRequest[] = [
   },
 ];
 
+export interface AvailableStaffDto {
+  userId: number;
+  employeeId: string;
+  fullName: string;
+  role: string;
+  isAvailable: boolean;
+  unavailableReason?: string;
+}
+
+export interface SendDiscussionRequestDto {
+  fromDoctorId: string;
+  fromDoctorName: string;
+  fromRoomId: string;
+  fromRoomName: string;
+  toDoctorId: string;
+  toDoctorName: string;
+  patientId: number;
+  tokenNumber: string;
+  patientName: string;
+  protocol: string;
+  notes?: string;
+  requestedDurationMinutes: number;
+  dutyCoverPersonId: number;
+  dutyCoverCategory: string;
+}
+
+export interface ActiveDiscussionDto {
+  requestId: string;
+  patientName: string;
+  tokenNumber: string;
+  role: string;
+  startedAt: string;
+  expectedEndAt: string;
+  requestedDurationMinutes: number;
+  elapsedMinutes: number;
+  minutesRemaining: number;
+}
+
+export interface ActiveDiscussionResponseDto {
+  hasActiveDiscussion: boolean;
+  activeDiscussion?: ActiveDiscussionDto;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class ConsultationService {
+  private http = inject(HttpClient);
   private supabase = inject(SupabaseService).client;
   private requests: DiscussionRequest[] = this.loadRequests();
   private discussionsSubject = new BehaviorSubject<DiscussionRequest[]>(this.requests);
@@ -77,6 +122,165 @@ export class ConsultationService {
       } catch (e) {}
     }
   }
+
+  private getAuthHeaders(): HttpHeaders {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+    let headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+    if (token) {
+      headers = headers.set('Authorization', `Bearer ${token}`);
+    }
+    return headers;
+  }
+
+  // ===== PHASE 2 METHODS =====
+
+  public async getDutyCoverStaff(category: string, excludeUserId: number): Promise<AvailableStaffDto[]> {
+    const apiUrl = resolveApiUrl();
+    if (!apiUrl) {
+      throw new Error('API URL not configured');
+    }
+
+    try {
+      const response = await this.http.get<any>(
+        `${apiUrl}/consultations/duty-cover`,
+        {
+          headers: this.getAuthHeaders(),
+          params: { category, excludeUserId: excludeUserId.toString() }
+        }
+      ).toPromise();
+
+      if (response && response.success && Array.isArray(response.data?.availableStaff)) {
+        return response.data.availableStaff;
+      }
+      return [];
+    } catch (error) {
+      console.error('Error fetching duty-cover staff:', error);
+      return [];
+    }
+  }
+
+  public async sendExpertDiscussionRequest(dto: SendDiscussionRequestDto): Promise<{ success: boolean; message?: string; requestId?: string }> {
+    const apiUrl = resolveApiUrl();
+    if (!apiUrl) {
+      console.error('API URL not configured');
+      throw new Error('API URL not configured');
+    }
+
+    console.log('=== sendExpertDiscussionRequest - Making HTTP POST request ===');
+    console.log('URL:', `${apiUrl}/consultations/send`);
+    console.log('Payload:', JSON.stringify(dto, null, 2));
+
+    try {
+      const response = await this.http.post<any>(
+        `${apiUrl}/consultations/send`,
+        dto,
+        { headers: this.getAuthHeaders() }
+      ).toPromise();
+
+      console.log('=== HTTP Response received ===');
+      console.log('Response:', JSON.stringify(response, null, 2));
+
+      if (response && response.success) {
+        return { success: true, requestId: response.data, message: response.message };
+      }
+      
+      // API returned a response but success is false
+      return { success: false, message: response?.message || 'Failed to send request' };
+    } catch (error: any) {
+      console.error('=== HTTP Error in sendExpertDiscussionRequest ===');
+      console.error('Error object:', error);
+      console.error('Error status:', error.status);
+      console.error('Error statusText:', error.statusText);
+      console.error('Error error:', error.error);
+      
+      // Extract backend error message if available
+      let errorMessage = 'Network error';
+      if (error.error?.message) {
+        errorMessage = error.error.message;
+      } else if (error.error?.errors) {
+        // Handle validation errors
+        errorMessage = Object.values(error.error.errors).flat().join(', ');
+      } else if (error.message) {
+        errorMessage = error.message;
+      } else if (error.statusText) {
+        errorMessage = error.statusText;
+      }
+      
+      return { success: false, message: errorMessage };
+    }
+  }
+
+  public async startDiscussion(requestId: string): Promise<{ success: boolean; message?: string }> {
+    const apiUrl = resolveApiUrl();
+    if (!apiUrl) {
+      throw new Error('API URL not configured');
+    }
+
+    try {
+      const response = await this.http.post<any>(
+        `${apiUrl}/consultations/${requestId}/start`,
+        {},
+        { headers: this.getAuthHeaders() }
+      ).toPromise();
+
+      if (response && response.success) {
+        return { success: true, message: response.message };
+      }
+      return { success: false, message: response?.message || 'Failed to start discussion' };
+    } catch (error: any) {
+      console.error('Error starting discussion:', error);
+      return { success: false, message: error.error?.message || 'Network error' };
+    }
+  }
+
+  public async endDiscussion(requestId: string): Promise<{ success: boolean; message?: string }> {
+    const apiUrl = resolveApiUrl();
+    if (!apiUrl) {
+      throw new Error('API URL not configured');
+    }
+
+    try {
+      const response = await this.http.post<any>(
+        `${apiUrl}/consultations/${requestId}/end`,
+        {},
+        { headers: this.getAuthHeaders() }
+      ).toPromise();
+
+      if (response && response.success) {
+        return { success: true, message: response.message };
+      }
+      return { success: false, message: response?.message || 'Failed to end discussion' };
+    } catch (error: any) {
+      console.error('Error ending discussion:', error);
+      return { success: false, message: error.error?.message || 'Network error' };
+    }
+  }
+
+  public async getActiveDiscussion(): Promise<ActiveDiscussionResponseDto> {
+    const apiUrl = resolveApiUrl();
+    if (!apiUrl) {
+      return { hasActiveDiscussion: false };
+    }
+
+    try {
+      const response = await this.http.get<any>(
+        `${apiUrl}/consultations/active`,
+        {
+          headers: this.getAuthHeaders()
+        }
+      ).toPromise();
+
+      if (response && response.success) {
+        return response.data;
+      }
+      return { hasActiveDiscussion: false };
+    } catch (error) {
+      console.error('Error fetching active discussion:', error);
+      return { hasActiveDiscussion: false };
+    }
+  }
+
+  // ===== LEGACY METHODS =====
 
   public getRequests(): DiscussionRequest[] {
     return [...this.requests];
@@ -145,7 +349,7 @@ export class ConsultationService {
         const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
-        fetch(`${apiUrl}/consultations/send`, {
+        fetch(`${apiUrl}/consultations/send-legacy`, {
           method: 'POST',
           headers,
           body: JSON.stringify(newReq),

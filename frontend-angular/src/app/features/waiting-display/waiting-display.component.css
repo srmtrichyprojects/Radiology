@@ -36,20 +36,25 @@
   z-index: 9999;
 }
 
+/* Hide room navigation in fullscreen mode */
+.waiting-display-container.is-fullscreen .wd-room-tabs {
+  display: none;
+}
+
 /* ============================================================
-   ROOM SELECTION TABS (2-Row Exact Vercel Reference Match)
+   ROOM SELECTION TABS (Single Horizontal Row)
    ============================================================ */
 
 .wd-room-tabs {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
   padding: 4px 24px 10px;
   width: 100%;
   box-sizing: border-box;
   flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .wd-tabs-row {
@@ -57,7 +62,8 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: min-content;
 }
 
 .wd-tab-btn {
@@ -77,6 +83,7 @@
   white-space: nowrap;
   outline: none;
   user-select: none;
+  flex-shrink: 0;
 }
 
 .wd-tab-btn:hover {
@@ -102,6 +109,12 @@
   padding: 6px 36px 14px;
   width: 100%;
   box-sizing: border-box;
+}
+
+/* Adjust spacing in fullscreen mode */
+.waiting-display-container.is-fullscreen .waiting-display-body {
+  padding: 24px 36px 14px;
+  justify-content: flex-start;
 }
 
 /* Rotating Room Viewport */
@@ -144,5 +157,175 @@
   }
   .waiting-display-body {
     padding: 6px 16px 10px;
+  }
+}
+
+/* ============================================================
+   NEXT 5 PATIENTS WAITING CARD (Reduced Width, Centered)
+   ============================================================ */
+
+.wd-next-patients-card {
+  width: 72%;
+  max-width: 760px;
+  margin: 32px auto 0;
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.wd-card-header {
+  background-color: #176B5B;
+  color: #ffffff;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wd-card-header svg {
+  flex-shrink: 0;
+}
+
+.wd-card-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: 0.01em;
+  flex: 1;
+}
+
+.wd-patients-table {
+  background: #ffffff;
+}
+
+.wd-table-header {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2.2fr;
+  background-color: #d1fae5;
+  border-bottom: 1px solid #a7f3d0;
+  padding: 14px 24px;
+  gap: 20px;
+}
+
+.wd-th {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #065f46;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.wd-th-name {
+  text-align: left;
+}
+
+.wd-th-token {
+  text-align: center;
+}
+
+.wd-th-protocol {
+  text-align: left;
+  padding-left: 24px;
+}
+
+.wd-table-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2.2fr;
+  padding: 16px 24px;
+  gap: 20px;
+  border-bottom: 1px solid #e5e7eb;
+  transition: background-color 0.15s;
+}
+
+.wd-table-row:last-child {
+  border-bottom: none;
+}
+
+.wd-table-row:hover {
+  background-color: #f9fafb;
+}
+
+.wd-td {
+  font-size: 0.95rem;
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+}
+
+.wd-td-name {
+  font-weight: 600;
+  justify-content: flex-start;
+}
+
+.wd-td-token {
+  justify-content: center;
+}
+
+.wd-td-protocol {
+  font-weight: 500;
+  color: #4b5563;
+  justify-content: flex-start;
+  padding-left: 24px;
+}
+
+.wd-token-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  background-color: #d1fae5;
+  color: #065f46;
+  font-weight: 700;
+  font-size: 0.85rem;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
+.wd-empty-state {
+  padding: 48px 24px;
+  text-align: center;
+  color: #9ca3af;
+  font-size: 0.95rem;
+}
+
+.wd-empty-state p {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .wd-next-patients-card {
+    width: 90%;
+    margin-top: 24px;
+  }
+
+  .wd-card-header {
+    padding: 14px 18px;
+  }
+
+  .wd-card-title {
+    font-size: 1rem;
+  }
+
+  .wd-table-header,
+  .wd-table-row {
+    grid-template-columns: 1.5fr 1fr 1.7fr;
+    padding: 12px 18px;
+    gap: 14px;
+  }
+
+  .wd-th-protocol,
+  .wd-td-protocol {
+    padding-left: 12px;
+  }
+
+  .wd-th,
+  .wd-td {
+    font-size: 0.82rem;
+  }
+
+  .wd-token-badge {
+    font-size: 0.78rem;
+    padding: 3px 10px;
   }
 }

@@ -225,6 +225,40 @@
 }
 
 /* ═══════════════════════════════════════
+   ACTIONS COLUMN
+═══════════════════════════════════════ */
+.um-td-actions {
+  white-space: nowrap;
+}
+
+.um-action-link {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  user-select: none;
+
+  &:not(.disabled):hover {
+    opacity: 0.75;
+  }
+
+  &.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &.um-action-link--edit {
+    color: #16a34a;
+    margin-right: 12px;
+  }
+
+  &.um-action-link--delete {
+    color: #ef4444;
+  }
+}
+
+/* ═══════════════════════════════════════
    MODALS
 ═══════════════════════════════════════ */
 .um-overlay {

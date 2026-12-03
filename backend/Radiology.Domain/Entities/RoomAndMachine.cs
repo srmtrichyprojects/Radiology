@@ -27,9 +27,23 @@ public class Machine
     public string Modality { get; set; } = string.Empty;
     public string Room { get; set; } = string.Empty;
     public string Status { get; set; } = "available"; // available, active, maintenance, locked
+    
+    /// <summary>
+    /// Legacy field - maintained for backward compatibility with HOD workflow.
+    /// Dual-written when Radiologist assigned via StaffAssignments.
+    /// </summary>
     public string? Doctor { get; set; }
+    
+    /// <summary>
+    /// Legacy field - deprecated but preserved for backward compatibility.
+    /// </summary>
     public string? Nurse { get; set; }
+    
+    /// <summary>
+    /// Legacy field - deprecated but preserved for backward compatibility.
+    /// </summary>
     public string? Assistant { get; set; }
+    
     public int MaxPatients { get; set; } = 20;
     public int QueueCapacity { get; set; } = 8;
     public string? LockReason { get; set; }
@@ -40,6 +54,11 @@ public class Machine
 
     public Room? AssignedRoom { get; set; }
     public ICollection<Token> Tokens { get; set; } = new List<Token>();
+    
+    /// <summary>
+    /// Staff assignments via normalized junction table (source of truth).
+    /// </summary>
+    public ICollection<MachineStaffAssignment> StaffAssignments { get; set; } = new List<MachineStaffAssignment>();
 }
 
 public class MachineLockRequest

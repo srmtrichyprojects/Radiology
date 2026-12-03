@@ -26,12 +26,10 @@ export class QueueFiltersComponent {
 
   readonly statusOptions = [
     { value: 'all', label: 'All statuses' },
-    { value: 'active', label: 'Active' },
-    { value: 'called', label: 'Called' },
     { value: 'waiting', label: 'Waiting' },
-    { value: 'pending', label: 'Pending' },
-    { value: 'completed', label: 'Completed' },
-    { value: 'no-show', label: 'No Show' },
+    { value: 'called', label: 'Called' },
+    { value: 'active', label: 'In Progress' },
+    { value: 'noshow', label: 'No Show' },
   ];
 
   readonly priorityOptions = [

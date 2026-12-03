@@ -1,9 +1,26 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { SupabaseService } from '../../core/services/supabase.service';
+import { HttpClient } from '@angular/common/http';
 import { TokenService } from '../../core/services/token.service';
 import { Token } from '../../core/models';
+import { resolveApiUrl } from '../../core/services/api-url.helper';
+
+interface ScheduledAppointment {
+  id: string;
+  tokenNumber: string;
+  patient: {
+    id: number;
+    name: string;
+    uhid: string;
+  };
+  scheduledDate: string;
+  doctor: string;
+  protocol: string;
+  room: string;
+  priority: string;
+  status: string;
+}
 
 @Component({
   selector: 'app-scheduled-checkin',
@@ -13,7 +30,7 @@ import { Token } from '../../core/models';
   styleUrl: './scheduled-checkin.component.css',
 })
 export class ScheduledCheckInComponent implements OnInit, OnDestroy {
-  private supabase = inject(SupabaseService).client;
+  private http = inject(HttpClient);
   private tokenService = inject(TokenService);
 
   todayStr = this.getTodayDateString();
@@ -24,7 +41,7 @@ export class ScheduledCheckInComponent implements OnInit, OnDestroy {
   checkingInId: any = null;
   toastMessage: string | null = null;
 
-  scheduledTokens: Token[] = [];
+  scheduledAppointments: ScheduledAppointment[] = [];
 
   ngOnInit(): void {
     this.fetchScheduledTokens();
@@ -50,103 +67,67 @@ export class ScheduledCheckInComponent implements OnInit, OnDestroy {
     }
   }
 
-  formatModality(token: Token): string {
-    const raw = ((token.rooms as any)?.modality || token.modality_id || token.modalityId || '').toLowerCase().trim();
-    if (raw === 'mri') return 'MRI';
-    if (raw === 'ct') return 'CT';
-    if (raw === 'ultrasound' || raw === 'usg') return 'Ultrasound';
-    if (raw === 'xray' || raw === 'x-ray') return 'X-Ray';
-    if (raw === 'mammogram' || raw === 'mammo') return 'Mammogram';
-    if (raw === 'doppler') return 'Doppler';
-    return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '—';
-  }
-
   async fetchScheduledTokens(): Promise<void> {
     try {
       this.loading = true;
       this.error = null;
 
-      try {
-        const { data, error } = await this.supabase
-          .from('tokens')
-          .select(`
-            id,
-            token_number,
-            patient_id,
-            room_id,
-            machine_id,
-            modality_id,
-            protocol_id,
-            priority,
-            status,
-            scheduled_date,
-            sequence_date,
-            created_at,
-            patients (
-              id,
-              name,
-              uhid,
-              age,
-              gender,
-              mobile
-            ),
-            rooms (
-              id,
-              name,
-              modality
-            ),
-            protocols (
-              id,
-              name,
-              duration
-            )
-          `)
-          .order('created_at', { ascending: false });
+      const apiUrl = resolveApiUrl();
+      const response = await this.http.get<any>(
+        `${apiUrl}/tokens/scheduled`
+      ).toPromise();
 
-        if (!error && Array.isArray(data) && data.length > 0) {
-          this.scheduledTokens = data.filter(
-            (t: any) =>
-              t.status === 'scheduled' ||
-              (t.priority === 'P4' && t.status !== 'completed' && t.status !== 'no-show')
-          ) as unknown as Token[];
-          return;
-        }
-      } catch (e) {
-        console.warn('Supabase scheduled fetch fallback:', e);
+      if (response && response.success && Array.isArray(response.data)) {
+        // Map backend TokenDto to our ScheduledAppointment interface
+        this.scheduledAppointments = response.data.map((token: any) => ({
+          id: token.id,
+          tokenNumber: token.tokenNumber || token.token_number,
+          patient: {
+            id: token.patient?.id || token.patientId || token.patient_id,
+            name: token.patient?.name || token.patients?.name || 'Unknown Patient',
+            uhid: token.patient?.uhid || token.patients?.uhid || '—',
+          },
+          scheduledDate: token.scheduledDate || token.scheduled_date || token.sequenceDate || token.sequence_date,
+          doctor: token.doctorName || token.rooms?.radiologist || token.room?.radiologist || '—',
+          protocol: token.protocol?.name || token.protocols?.name || token.protocolId || token.protocol_id || '—',
+          room: token.room?.name || token.rooms?.name || 'Room 101',
+          priority: token.priority || 'P3',
+          status: token.status || 'scheduled',
+        }));
+      } else {
+        this.scheduledAppointments = [];
       }
-
-      // Fallback from TokenService
-      const allTokens = this.tokenService.getAllTokens();
-      this.scheduledTokens = allTokens.filter(
-        (t) =>
-          t.status === 'scheduled' ||
-          (t.priority === 'P4' && t.status !== 'completed' && t.status !== 'no-show')
-      );
     } catch (err: any) {
-      this.error = err.message || 'Unable to load scheduled bookings.';
+      console.error('Error fetching scheduled appointments:', err);
+      this.error = err.error?.message || err.message || 'Unable to load scheduled bookings.';
+      this.scheduledAppointments = [];
     } finally {
       this.loading = false;
     }
   }
 
-  get filteredTokens(): Token[] {
-    let list = this.scheduledTokens;
+  get filteredAppointments(): ScheduledAppointment[] {
+    let list = this.scheduledAppointments;
 
+    // Filter by selected date
     if (this.selectedDate) {
-      list = list.filter((t) => {
-        const sDate = t.scheduled_date || t.sequence_date;
-        return sDate === this.selectedDate;
-      });
+      list = list.filter((apt) => apt.scheduledDate === this.selectedDate);
     }
 
+    // Filter by search query
     if (this.searchQuery.trim()) {
       const q = this.searchQuery.trim().toLowerCase();
-      list = list.filter((t) => {
-        const pat = t.patient || t.patients;
-        const name = (pat?.name || '').toLowerCase();
-        const uhid = (pat?.uhid || '').toLowerCase();
-        const tok = (t.token_number || t.tokenNumber || String(t.id)).toLowerCase();
-        return name.includes(q) || uhid.includes(q) || tok.includes(q);
+      list = list.filter((apt) => {
+        const name = (apt.patient.name || '').toLowerCase();
+        const uhid = (apt.patient.uhid || '').toLowerCase();
+        const patientId = String(apt.patient.id || '').toLowerCase();
+        const tokenNum = (apt.tokenNumber || '').toLowerCase();
+        return (
+          name.includes(q) ||
+          uhid.includes(q) ||
+          patientId.includes(q) ||
+          tokenNum.includes(q)
+        );
       });
     }
 
@@ -165,9 +146,8 @@ export class ScheduledCheckInComponent implements OnInit, OnDestroy {
     }
   }
 
-  isFutureDate(token: Token): boolean {
-    const sDate = token.scheduled_date || token.sequence_date;
-    return !!(sDate && sDate > this.todayStr);
+  isFutureDate(appointment: ScheduledAppointment): boolean {
+    return !!(appointment.scheduledDate && appointment.scheduledDate > this.todayStr);
   }
 
   showToast(msg: string): void {
@@ -177,58 +157,40 @@ export class ScheduledCheckInComponent implements OnInit, OnDestroy {
     }, 4000);
   }
 
-  async onCheckIn(token: Token): Promise<void> {
-    if (!token || this.checkingInId) return;
+  async onCheckIn(appointment: ScheduledAppointment): Promise<void> {
+    if (!appointment || this.checkingInId) return;
 
-    const tokenScheduledDate = token.scheduled_date || token.sequence_date;
-    if (tokenScheduledDate && tokenScheduledDate > this.todayStr) {
+    if (appointment.scheduledDate && appointment.scheduledDate > this.todayStr) {
       alert(
         `Cannot check in: this appointment is scheduled for ${this.formatDisplayDate(
-          tokenScheduledDate
+          appointment.scheduledDate
         )}. Only bookings scheduled for today can be checked into the active queue.`
       );
       return;
     }
 
-    this.checkingInId = token.id;
+    this.checkingInId = appointment.id;
 
     try {
-      const nowIso = new Date().toISOString();
-      try {
-        await this.supabase.rpc('checkin_scheduled_token', {
-          p_token_id: token.id,
-        });
-      } catch (rpcErr) {
-        await this.supabase
-          .from('tokens')
-          .update({
-            status: 'waiting',
-            queue_entered_at: nowIso,
-          })
-          .eq('id', token.id);
+      const apiUrl = resolveApiUrl();
+      const response = await this.http.post<any>(
+        `${apiUrl}/tokens/${appointment.id}/checkin`,
+        {}
+      ).toPromise();
+
+      if (response && response.success) {
+        this.showToast(
+          `Patient ${appointment.patient.name} (${appointment.tokenNumber}) checked in successfully.`
+        );
+        this.fetchScheduledTokens();
+      } else {
+        throw new Error(response?.message || 'Check-in failed');
       }
-
-      this.tokenService.updateToken(token.id, {
-        status: 'waiting',
-      });
-
-      const pat = token.patient || token.patients;
-      const tokName = token.token_number || token.tokenNumber || String(token.id);
-      this.showToast(`Patient ${pat?.name || 'Patient'} (${tokName}) checked in successfully.`);
-
-      this.fetchScheduledTokens();
     } catch (err: any) {
       console.error('Check-in error:', err);
-      alert('Failed to check in appointment.');
+      alert(err.error?.message || err.message || 'Failed to check in appointment.');
     } finally {
       this.checkingInId = null;
     }
-  }
-
-  getRoomName(tok: any): string {
-    const rm = tok?.rooms || tok?.room;
-    if (Array.isArray(rm) && rm.length > 0) return rm[0].name;
-    if (rm && typeof rm === 'object' && rm.name) return rm.name;
-    return tok?.roomId || tok?.room_id || 'Room 101';
   }
 }

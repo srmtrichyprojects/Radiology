@@ -1,6 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { WorkLogService, WorkLogDto } from '../../../core/services/worklog.service';
+import * as XLSX from 'xlsx';
 
 export interface WorklogRow {
   date: string;
@@ -33,28 +35,18 @@ export interface AuditRow {
   templateUrl: './worklog.component.html',
   styleUrls: ['./worklog.component.scss']
 })
-export class WorklogComponent {
+export class WorklogComponent implements OnInit {
+  private workLogService = inject(WorkLogService);
 
   activeTab: 'duty' | 'audit' = 'duty';
+  isLoadingWorkLogs: boolean = false;
 
   // ── Staff Duty Log state ───────────────────────────────────────────────────
   selectedDoctor = 'all';
   fromDate = '';
   toDate = '';
 
-  readonly allRows: WorklogRow[] = [
-    { date: '25-11-2026', doctorId: 'EMP-REC',   doctorName: 'Kavita',     loginTime: '08:30 AM', logoutTime: 'Active',   workingMinutes:  56, patientsHandled: 0 },
-    { date: '25-11-2026', doctorId: 'EMP-HOD',   doctorName: 'HOD',        loginTime: '09:18 AM', logoutTime: '09:30 AM', workingMinutes:  12, patientsHandled: 0 },
-    { date: '25-11-2026', doctorId: 'EMP-REC',   doctorName: 'Kavita',     loginTime: '08:43 AM', logoutTime: '09:17 AM', workingMinutes:  34, patientsHandled: 0 },
-    { date: '24-11-2026', doctorId: 'EMP-REC',   doctorName: 'Kavita',     loginTime: '08:38 PM', logoutTime: 'Active',   workingMinutes: 798, patientsHandled: 0 },
-    { date: '24-11-2026', doctorId: 'EMP-RAD',   doctorName: 'Pradeep',    loginTime: '05:06 PM', logoutTime: '09:08 PM', workingMinutes:   1, patientsHandled: 0 },
-    { date: '24-11-2026', doctorId: 'EMP-ADMIN', doctorName: 'Admin User', loginTime: '02:22 PM', logoutTime: 'Active',   workingMinutes:1204, patientsHandled: 0 },
-    { date: '24-11-2026', doctorId: 'EMP-HOD',   doctorName: 'HOD',        loginTime: '01:33 PM', logoutTime: '09:08 PM', workingMinutes: 453, patientsHandled: 0 },
-    { date: '24-11-2026', doctorId: 'EMP-HOD',   doctorName: 'HOD',        loginTime: '01:31 PM', logoutTime: '01:33 PM', workingMinutes:   1, patientsHandled: 0 },
-    { date: '24-11-2026', doctorId: 'EMP-RAD',   doctorName: 'Pradeep',    loginTime: '01:25 PM', logoutTime: '01:31 PM', workingMinutes:   4, patientsHandled: 0 },
-    { date: '24-11-2026', doctorId: 'EMP-REC',   doctorName: 'Kavita',     loginTime: '11:13 AM', logoutTime: '01:25 PM', workingMinutes: 129, patientsHandled: 0 },
-    { date: '24-11-2026', doctorId: 'EMP-ADMIN', doctorName: 'Admin User', loginTime: '11:14 AM', logoutTime: 'Active',   workingMinutes:1393, patientsHandled: 0 },
-  ];
+  allRows: WorklogRow[] = [];
 
   readonly doctorOptions: { id: string; name: string }[] = [
     { id: 'all',       name: 'All Doctors'  },
@@ -63,6 +55,33 @@ export class WorklogComponent {
     { id: 'EMP-RAD',   name: 'Pradeep'      },
     { id: 'EMP-ADMIN', name: 'Admin User'   },
   ];
+
+  ngOnInit(): void {
+    this.loadWorkLogs();
+  }
+
+  async loadWorkLogs(): Promise<void> {
+    try {
+      this.isLoadingWorkLogs = true;
+      const data = await this.workLogService.getStaffDutyLogs(this.selectedDoctor);
+      
+      // Convert API data to component format
+      this.allRows = data.map(dto => ({
+        date: dto.date,
+        doctorId: dto.doctorId,
+        doctorName: dto.doctorName,
+        loginTime: dto.loginTime,
+        logoutTime: dto.logoutTime,
+        workingMinutes: dto.workingMinutes,
+        patientsHandled: dto.patientsHandled
+      }));
+    } catch (error) {
+      console.error('Error loading work logs:', error);
+      this.allRows = [];
+    } finally {
+      this.isLoadingWorkLogs = false;
+    }
+  }
 
   get filteredRows(): WorklogRow[] {
     return this.allRows.filter(r => {
@@ -93,7 +112,58 @@ export class WorklogComponent {
   }
 
   exportToExcel(): void {
-    console.log('Export to Excel — ready for real xlsx integration', this.filteredRows);
+    try {
+      // Check if there's data to export
+      if (!this.filteredRows || this.filteredRows.length === 0) {
+        alert('No data available to export. Please ensure WorkLog records exist in the database.');
+        return;
+      }
+
+      // Prepare data for Excel export matching template structure
+      const excelData = this.filteredRows.map(row => ({
+        'Date': row.date,
+        'Doctor ID': row.doctorId,
+        'Doctor Name': row.doctorName,
+        'Login Time': row.loginTime,
+        'Logout Time': row.logoutTime,
+        'Working Hours': this.formatWorking(row.workingMinutes),
+        'Patients Handled': row.patientsHandled
+      }));
+
+      // Create worksheet
+      const worksheet: XLSX.WorkSheet = XLSX.utils.json_to_sheet(excelData);
+
+      // Set column widths to match template
+      const columnWidths = [
+        { wch: 12 },  // Date
+        { wch: 15 },  // Doctor ID
+        { wch: 20 },  // Doctor Name
+        { wch: 12 },  // Login Time
+        { wch: 12 },  // Logout Time
+        { wch: 15 },  // Working Hours
+        { wch: 18 }   // Patients Handled
+      ];
+      worksheet['!cols'] = columnWidths;
+
+      // Create workbook
+      const workbook: XLSX.WorkBook = {
+        Sheets: { 'WorkLog': worksheet },
+        SheetNames: ['WorkLog']
+      };
+
+      // Generate filename with current date
+      const today = new Date();
+      const dateStr = `${String(today.getDate()).padStart(2, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${today.getFullYear()}`;
+      const filename = `WorkLog_Report_${dateStr}.xlsx`;
+
+      // Export file
+      XLSX.writeFile(workbook, filename);
+
+      console.log(`Successfully exported ${this.filteredRows.length} WorkLog records to ${filename}`);
+    } catch (error) {
+      console.error('Error exporting to Excel:', error);
+      alert('Failed to export WorkLog data. Please try again or contact support.');
+    }
   }
 
   setTab(tab: 'duty' | 'audit'): void {

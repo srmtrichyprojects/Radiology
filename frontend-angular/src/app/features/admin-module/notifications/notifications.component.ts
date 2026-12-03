@@ -21,9 +21,9 @@ export class NotificationsComponent {
   activeTab: TabKey = 'incoming';
 
   tabs: NotifTab[] = [
-    { key: 'incoming', label: 'Incoming for You',    count: 0 },
+    { key: 'incoming', label: 'Incoming',    count: 0 },
     { key: 'active',   label: 'Active Consultation', count: 0 },
-    { key: 'sent',     label: 'Sent by You',         count: 0 },
+    { key: 'sent',     label: 'Sent',         count: 0 },
     { key: 'all',      label: 'All Requests',        count: 0 },
   ];
 

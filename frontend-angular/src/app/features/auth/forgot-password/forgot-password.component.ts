@@ -2,7 +2,8 @@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-forgot-password',
@@ -12,12 +13,18 @@ import { AuthService } from '../../../core/services/auth.service';
   styleUrls: ['../login/login.component.css', './forgot-password.component.css'],
 })
 export class ForgotPasswordComponent {
-  private authService = inject(AuthService);
+  private http = inject(HttpClient);
 
   email = '';
   error = '';
   successMsg = '';
   loading = false;
+  isValidEmail = true;
+
+  validateEmail(): void {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    this.isValidEmail = !this.email || emailRegex.test(this.email.trim());
+  }
 
   async onSubmit(): Promise<void> {
     this.error = '';
@@ -29,16 +36,31 @@ export class ForgotPasswordComponent {
       return;
     }
 
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmed)) {
+      this.error = 'Please enter a valid email address.';
+      return;
+    }
+
     this.loading = true;
     try {
-      const res = await this.authService.resetPasswordForEmail(trimmed);
-      if (res.success) {
-        this.successMsg = res.message || 'A password reset link has been sent to your email.';
+      const response = await this.http.post<any>(
+        `${environment.apiUrl}/auth/forgot-password`,
+        { email: trimmed },
+        { headers: new HttpHeaders({ 'Content-Type': 'application/json' }) }
+      ).toPromise();
+
+      if (response && response.success) {
+        this.successMsg = response.message || 'If your email is registered, you will receive a password reset link shortly.';
+        this.email = ''; // Clear email field on success
       } else {
-        this.error = res.message || 'Failed to send password reset email.';
+        this.error = response?.message || 'Failed to process password reset request.';
       }
     } catch (err: any) {
-      this.error = err.message || 'An unexpected error occurred.';
+      console.error('Password reset error:', err);
+      // Show generic message even on errors (security best practice)
+      this.successMsg = 'If your email is registered, you will receive a password reset link shortly.';
     } finally {
       this.loading = false;
     }

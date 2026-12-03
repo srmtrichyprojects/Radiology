@@ -7,6 +7,7 @@ import { QueueTransferModalComponent } from './components/queue-transfer-modal/q
 import { ChangePriorityModalComponent, PrioritySavePayload } from './components/change-priority-modal/change-priority-modal.component';
 import { SupabaseService, isSupabaseConfigured } from '../../core/services/supabase.service';
 import { TokenService } from '../../core/services/token.service';
+import { resolveApiUrl } from '../../core/services/api-url.helper';
 import {
   calculateQueueWaitTimes,
   sortOperationalQueueRows,
@@ -475,36 +476,6 @@ export class QueueControlComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  handleMoveUp(row: QueueRow) {
-    const key = `${row.roomId}:${row.priority}`;
-    const group = this.rows.filter(
-      r => r.roomId === row.roomId && r.priority === row.priority && (r.status === 'waiting' || r.status === 'pending')
-    );
-    const idx = group.findIndex(r => r.id === row.id);
-    if (idx > 0) {
-      const temp = group[idx];
-      group[idx] = group[idx - 1];
-      group[idx - 1] = temp;
-      this.manualOrderMap[key] = group.map(r => String(r.id));
-      this.saveManualOrder();
-    }
-  }
-
-  handleMoveDown(row: QueueRow) {
-    const key = `${row.roomId}:${row.priority}`;
-    const group = this.rows.filter(
-      r => r.roomId === row.roomId && r.priority === row.priority && (r.status === 'waiting' || r.status === 'pending')
-    );
-    const idx = group.findIndex(r => r.id === row.id);
-    if (idx >= 0 && idx < group.length - 1) {
-      const temp = group[idx];
-      group[idx] = group[idx + 1];
-      group[idx + 1] = temp;
-      this.manualOrderMap[key] = group.map(r => String(r.id));
-      this.saveManualOrder();
-    }
-  }
-
   async handleTransfer(transferPayload: string | { targetRoomId: string; reason?: string }) {
     const targetRoomId = typeof transferPayload === 'string' ? transferPayload : transferPayload.targetRoomId;
     const reason = typeof transferPayload === 'string' ? '' : (transferPayload.reason || '');
@@ -565,52 +536,48 @@ export class QueueControlComponent implements OnInit, OnDestroy {
     const patientName = t?.patientName || 'Patient';
 
     try {
-      const { error: rpcErr } = await this.supabase.client.rpc('update_token_priority', {
-        p_token_id: payload.tokenId,
-        p_new_priority: payload.newPriority,
-        p_reason: payload.reason,
-        p_changed_by: 'Queue Control Staff',
-        p_changed_by_role: 'Receptionist / Staff',
+      const apiUrl = resolveApiUrl();
+      
+      // Call backend REST API to update priority
+      const response = await fetch(`${apiUrl}/queue/set-priority`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(typeof window !== 'undefined' && localStorage.getItem('authToken') 
+            ? { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` } 
+            : {})
+        },
+        body: JSON.stringify({
+          tokenId: String(payload.tokenId),
+          priority: payload.newPriority,
+          reason: payload.reason
+        })
       });
 
-      if (rpcErr) {
-        console.warn('RPC update_token_priority notice, attempting direct update:', rpcErr);
+      const result = await response.json();
 
-        const { error: directErr } = await this.supabase.client
-          .from('tokens')
-          .update({ priority: payload.newPriority })
-          .eq('id', payload.tokenId);
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Failed to update priority in database.');
+      }
 
-        if (directErr) {
-          console.error('Direct token priority update error:', directErr);
-          throw new Error(directErr.message || 'Failed to update priority in database.');
-        }
-
-        try {
-          await this.supabase.client.from('audit_logs').insert({
-            action: 'Priority Changed',
-            target_type: 'token',
-            target_id: String(payload.tokenId),
-            performed_by: 'Queue Control Staff',
-            performed_by_role: 'Staff',
-            details: {
-              token_number: t?.tokenNumber,
-              room_id: t?.roomId,
-              old_priority: t?.priority,
-              new_priority: payload.newPriority,
-              reason: payload.reason,
-            },
-          });
-        } catch (auditErr) {
-          console.warn('Audit log write notice:', auditErr);
-        }
+      // Optional: Sync with Supabase if configured (non-blocking)
+      if (isSupabaseConfigured() && this.supabase.client) {
+        Promise.race([
+          this.supabase.client
+            .from('tokens')
+            .update({ priority: payload.newPriority })
+            .eq('id', payload.tokenId),
+          new Promise((_, reject) => setTimeout(() => reject('timeout'), 2000))
+        ]).catch(() => {
+          // Supabase sync failed silently, backend is authoritative
+        });
       }
 
       this.showToast(`Priority for ${patientName} updated to ${payload.newPriority} successfully.`);
       this.selectedPatientForPrio = null;
       await this.fetchQueueData();
     } catch (err: any) {
-      console.error('Unexpected error updating priority:', err);
+      console.error('Error updating priority:', err);
       this.showToast(err.message || 'Failed to update priority. Please try again.');
     }
   }

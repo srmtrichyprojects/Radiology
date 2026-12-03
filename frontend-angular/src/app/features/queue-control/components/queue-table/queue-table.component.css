@@ -334,54 +334,6 @@
   border-bottom: none !important;
 }
 
-/* ---- Manual Order Cell ---- */
-
-.qt-th-manual {
-  text-align: center;
-  min-width: 100px;
-}
-
-.qt-td-manual {
-  text-align: center;
-  white-space: nowrap;
-}
-
-.qt-move-controls {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-
-.qt-move-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  padding: 0;
-}
-
-.qt-move-btn:hover:not(:disabled) {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #0f172a;
-}
-
-.qt-move-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  border-color: #f1f5f9;
-  background: #f8fafc;
-  color: #94a3b8;
-}
-
 /* ---- Responsiveness ---- */
 
 @media (max-width: 1024px) {

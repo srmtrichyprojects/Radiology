@@ -30,18 +30,12 @@
     (transferClick)="handleTransferClick()"
   ></app-queue-filters>
 
-  <p class="qcp-info-text">
-    Waiting order is saved per room and day. Priority remains first (P1, P2, P3, P4); move controls reorder patients within the same room and priority. Active and called patients keep their existing precedence.
-  </p>
-
   <app-queue-table
     [rows]="rows"
     [selectedIds]="selectedIds"
     [loading]="loading"
     (selectIds)="handleSelectIds($event)"
     (openChangePriority)="handleOpenPriorityModal($event)"
-    (moveUp)="handleMoveUp($event)"
-    (moveDown)="handleMoveDown($event)"
   ></app-queue-table>
 
   @if (showTransferModal) {

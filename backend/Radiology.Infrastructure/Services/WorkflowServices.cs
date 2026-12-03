@@ -1,22 +1,28 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Radiology.Application.Common;
 using Radiology.Application.DTOs;
 using Radiology.Application.Interfaces;
 using Radiology.Domain.Entities;
 using Radiology.Domain.Enums;
 using Radiology.Infrastructure.Data;
+using System.Security.Claims;
 
 namespace Radiology.Infrastructure.Services;
 
 public class ConsultationService : IConsultationService
 {
     private readonly RadiologyDbContext _db;
+    private readonly ILogger<ConsultationService> _logger;
 
-    public ConsultationService(RadiologyDbContext db)
+    public ConsultationService(RadiologyDbContext db, ILogger<ConsultationService> logger)
     {
         _db = db;
+        _logger = logger;
     }
 
+    // ===== LEGACY METHODS =====
+    
     public async Task<ApiResponse<List<ConsultationRequestDto>>> GetRequestsForDoctorAsync(string doctorId)
     {
         var cleanId = doctorId.Trim().ToLower();
@@ -98,6 +104,521 @@ public class ConsultationService : IConsultationService
 
         await _db.SaveChangesAsync();
         return ApiResponse<bool>.Ok(true, "Doctor reassigned.");
+    }
+
+    // ===== PHASE 2 METHODS =====
+
+    public async Task<ApiResponse<DutyCoverStaffResponseDto>> GetDutyCoverStaffAsync(string category, int excludeUserId)
+    {
+        try
+        {
+            // Map category string to UserRole enum
+            if (!Enum.TryParse<UserRole>(category, true, out var roleEnum))
+            {
+                return ApiResponse<DutyCoverStaffResponseDto>.Fail("Invalid staff category.");
+            }
+
+            // Get all staff in this category
+            var staff = await _db.Users
+                .Where(u => u.Role == roleEnum && u.Id != excludeUserId && u.IsActive)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.EmployeeId,
+                    u.Name,
+                    u.Role
+                })
+                .ToListAsync();
+
+            // Check availability for each staff member
+            var staffDtos = new List<AvailableStaffDto>();
+
+            foreach (var person in staff)
+            {
+                var availability = await CheckUserAvailabilityAsync(person.Id);
+                
+                staffDtos.Add(new AvailableStaffDto
+                {
+                    UserId = person.Id,
+                    EmployeeId = person.EmployeeId,
+                    FullName = person.Name,
+                    Role = person.Role.ToString(),
+                    IsAvailable = availability.IsAvailable,
+                    UnavailableReason = availability.Reason
+                });
+            }
+
+            return ApiResponse<DutyCoverStaffResponseDto>.Ok(new DutyCoverStaffResponseDto
+            {
+                AvailableStaff = staffDtos
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in GetDutyCoverStaffAsync");
+            return ApiResponse<DutyCoverStaffResponseDto>.Fail("Failed to retrieve duty-cover staff.");
+        }
+    }
+
+    public async Task<ApiResponse<string>> SendExpertDiscussionRequestAsync(SendDiscussionRequestDto dto)
+    {
+        try
+        {
+            // Validation
+            if (dto.RequestedDurationMinutes < 1)
+            {
+                return ApiResponse<string>.Fail("Discussion duration must be a positive number.");
+            }
+
+            if (dto.DutyCoverPersonId <= 0)
+            {
+                return ApiResponse<string>.Fail("Duty-cover person is required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.Notes))
+            {
+                return ApiResponse<string>.Fail("Clinical notes are required and cannot be empty.");
+            }
+
+            // Parse user IDs
+            if (!int.TryParse(dto.FromDoctorId, out var fromDoctorIdInt))
+            {
+                return ApiResponse<string>.Fail("Invalid requesting doctor ID.");
+            }
+
+            if (!int.TryParse(dto.ToDoctorId, out var toDoctorIdInt))
+            {
+                return ApiResponse<string>.Fail("Invalid consulting doctor ID.");
+            }
+
+            // Validate duty-cover person is not same as requester or consultant
+            if (dto.DutyCoverPersonId == fromDoctorIdInt)
+            {
+                return ApiResponse<string>.Fail("Duty-cover person cannot be the same as requesting doctor.");
+            }
+
+            if (dto.DutyCoverPersonId == toDoctorIdInt)
+            {
+                return ApiResponse<string>.Fail("Duty-cover person cannot be the same as consulting doctor.");
+            }
+
+            // Verify duty-cover category matches user role
+            var dutyCoverPerson = await _db.Users.FindAsync(dto.DutyCoverPersonId);
+            if (dutyCoverPerson == null)
+            {
+                return ApiResponse<string>.Fail("Duty-cover person not found.");
+            }
+
+            if (dutyCoverPerson.Role.ToString() != dto.DutyCoverCategory)
+            {
+                return ApiResponse<string>.Fail($"Selected person is not a {dto.DutyCoverCategory}.");
+            }
+
+            // Check availability (advisory check - race conditions handled at /start)
+            var fromAvailability = await CheckUserAvailabilityAsync(fromDoctorIdInt);
+            if (!fromAvailability.IsAvailable)
+            {
+                return ApiResponse<string>.Fail($"Requesting doctor is not available: {fromAvailability.Reason}");
+            }
+
+            var toAvailability = await CheckUserAvailabilityAsync(toDoctorIdInt);
+            if (!toAvailability.IsAvailable)
+            {
+                return ApiResponse<string>.Fail($"Consulting doctor is not available: {toAvailability.Reason}");
+            }
+
+            var dutyAvailability = await CheckUserAvailabilityAsync(dto.DutyCoverPersonId);
+            if (!dutyAvailability.IsAvailable)
+            {
+                return ApiResponse<string>.Fail($"Duty-cover person is not available: {dutyAvailability.Reason}");
+            }
+
+            // Create consultation request
+            var requestId = $"req-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+            
+            var request = new ConsultationRequest
+            {
+                Id = requestId,
+                Type = "expert_discussion",
+                FromDoctorId = dto.FromDoctorId,
+                FromDoctorName = dto.FromDoctorName,
+                FromRoomId = dto.FromRoomId,
+                FromRoomName = dto.FromRoomName,
+                ToDoctorId = dto.ToDoctorId,
+                ToDoctorName = dto.ToDoctorName,
+                PatientId = dto.PatientId,
+                TokenNumber = dto.TokenNumber,
+                PatientName = dto.PatientName,
+                Protocol = dto.Protocol,
+                Notes = dto.Notes ?? string.Empty,
+                Status = DiscussionStatus.Pending,
+                RequestedDurationMinutes = dto.RequestedDurationMinutes,
+                DutyCoverPersonId = dto.DutyCoverPersonId,
+                DutyCoverCategory = dto.DutyCoverCategory,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.ConsultationRequests.Add(request);
+            await _db.SaveChangesAsync();
+
+            _logger.LogInformation("Created consultation request {RequestId} from {From} to {To} with duty-cover {DutyCover}",
+                requestId, dto.FromDoctorId, dto.ToDoctorId, dto.DutyCoverPersonId);
+
+            return ApiResponse<string>.Ok(requestId, "Consultation request sent successfully.");
+        }
+        catch (Npgsql.PostgresException pgEx) when (pgEx.SqlState == "23505")
+        {
+            _logger.LogWarning(pgEx, "Unique constraint violation in SendExpertDiscussionRequestAsync");
+            return ApiResponse<string>.Fail("One of the selected persons became unavailable. Please refresh and try again.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in SendExpertDiscussionRequestAsync");
+            return ApiResponse<string>.Fail("Failed to send consultation request.");
+        }
+    }
+
+    public async Task<ApiResponse<DiscussionTimingDto>> StartDiscussionAsync(string requestId, ClaimsPrincipal currentUser)
+    {
+        // Extract user ID from claims
+        if (!int.TryParse(currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+        {
+            return ApiResponse<DiscussionTimingDto>.Fail("User not authenticated.");
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+
+        try
+        {
+            var request = await _db.ConsultationRequests.FindAsync(requestId);
+            if (request == null)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Request not found.");
+            }
+
+            // Authorization: only consulting doctor can start
+            if (!int.TryParse(request.ToDoctorId, out var toDoctorIdInt) || toDoctorIdInt != userId)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Only the consulting doctor can start this discussion.");
+            }
+
+            // Status validation
+            if (request.Status != DiscussionStatus.Accepted)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Discussion must be in Accepted status to start.");
+            }
+
+            // Parse all user IDs
+            if (!int.TryParse(request.FromDoctorId, out var fromDoctorIdInt))
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Invalid requesting doctor ID.");
+            }
+
+            if (!request.DutyCoverPersonId.HasValue)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Duty-cover person is required.");
+            }
+
+            // Check cross-role availability before acquiring assignments
+            var requestingDoctorBusy = await _db.ActiveDiscussionAssignments
+                .AnyAsync(a => a.UserId == fromDoctorIdInt);
+            if (requestingDoctorBusy)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Requesting doctor is currently in another discussion.");
+            }
+
+            var consultingDoctorBusy = await _db.ActiveDiscussionAssignments
+                .AnyAsync(a => a.UserId == userId);
+            if (consultingDoctorBusy)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("You already have an active discussion.");
+            }
+
+            var dutyCoverBusy = await _db.ActiveDiscussionAssignments
+                .AnyAsync(a => a.UserId == request.DutyCoverPersonId.Value);
+            if (dutyCoverBusy)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Duty-cover person is currently in another discussion.");
+            }
+
+            var now = DateTime.UtcNow;
+
+            // Update discussion status and timing
+            request.Status = DiscussionStatus.InConsultation;
+            request.StartedAt = now;
+            request.UpdatedAt = now;
+
+            // Create 3 assignments atomically
+            var assignments = new[]
+            {
+                new ActiveDiscussionAssignment 
+                { 
+                    ConsultationRequestId = request.Id, 
+                    UserId = fromDoctorIdInt, 
+                    Role = "requesting_doctor",
+                    AssignedAt = now
+                },
+                new ActiveDiscussionAssignment 
+                { 
+                    ConsultationRequestId = request.Id, 
+                    UserId = toDoctorIdInt, 
+                    Role = "consulting_doctor",
+                    AssignedAt = now
+                },
+                new ActiveDiscussionAssignment 
+                { 
+                    ConsultationRequestId = request.Id, 
+                    UserId = request.DutyCoverPersonId.Value, 
+                    Role = "duty_cover_person",
+                    AssignedAt = now
+                }
+            };
+
+            _db.ActiveDiscussionAssignments.AddRange(assignments);
+
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            var expectedEnd = now.AddMinutes(request.RequestedDurationMinutes ?? 30);
+
+            _logger.LogInformation("Started discussion {RequestId}, users {Users} assigned",
+                requestId, string.Join(",", new[] { fromDoctorIdInt, toDoctorIdInt, request.DutyCoverPersonId.Value }));
+
+            return ApiResponse<DiscussionTimingDto>.Ok(new DiscussionTimingDto
+            {
+                RequestId = requestId,
+                Status = "in_consultation",
+                StartedAt = now,
+                ExpectedEndAt = expectedEnd,
+                RequestedDurationMinutes = request.RequestedDurationMinutes ?? 30,
+                ActualDurationMinutes = 0,
+                ElapsedMinutes = 0,
+                MinutesRemaining = (int)(expectedEnd - now).TotalMinutes
+            });
+        }
+        catch (Npgsql.PostgresException pgEx) when (pgEx.SqlState == "40001")
+        {
+            await transaction.RollbackAsync();
+            _logger.LogWarning(pgEx, "Serialization failure in StartDiscussionAsync for request {RequestId}", requestId);
+            return ApiResponse<DiscussionTimingDto>.Fail("A conflicting operation occurred. Please try again.");
+        }
+        catch (Npgsql.PostgresException pgEx) when (pgEx.SqlState == "23505")
+        {
+            await transaction.RollbackAsync();
+            
+            var constraintName = pgEx.ConstraintName ?? "";
+            if (constraintName.Equals("uq_activediscussionassignments_userid", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning(pgEx, "Unique constraint violation on user_id in StartDiscussionAsync for request {RequestId}", requestId);
+                return ApiResponse<DiscussionTimingDto>.Fail("One of the selected persons became unavailable. Please refresh and try again.");
+            }
+            
+            _logger.LogError(pgEx, "Unexpected unique constraint violation in StartDiscussionAsync: {ConstraintName}", constraintName);
+            return ApiResponse<DiscussionTimingDto>.Fail("A database constraint was violated. Please contact support.");
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Unexpected error in StartDiscussionAsync for request {RequestId}", requestId);
+            return ApiResponse<DiscussionTimingDto>.Fail("Failed to start discussion.");
+        }
+    }
+
+    public async Task<ApiResponse<DiscussionTimingDto>> EndDiscussionAsync(string requestId, ClaimsPrincipal currentUser)
+    {
+        // Extract user ID from claims
+        if (!int.TryParse(currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+        {
+            return ApiResponse<DiscussionTimingDto>.Fail("User not authenticated.");
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted);
+
+        try
+        {
+            var request = await _db.ConsultationRequests.FindAsync(requestId);
+            if (request == null)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Request not found.");
+            }
+
+            // Authorization check using server-side user ID
+            if (!int.TryParse(request.ToDoctorId, out var toDoctorIdInt))
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Invalid consulting doctor ID.");
+            }
+
+            bool isConsultingDoctor = toDoctorIdInt == userId;
+            bool isDutyCoverPerson = request.DutyCoverPersonId == userId;
+
+            if (!isConsultingDoctor && !isDutyCoverPerson)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("You are not authorized to end this discussion.");
+            }
+
+            if (!request.StartedAt.HasValue)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Discussion start time not found.");
+            }
+
+            var now = DateTime.UtcNow;
+
+            // Conditional database update ensures only one request succeeds
+            var affectedRows = await _db.ConsultationRequests
+                .Where(r => 
+                    r.Id == requestId && 
+                    r.Status == DiscussionStatus.InConsultation)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(r => r.Status, DiscussionStatus.Completed)
+                    .SetProperty(r => r.EndedAt, now)
+                    .SetProperty(r => r.UpdatedAt, now));
+
+            if (affectedRows == 0)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<DiscussionTimingDto>.Fail("Discussion has already been ended.");
+            }
+
+            // Delete assignments only after successful status update
+            await _db.ActiveDiscussionAssignments
+                .Where(a => a.ConsultationRequestId == requestId)
+                .ExecuteDeleteAsync();
+
+            await transaction.CommitAsync();
+
+            var actualDuration = (int)(now - request.StartedAt.Value).TotalMinutes;
+
+            _logger.LogInformation("Ended discussion {RequestId} by user {UserId}, duration {Duration} minutes",
+                requestId, userId, actualDuration);
+
+            return ApiResponse<DiscussionTimingDto>.Ok(new DiscussionTimingDto
+            {
+                RequestId = requestId,
+                Status = "completed",
+                StartedAt = request.StartedAt.Value,
+                EndedAt = now,
+                RequestedDurationMinutes = request.RequestedDurationMinutes ?? 30,
+                ActualDurationMinutes = actualDuration,
+                MinutesRemaining = 0
+            });
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Error ending discussion {RequestId}", requestId);
+            return ApiResponse<DiscussionTimingDto>.Fail("Failed to end discussion.");
+        }
+    }
+
+    public async Task<ApiResponse<ActiveDiscussionResponseDto>> GetActiveDiscussionAsync(ClaimsPrincipal currentUser)
+    {
+        try
+        {
+            // Derive userId from server-side claims (security-critical)
+            var userIdClaim = currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            {
+                _logger.LogWarning("Invalid user ID claim in GetActiveDiscussionAsync");
+                return ApiResponse<ActiveDiscussionResponseDto>.Fail("Invalid user authentication.");
+            }
+
+            // Query active_discussion_assignments table for cross-role check
+            var activeAssignment = await _db.ActiveDiscussionAssignments
+                .Where(a => a.UserId == userId)
+                .Include(a => a.ConsultationRequest)
+                .FirstOrDefaultAsync();
+
+            if (activeAssignment == null)
+            {
+                return ApiResponse<ActiveDiscussionResponseDto>.Ok(new ActiveDiscussionResponseDto
+                {
+                    HasActiveDiscussion = false
+                });
+            }
+
+            var discussion = activeAssignment.ConsultationRequest;
+
+            if (!discussion.StartedAt.HasValue)
+            {
+                return ApiResponse<ActiveDiscussionResponseDto>.Ok(new ActiveDiscussionResponseDto
+                {
+                    HasActiveDiscussion = false
+                });
+            }
+
+            var now = DateTime.UtcNow;
+            var expectedEnd = discussion.StartedAt.Value.AddMinutes(discussion.RequestedDurationMinutes ?? 30);
+            var elapsedMinutes = (int)(now - discussion.StartedAt.Value).TotalMinutes;
+            var remainingMinutes = Math.Max(0, (int)(expectedEnd - now).TotalMinutes);
+
+            return ApiResponse<ActiveDiscussionResponseDto>.Ok(new ActiveDiscussionResponseDto
+            {
+                HasActiveDiscussion = true,
+                ActiveDiscussion = new ActiveDiscussionDto
+                {
+                    RequestId = discussion.Id,
+                    PatientName = discussion.PatientName,
+                    TokenNumber = discussion.TokenNumber,
+                    Role = activeAssignment.Role,
+                    StartedAt = discussion.StartedAt.Value,
+                    ExpectedEndAt = expectedEnd,
+                    RequestedDurationMinutes = discussion.RequestedDurationMinutes ?? 30,
+                    ElapsedMinutes = elapsedMinutes,
+                    MinutesRemaining = remainingMinutes
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in GetActiveDiscussionAsync");
+            return ApiResponse<ActiveDiscussionResponseDto>.Fail("Failed to retrieve active discussion.");
+        }
+    }
+
+    // ===== PRIVATE HELPER METHODS =====
+
+    private async Task<(bool IsAvailable, string? Reason)> CheckUserAvailabilityAsync(int userId)
+    {
+        // Check if user is on PERSONAL bio break (exclude room-level Bio Break records)
+        var onBreak = await _db.BreakLogs
+            .Where(b => b.UserId == userId && 
+                        b.BreakEnd == null &&
+                        (b.Reason == null || !b.Reason.StartsWith("BioBreak")))
+            .AnyAsync();
+
+        if (onBreak)
+        {
+            return (false, "Currently on bio break");
+        }
+
+        // Check if user is in an active discussion (any role)
+        var inDiscussion = await _db.ActiveDiscussionAssignments
+            .Where(a => a.UserId == userId)
+            .Include(a => a.ConsultationRequest)
+            .FirstOrDefaultAsync();
+
+        if (inDiscussion != null)
+        {
+            var request = inDiscussion.ConsultationRequest;
+            var expectedEnd = request.StartedAt?.AddMinutes(request.RequestedDurationMinutes ?? 30);
+            var endTimeStr = expectedEnd?.ToString("HH:mm") ?? "unknown";
+            
+            return (false, $"Currently in discussion (expected end: {endTimeStr} UTC)");
+        }
+
+        return (true, null);
     }
 
     private static ConsultationRequestDto MapToDto(ConsultationRequest r)
