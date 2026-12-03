@@ -18,6 +18,7 @@ import { WaitingDisplayComponent } from './features/waiting-display/waiting-disp
 import { PatientPortalComponent } from './features/patient-portal/patient-portal.component';
 import { AdminDashboardComponent } from './features/admin-dashboard/admin-dashboard.component';
 import { RadiologyDashboardComponent } from './features/radiology-dashboard/radiology-dashboard.component';
+import { ProfileComponent } from './features/profile/profile.component';
 import { ADMIN_MODULE_ROUTES } from './features/admin-module/admin-module.routes';
 
 export const routes: Routes = [
@@ -105,6 +106,13 @@ export const routes: Routes = [
         component: RadiologyDashboardComponent,
         canActivate: [roleGuard],
         data: { pageId: 'radiology-resources' },
+      },
+
+      // Profile Page (Available to all authenticated users)
+      {
+        path: 'profile',
+        component: ProfileComponent,
+        canActivate: [authGuard],
       },
 
       // Admin Dashboard

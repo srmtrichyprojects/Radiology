@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Radiology.Application.Common;
 using Radiology.Application.DTOs;
 using Radiology.Application.Interfaces;
@@ -11,10 +12,12 @@ namespace Radiology.Infrastructure.Services;
 public class ResourceService : IResourceService
 {
     private readonly RadiologyDbContext _db;
+    private readonly ILogger<ResourceService> _logger;
 
-    public ResourceService(RadiologyDbContext db)
+    public ResourceService(RadiologyDbContext db, ILogger<ResourceService> logger)
     {
         _db = db;
+        _logger = logger;
     }
 
     public async Task<ApiResponse<List<RoomDto>>> GetRoomsAsync()
@@ -60,6 +63,11 @@ public class ResourceService : IResourceService
 
     private static readonly Dictionary<string, string> CanonicalDisplayIds = new(StringComparer.OrdinalIgnoreCase)
     {
+        { "MCH-CT-01", "MAC-CT-1" },
+        { "MCH-MAM-01", "MAC-MAM-1" },
+        { "MCH-MRI-01", "MAC-MRI-1" },
+        { "MCH-USG-01", "MAC-USG-1" },
+        { "MCH-XR-01", "MAC-XR-1" },
         { "mach-ct01", "MAC-CT-1" },
         { "mach-mam01", "MAC-MAM-1" },
         { "mach-mri01", "MAC-MRI-1" },
@@ -70,11 +78,6 @@ public class ResourceService : IResourceService
         { "MAC-MRI-1", "MAC-MRI-1" },
         { "MAC-USG-1", "MAC-USG-1" },
         { "MAC-XR-1", "MAC-XR-1" },
-        { "MCH-CT-01", "MAC-CT-1" },
-        { "MCH-MAM-01", "MAC-MAM-1" },
-        { "MCH-MRI-01", "MAC-MRI-1" },
-        { "MCH-USG-01", "MAC-USG-1" },
-        { "MCH-XR-01", "MAC-XR-1" },
     };
 
     private static readonly Dictionary<string, string> MachineIdAliases = new(StringComparer.OrdinalIgnoreCase)
@@ -84,11 +87,11 @@ public class ResourceService : IResourceService
         { "MAC-MRI-1", "mach-mri01" },
         { "MAC-USG-1", "mach-usg01" },
         { "MAC-XR-1", "mach-xray01" },
-        { "MCH-CT-01", "mach-ct01" },
-        { "MCH-MAM-01", "mach-mam01" },
-        { "MCH-MRI-01", "mach-mri01" },
-        { "MCH-USG-01", "mach-usg01" },
-        { "MCH-XR-01", "mach-xray01" },
+        { "mach-ct01", "mach-ct01" },
+        { "mach-mam01", "mach-mam01" },
+        { "mach-mri01", "mach-mri01" },
+        { "mach-usg01", "mach-usg01" },
+        { "mach-xray01", "mach-xray01" },
     };
 
     public static string ToCanonicalId(string id) =>
@@ -97,13 +100,17 @@ public class ResourceService : IResourceService
     private async Task<Machine?> FindMachineAsync(string id)
     {
         var target = id.Trim();
+        
+        // Try direct match first
         var match = await _db.Machines.FirstOrDefaultAsync(m => m.Id.ToLower() == target.ToLower());
         if (match != null) return match;
 
+        // Try alias lookup
         if (MachineIdAliases.TryGetValue(target, out var dbId))
         {
             return await _db.Machines.FirstOrDefaultAsync(m => m.Id.ToLower() == dbId.ToLower());
         }
+        
         return null;
     }
 

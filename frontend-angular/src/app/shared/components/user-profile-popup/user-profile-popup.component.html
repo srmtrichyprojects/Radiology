@@ -1,0 +1,79 @@
+<div class="profile-overlay" (click)="onOverlayClick($event)" (keydown)="onKeyDown($event)" tabindex="0">
+  <div class="profile-popup">
+    <div class="profile-header">
+      <h2 class="profile-title">Profile</h2>
+      <button type="button" class="profile-close" (click)="onClose()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    @if (loading) {
+      <div class="profile-loading">
+        <div class="loading-spinner"></div>
+        <p>Loading profile...</p>
+      </div>
+    } @else if (fullUserProfile) {
+      <div class="profile-content">
+        <div class="profile-avatar-section">
+          <div class="profile-avatar-large">
+            {{ getUserInitials() }}
+          </div>
+          <div class="profile-user-info">
+            <h3 class="profile-user-name">{{ fullUserProfile.name }}</h3>
+            <span class="profile-user-role">{{ fullUserProfile.role }}</span>
+          </div>
+        </div>
+
+        <div class="profile-details">
+          <div class="profile-detail-row">
+            <span class="profile-detail-label">Department</span>
+            <span class="profile-detail-value">{{ getDisplayValue(fullUserProfile.department) }}</span>
+          </div>
+
+          <div class="profile-detail-row">
+            <span class="profile-detail-label">Employee ID</span>
+            <span class="profile-detail-value">{{ getDisplayValue(fullUserProfile.employeeId || fullUserProfile.employee_id) }}</span>
+          </div>
+
+          <div class="profile-detail-row">
+            <span class="profile-detail-label">Email</span>
+            <span class="profile-detail-value profile-detail-value-email">{{ getDisplayValue(fullUserProfile.email) }}</span>
+          </div>
+
+          <div class="profile-detail-row">
+            <span class="profile-detail-label">Phone</span>
+            <span class="profile-detail-value">{{ getDisplayValue(fullUserProfile.phone || fullUserProfile.phone_number) }}</span>
+          </div>
+
+          @if (fullUserProfile.assignedRoom) {
+            <div class="profile-detail-row">
+              <span class="profile-detail-label">Assigned Room</span>
+              <span class="profile-detail-value">{{ fullUserProfile.assignedRoom }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="profile-actions">
+          <button type="button" class="profile-btn profile-btn-change-password" (click)="onChangePassword()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0110 0v4" />
+            </svg>
+            Change Password
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="profile-error">
+        <p>Unable to load profile information.</p>
+      </div>
+    }
+  </div>
+</div>
+
+@if (showChangePasswordModal) {
+  <app-change-password-modal (close)="onCloseChangePassword()" />
+}

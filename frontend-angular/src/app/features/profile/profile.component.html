@@ -1,0 +1,267 @@
+<div class="profile-page">
+  <!-- Page Header -->
+  <div class="profile-page-header">
+    <button type="button" class="back-btn" (click)="onBack()" aria-label="Go Back">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+      <span>Back</span>
+    </button>
+    <h1 class="profile-page-title">My Profile</h1>
+  </div>
+
+  @if (loading) {
+    <div class="profile-loading">
+      <div class="loading-spinner"></div>
+      <p>Loading profile...</p>
+    </div>
+  } @else if (fullUserProfile) {
+    <div class="profile-content-wrapper">
+      <!-- Profile Information Card -->
+      <div class="profile-card">
+        <div class="profile-card-header">
+          <h2 class="profile-card-title">Profile Information</h2>
+        </div>
+
+        <div class="profile-card-body">
+          <!-- Avatar and Basic Info Section -->
+          <div class="profile-info-section">
+            <div class="profile-avatar-container">
+              <div class="profile-avatar-large">
+                {{ getUserInitials() }}
+              </div>
+            </div>
+
+            <div class="profile-info-grid">
+              <div class="profile-info-item">
+                <span class="profile-info-label">Full Name</span>
+                <span class="profile-info-value">{{ fullUserProfile.name || 'Not provided' }}</span>
+              </div>
+
+              <div class="profile-info-item">
+                <span class="profile-info-label">Role</span>
+                <span class="profile-info-value profile-info-value-role">{{ fullUserProfile.role || 'Not provided' }}</span>
+              </div>
+
+              <div class="profile-info-item">
+                <span class="profile-info-label">Department</span>
+                <span class="profile-info-value">{{ getDisplayValue(fullUserProfile.department) }}</span>
+              </div>
+
+              <div class="profile-info-item">
+                <span class="profile-info-label">Employee ID</span>
+                <span class="profile-info-value">{{ getDisplayValue(fullUserProfile.employeeId || fullUserProfile.employee_id) }}</span>
+              </div>
+
+              <div class="profile-info-item">
+                <span class="profile-info-label">Email ID</span>
+                <span class="profile-info-value profile-info-value-email">{{ getDisplayValue(fullUserProfile.email) }}</span>
+              </div>
+
+              <div class="profile-info-item">
+                <span class="profile-info-label">Phone Number</span>
+                <span class="profile-info-value">{{ getDisplayValue(fullUserProfile.phoneNumber || fullUserProfile.phone_number || fullUserProfile.phone) }}</span>
+              </div>
+
+              @if (fullUserProfile.assignedRoom) {
+                <div class="profile-info-item">
+                  <span class="profile-info-label">Assigned Room</span>
+                  <span class="profile-info-value">{{ fullUserProfile.assignedRoom }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Change Password Card -->
+      <div class="profile-card">
+        <div class="profile-card-header" (click)="toggleChangePasswordSection()" style="cursor: pointer;">
+          <h2 class="profile-card-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0110 0v4" />
+            </svg>
+            Change Password
+          </h2>
+          <button type="button" class="toggle-btn" [class.toggle-btn-open]="showChangePasswordSection">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        @if (showChangePasswordSection) {
+          <div class="profile-card-body">
+            <form class="password-form" (ngSubmit)="onSubmitPasswordChange()">
+              @if (passwordErrorMessage) {
+                <div class="alert alert-error">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  {{ passwordErrorMessage }}
+                </div>
+              }
+
+              @if (passwordSuccessMessage) {
+                <div class="alert alert-success">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  {{ passwordSuccessMessage }}
+                </div>
+              }
+
+              <div class="form-group">
+                <label for="currentPassword" class="form-label">Current Password</label>
+                <div class="password-input-wrapper">
+                  <input
+                    type="{{ showCurrentPassword ? 'text' : 'password' }}"
+                    id="currentPassword"
+                    name="currentPassword"
+                    class="form-input"
+                    [(ngModel)]="currentPassword"
+                    placeholder="Enter your current password"
+                    [class.input-error]="validationErrors.currentPassword"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle-btn"
+                    (click)="onTogglePasswordVisibility('current')"
+                    aria-label="Toggle password visibility"
+                  >
+                    @if (showCurrentPassword) {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"></path>
+                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                      </svg>
+                    } @else {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                    }
+                  </button>
+                </div>
+                @if (validationErrors.currentPassword) {
+                  <span class="form-error">{{ validationErrors.currentPassword }}</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label for="newPassword" class="form-label">New Password</label>
+                <div class="password-input-wrapper">
+                  <input
+                    type="{{ showNewPassword ? 'text' : 'password' }}"
+                    id="newPassword"
+                    name="newPassword"
+                    class="form-input"
+                    [(ngModel)]="newPassword"
+                    placeholder="Enter your new password"
+                    [class.input-error]="validationErrors.newPassword"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle-btn"
+                    (click)="onTogglePasswordVisibility('new')"
+                    aria-label="Toggle password visibility"
+                  >
+                    @if (showNewPassword) {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"></path>
+                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                      </svg>
+                    } @else {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                    }
+                  </button>
+                </div>
+                @if (validationErrors.newPassword) {
+                  <span class="form-error">{{ validationErrors.newPassword }}</span>
+                }
+                <span class="form-hint">Password must be at least 6 characters long</span>
+              </div>
+
+              <div class="form-group">
+                <label for="confirmPassword" class="form-label">Confirm New Password</label>
+                <div class="password-input-wrapper">
+                  <input
+                    type="{{ showConfirmPassword ? 'text' : 'password' }}"
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    class="form-input"
+                    [(ngModel)]="confirmPassword"
+                    placeholder="Re-enter your new password"
+                    [class.input-error]="validationErrors.confirmPassword"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle-btn"
+                    (click)="onTogglePasswordVisibility('confirm')"
+                    aria-label="Toggle password visibility"
+                  >
+                    @if (showConfirmPassword) {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"></path>
+                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                      </svg>
+                    } @else {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                    }
+                  </button>
+                </div>
+                @if (validationErrors.confirmPassword) {
+                  <span class="form-error">{{ validationErrors.confirmPassword }}</span>
+                }
+              </div>
+
+              <div class="form-actions">
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  [disabled]="passwordLoading"
+                >
+                  @if (passwordLoading) {
+                    <span class="btn-spinner"></span>
+                    Changing...
+                  } @else {
+                    Change Password
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  (click)="toggleChangePasswordSection()"
+                  [disabled]="passwordLoading"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        }
+      </div>
+    </div>
+  } @else {
+    <div class="profile-error">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="8" x2="12" y2="12"></line>
+        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+      </svg>
+      <p>Unable to load profile information.</p>
+      <button type="button" class="btn btn-primary" (click)="onBack()">Go Back</button>
+    </div>
+  }
+</div>

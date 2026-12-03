@@ -102,6 +102,11 @@ export class SidebarComponent implements OnInit, OnDestroy {
     this.authService.logout();
   }
 
+  navigateToProfile(): void {
+    this.router.navigate(['/profile']);
+    this.closeSidebarOnMobile();
+  }
+
   closeSidebarOnMobile(): void {
     if (this.isOpen) {
       this.toggle.emit();

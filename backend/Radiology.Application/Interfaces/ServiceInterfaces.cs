@@ -13,6 +13,7 @@ public interface IAuthService
     Task<ApiResponse<UserDto>> GetCurrentUserAsync(int userId);
     Task<ApiResponse<bool>> ForgotPasswordAsync(ForgotPasswordDto request);
     Task<ApiResponse<bool>> ResetPasswordAsync(ResetPasswordDto request);
+    Task<ApiResponse<bool>> ChangePasswordAsync(int userId, ChangePasswordDto request);
 }
 
 public interface IUserService

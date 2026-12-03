@@ -316,6 +316,22 @@
   background-color: rgba(0, 0, 0, 0.05);
 }
 
+.sidebar-user-profile-section {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  border-radius: var(--radius-sm, 6px);
+  padding: 4px;
+  margin: -4px;
+  transition: background-color 0.15s ease;
+}
+
+.sidebar-user-profile-section:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
 .sidebar-user-avatar {
   width: 36px;
   height: 36px;
@@ -369,6 +385,7 @@
   align-items: center;
   justify-content: center;
   transition: background-color 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
 }
 
 .sidebar-user-settings:hover {

@@ -20,7 +20,7 @@
         [class.notif-tab--active]="activeTab === 'incoming'"
         (click)="activeTab = 'incoming'"
       >
-        Incoming for You ({{ pendingIncomingRequests.length }})
+        Incoming ({{ pendingIncomingRequests.length }})
       </button>
       <button
         type="button"
@@ -36,7 +36,7 @@
         [class.notif-tab--active]="activeTab === 'outgoing'"
         (click)="activeTab = 'outgoing'"
       >
-        Sent by You ({{ outgoingRequests.length }})
+        Sent ({{ outgoingRequests.length }})
       </button>
       <button
         type="button"

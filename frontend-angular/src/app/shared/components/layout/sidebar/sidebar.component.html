@@ -216,17 +216,23 @@
   <!-- Bottom User Profile Card -->
   @if (currentUser) {
     <div class="sidebar-user">
-      <div class="sidebar-user-avatar">
-        {{ getUserInitials(currentUser.name) }}
-      </div>
-      <div class="sidebar-user-info">
-        <span class="sidebar-user-name" [title]="currentUser.name">{{ currentUser.name }}</span>
-        <span class="sidebar-user-role">{{ currentUser.role }}</span>
+      <div 
+        class="sidebar-user-profile-section"
+        (click)="navigateToProfile()"
+        title="View Profile"
+      >
+        <div class="sidebar-user-avatar">
+          {{ getUserInitials(currentUser.name) }}
+        </div>
+        <div class="sidebar-user-info">
+          <span class="sidebar-user-name" [title]="currentUser.name">{{ currentUser.name }}</span>
+          <span class="sidebar-user-role">{{ currentUser.role }}</span>
+        </div>
       </div>
       <button
         type="button"
         class="sidebar-user-settings"
-        (click)="onLogout()"
+        (click)="onLogout(); $event.stopPropagation()"
         title="Sign Out"
         aria-label="Sign Out"
       >

@@ -348,6 +348,72 @@ public class AuthService : IAuthService
     }
 
     /// <summary>
+    /// Change password for the currently authenticated user
+    /// </summary>
+    public async Task<ApiResponse<bool>> ChangePasswordAsync(int userId, ChangePasswordDto request)
+    {
+        // Validate input
+        if (string.IsNullOrWhiteSpace(request.CurrentPassword) ||
+            string.IsNullOrWhiteSpace(request.NewPassword) ||
+            string.IsNullOrWhiteSpace(request.ConfirmPassword))
+        {
+            return ApiResponse<bool>.Fail("All password fields are required.");
+        }
+
+        if (request.NewPassword != request.ConfirmPassword)
+        {
+            return ApiResponse<bool>.Fail("New password and confirmation password do not match.");
+        }
+
+        if (request.NewPassword.Length < 6)
+        {
+            return ApiResponse<bool>.Fail("New password must be at least 6 characters long.");
+        }
+
+        if (request.CurrentPassword == request.NewPassword)
+        {
+            return ApiResponse<bool>.Fail("New password must be different from the current password.");
+        }
+
+        // Get user from database
+        var user = await _db.Users.FindAsync(userId);
+        if (user == null)
+        {
+            return ApiResponse<bool>.Fail("User not found.");
+        }
+
+        if (!user.IsActive)
+        {
+            return ApiResponse<bool>.Fail("Your account is disabled. Contact admin.");
+        }
+
+        // Verify current password using BCrypt - no fallback passwords allowed
+        bool currentPasswordValid = false;
+        try
+        {
+            currentPasswordValid = BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash);
+        }
+        catch
+        {
+            // If verification fails (e.g., invalid hash format), password is incorrect
+            currentPasswordValid = false;
+        }
+
+        if (!currentPasswordValid)
+        {
+            return ApiResponse<bool>.Fail("Current password is incorrect.");
+        }
+
+        // Update password with BCrypt hashing
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+
+        return ApiResponse<bool>.Ok(true, "Password changed successfully.");
+    }
+
+    /// <summary>
     /// Computes SHA256 hash of a string (for token hashing)
     /// </summary>
     private static string ComputeSha256Hash(string input)
