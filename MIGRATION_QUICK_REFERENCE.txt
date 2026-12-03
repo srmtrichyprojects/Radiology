@@ -1,0 +1,169 @@
+═══════════════════════════════════════════════════════════════════
+  NEON PRODUCTION MIGRATION - QUICK REFERENCE
+═══════════════════════════════════════════════════════════════════
+
+PROBLEM:
+  Render backend expects tables/columns that don't exist in Neon database.
+  Neon has 0 EF Core migrations recorded but contains production data.
+
+MISSING IN NEON:
+  ✗ Table: PasswordResetTokens (password recovery)
+  ✗ Table: token_break_adjustments (bio break tracking)
+  ✗ Table: active_discussion_assignments (Phase 2 discussions)
+  ✗ Table: machine_staff_assignments (5-role assignments)
+  ✗ 5 columns in consultation_requests (Phase 2 fields)
+
+CURRENT ERRORS:
+  - Background service crashes every 1 minute
+  - GET /api/consultations/doctor/{id} → 500
+  - GET /api/rooms/{roomId}/break-adjustments → 500 (repeated)
+  - Password reset feature unavailable
+  - Expert discussion Phase 2 unavailable
+  - 5-role machine assignments unavailable
+
+═══════════════════════════════════════════════════════════════════
+                        SOLUTION
+═══════════════════════════════════════════════════════════════════
+
+Execute: NEON_PRODUCTION_MIGRATION.sql
+
+What it does:
+  ✓ Creates 4 missing tables
+  ✓ Adds 5 missing columns to consultation_requests
+  ✓ All foreign keys, indexes, constraints
+  ✓ Idempotent (safe to run multiple times)
+  ✓ Transaction-wrapped (rollback on error)
+  ✓ Zero data modification
+  ✓ All new columns nullable
+
+═══════════════════════════════════════════════════════════════════
+                      EXECUTION STEPS
+═══════════════════════════════════════════════════════════════════
+
+1. BACKUP (Neon provides automatic backups)
+   - Verify backup exists in Neon dashboard
+   
+2. EXECUTE MIGRATION
+   Option A - Neon SQL Editor:
+     a) Login to Neon console
+     b) Open SQL Editor
+     c) Copy/paste NEON_PRODUCTION_MIGRATION.sql
+     d) Review and Execute
+   
+   Option B - psql:
+     psql -h <neon-host> -U <username> -d neondb \
+       -f NEON_PRODUCTION_MIGRATION.sql
+   
+3. VERIFY SUCCESS
+   Run these queries:
+   
+   -- Check 4 new tables exist
+   SELECT COUNT(*) FROM pg_tables 
+   WHERE schemaname = 'public' 
+   AND tablename IN ('PasswordResetTokens', 'token_break_adjustments',
+                     'active_discussion_assignments', 'machine_staff_assignments');
+   -- Expected: 4
+   
+   -- Check 5 new columns exist
+   SELECT column_name FROM information_schema.columns
+   WHERE table_name = 'consultation_requests'
+   AND column_name IN ('DutyCoverCategory', 'DutyCoverPersonId', 'EndedAt',
+                       'RequestedDurationMinutes', 'StartedAt');
+   -- Expected: 5 rows
+   
+4. TEST RENDER APPLICATION
+   - Check Render logs: Should NOT see "column StartedAt does not exist"
+   - Test: GET /api/consultations/doctor/1 → Should return 200
+   - Test: GET /api/rooms/room-xray201/break-adjustments → Should return 200
+   - Verify background service runs without errors
+
+═══════════════════════════════════════════════════════════════════
+                    SAFETY GUARANTEES
+═══════════════════════════════════════════════════════════════════
+
+✓ Existing data: 100% preserved (no UPDATE, DELETE, or TRUNCATE)
+✓ Existing tables: Unchanged (only 1 table modified with new columns)
+✓ Existing columns: Unchanged (no ALTER COLUMN)
+✓ Rollback: Automatic on error (transaction-wrapped)
+✓ Idempotent: Safe to run multiple times
+✓ Downtime: Zero (additive changes only)
+
+═══════════════════════════════════════════════════════════════════
+                      NEW SCHEMA OBJECTS
+═══════════════════════════════════════════════════════════════════
+
+TABLE: PasswordResetTokens
+  - 7 columns, 2 indexes, 1 FK to users
+  - Purpose: Password reset tokens (email recovery)
+
+TABLE: token_break_adjustments
+  - 5 columns, 2 indexes, 2 FKs (tokens, BreakLogs)
+  - Purpose: Track time adjustments during bio breaks
+
+TABLE: active_discussion_assignments
+  - 5 columns, 2 indexes, 2 FKs (consultation_requests, users)
+  - Purpose: Track participants in active discussions
+  - Unique constraint: UserId (one user, one discussion)
+
+TABLE: machine_staff_assignments
+  - 8 columns, 4 indexes, 2 FKs (machines, users)
+  - Purpose: 5-role staff assignments (normalized)
+  - Unique constraint: (MachineId, Role)
+
+COLUMNS: consultation_requests (5 new)
+  - DutyCoverCategory (TEXT NULL)
+  - DutyCoverPersonId (INTEGER NULL)
+  - EndedAt (TIMESTAMPTZ NULL)
+  - RequestedDurationMinutes (INTEGER NULL)
+  - StartedAt (TIMESTAMPTZ NULL)
+
+═══════════════════════════════════════════════════════════════════
+                      TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════════
+
+If migration fails partway through:
+  → Transaction will auto-rollback
+  → Check error message in output
+  → Fix issue (usually permissions or existing object)
+  → Re-run script (idempotent)
+
+If you need to manually rollback:
+  → See rollback script at end of NEON_PRODUCTION_MIGRATION.sql
+  → WARNING: Deletes all data in new tables!
+
+If errors persist after migration:
+  1. Verify columns exist: SELECT column_name FROM information_schema.columns 
+                          WHERE table_name = 'consultation_requests'
+  2. Check Render deployed code matches local (redeploy if needed)
+  3. Restart Render backend: Settings → Manual Deploy → Deploy
+
+═══════════════════════════════════════════════════════════════════
+                    DETAILED DOCUMENTATION
+═══════════════════════════════════════════════════════════════════
+
+Full investigation report:
+  → NEON_SCHEMA_MISMATCH_INVESTIGATION.md
+
+SQL migration script:
+  → NEON_PRODUCTION_MIGRATION.sql
+
+Previous analysis:
+  → PRODUCTION_API_FAILURE_INVESTIGATION_REPORT.md
+  → STARTEDAT_ERROR_ANALYSIS.md
+
+═══════════════════════════════════════════════════════════════════
+                      ESTIMATED TIMELINE
+═══════════════════════════════════════════════════════════════════
+
+Preparation:   5 minutes (review script, verify backup)
+Execution:     2 minutes (run SQL script)
+Verification:  5 minutes (check tables/columns, test APIs)
+Monitoring:   30 minutes (watch logs, test features)
+───────────────────────────────────────────────────────────────────
+Total:        45 minutes
+
+Best time to execute: Low-traffic period (optional - zero downtime)
+
+═══════════════════════════════════════════════════════════════════
+END OF QUICK REFERENCE
+═══════════════════════════════════════════════════════════════════

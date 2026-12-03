@@ -334,6 +334,21 @@ public class ResourceService : IResourceService
                 machine.UpdatedAt = DateTime.UtcNow;
             }
 
+            // Create Audit Log entry for Room Reassignment
+            var roomName = room?.Name ?? dto.RoomId;
+            var oldDoctorName = room?.Radiologist ?? "Previous Radiologist";
+            
+            _db.AuditLogs.Add(new AuditLog
+            {
+                UserId = room?.RadiologistId,
+                Action = "Room Reassignment",
+                EntityName = "Room",
+                EntityId = dto.RoomId,
+                OldValues = $"Previous: {oldDoctorName}",
+                NewValues = $"Reassigned from {oldDoctorName} to {dto.NewDoctorName} in {roomName}",
+                Timestamp = DateTime.UtcNow
+            });
+
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
             
@@ -346,7 +361,7 @@ public class ResourceService : IResourceService
         }
     }
 
-    public async Task<ApiResponse<bool>> StartBioBreakAsync(BioBreakDto dto)
+    public async Task<ApiResponse<bool>> StartBioBreakAsync(BioBreakDto dto, int? userId = null)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync();
         
@@ -366,6 +381,7 @@ public class ResourceService : IResourceService
             // 2. Get room and store previous status
             var room = await _db.Rooms.FindAsync(dto.RoomId);
             string previousStatus = "available";
+            string roomName = room?.Name ?? dto.RoomId;
             
             if (room != null)
             {
@@ -379,7 +395,7 @@ public class ResourceService : IResourceService
             var breakLog = new BreakLog
             {
                 RoomId = dto.RoomId,
-                UserId = 1,
+                UserId = userId ?? 1,
                 DurationMinutes = dto.BreakMinutes,
                 Reason = $"BioBreak|PrevStatus:{previousStatus}",
                 BreakStart = DateTime.UtcNow
@@ -418,6 +434,28 @@ public class ResourceService : IResourceService
                 await _db.Database.ExecuteSqlRawAsync(sql, parameters.ToArray());
             }
             
+            // 6. Create Audit Log entry for Bio Break Start
+            var doctorName = dto.DoctorName ?? "Radiologist";
+            if (userId.HasValue)
+            {
+                var user = await _db.Users.FindAsync(userId.Value);
+                if (user != null)
+                {
+                    doctorName = user.Name;
+                }
+            }
+            
+            _db.AuditLogs.Add(new AuditLog
+            {
+                UserId = userId,
+                Action = "Bio Break Started",
+                EntityName = "Room",
+                EntityId = dto.RoomId,
+                NewValues = $"Bio break started in {roomName} for {dto.BreakMinutes} minutes",
+                Timestamp = DateTime.UtcNow
+            });
+            
+            await _db.SaveChangesAsync();
             await transaction.CommitAsync();
             return ApiResponse<bool>.Ok(true, "Bio break started.");
         }
@@ -428,7 +466,7 @@ public class ResourceService : IResourceService
         }
     }
 
-    public async Task<ApiResponse<bool>> EndBioBreakAsync(string roomId)
+    public async Task<ApiResponse<bool>> EndBioBreakAsync(string roomId, int? userId = null)
     {
         var activeBreak = await _db.BreakLogs
             .Where(b => b.RoomId == roomId && b.BreakEnd == null)
@@ -457,19 +495,51 @@ public class ResourceService : IResourceService
         }
 
         // Set break end and calculate actual duration
-        activeBreak.BreakEnd = DateTime.UtcNow;
+        var endTime = DateTime.UtcNow;
+        activeBreak.BreakEnd = endTime;
         var actualDuration = (int)(activeBreak.BreakEnd.Value - activeBreak.BreakStart!.Value).TotalMinutes;
         activeBreak.DurationMinutes = actualDuration;  // Actual elapsed time (separate from fixed 15-min adjustment)
-        activeBreak.UpdatedAt = DateTime.UtcNow;
+        activeBreak.UpdatedAt = endTime;
 
         // Restore room to previous status
         var room = await _db.Rooms.FindAsync(roomId);
+        string roomName = room?.Name ?? roomId;
         if (room != null)
         {
             room.OnBreak = false;
             room.Status = restoredStatus;
-            room.UpdatedAt = DateTime.UtcNow;
+            room.UpdatedAt = endTime;
         }
+
+        // Create Audit Log entry for Bio Break End
+        string doctorName = "Radiologist";
+        if (userId.HasValue)
+        {
+            var user = await _db.Users.FindAsync(userId.Value);
+            if (user != null)
+            {
+                doctorName = user.Name;
+            }
+        }
+        else if (activeBreak.UserId > 0)
+        {
+            var user = await _db.Users.FindAsync(activeBreak.UserId);
+            if (user != null)
+            {
+                doctorName = user.Name;
+                userId = user.Id;
+            }
+        }
+        
+        _db.AuditLogs.Add(new AuditLog
+        {
+            UserId = userId,
+            Action = "Bio Break Ended",
+            EntityName = "Room",
+            EntityId = roomId,
+            NewValues = $"Bio break ended in {roomName} after {actualDuration} minutes. Returned to work.",
+            Timestamp = endTime
+        });
 
         await _db.SaveChangesAsync();
         return ApiResponse<bool>.Ok(true, $"Bio break ended. Room restored to '{restoredStatus}' status.");

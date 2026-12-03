@@ -1,210 +1,60 @@
-<div class="qc-page">
+<div class="qcp-page">
+  @if (notification) {
+    <div class="qcp-toast">{{ notification }}</div>
+  }
 
-  <!-- ── Filter Bar ─────────────────────────────── -->
-  <div class="qc-filter-bar">
-
-    <!-- Room dropdown -->
-    <div class="qc-filter-group">
-      <label class="qc-filter-label">Room</label>
-      <div class="qc-select-wrap">
-        <select class="qc-select" [(ngModel)]="selectedRoom">
-          <option *ngFor="let r of rooms" [value]="r">{{ r }}</option>
-        </select>
-        <span class="qc-select-arrow">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9"/>
-          </svg>
-        </span>
-      </div>
+  @if (error) {
+    <div class="qcp-error-banner" role="alert">
+      <span>{{ error }}</span>
+      <button
+        type="button"
+        class="qcp-error-retry-btn"
+        (click)="fetchQueueData()"
+      >
+        Retry
+      </button>
     </div>
+  }
 
-    <!-- Status dropdown -->
-    <div class="qc-filter-group">
-      <label class="qc-filter-label">Status</label>
-      <div class="qc-select-wrap">
-        <select class="qc-select" [(ngModel)]="selectedStatus">
-          <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
-        </select>
-        <span class="qc-select-arrow">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9"/>
-          </svg>
-        </span>
-      </div>
-    </div>
+  <app-queue-filters
+    [rooms]="roomsWithLoad"
+    [selectedRoom]="selectedRoom"
+    (roomChange)="handleRoomChange($event)"
+    [selectedStatus]="selectedStatus"
+    (statusChange)="handleStatusChange($event)"
+    [selectedPriority]="selectedPriority"
+    (priorityChange)="handlePriorityChange($event)"
+    [searchQuery]="searchQuery"
+    (searchChange)="handleSearchChange($event)"
+    [selectedCount]="selectedIds.length"
+    (transferClick)="handleTransferClick()"
+  ></app-queue-filters>
 
-    <!-- Priority dropdown -->
-    <div class="qc-filter-group">
-      <label class="qc-filter-label">Priority</label>
-      <div class="qc-select-wrap">
-        <select class="qc-select" [(ngModel)]="selectedPriority">
-          <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
-        </select>
-        <span class="qc-select-arrow">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9"/>
-          </svg>
-        </span>
-      </div>
-    </div>
+  <app-queue-table
+    [rows]="rows"
+    [selectedIds]="selectedIds"
+    [loading]="loading"
+    (selectIds)="handleSelectIds($event)"
+    (openChangePriority)="handleOpenPriorityModal($event)"
+  ></app-queue-table>
 
-    <!-- Search -->
-    <div class="qc-filter-group qc-filter-search">
-      <label class="qc-filter-label">Search</label>
-      <div class="qc-search-wrap">
-        <input
-          class="qc-search-input"
-          type="text"
-          placeholder="Patient or token"
-          [(ngModel)]="searchText"
-        />
-      </div>
-    </div>
+  @if (showTransferModal) {
+    <app-queue-transfer-modal
+      [patients]="selectedPatients"
+      [rooms]="roomsWithLoad"
+      [isTransferring]="transferLoading"
+      [transferError]="transferError"
+      (confirm)="handleTransfer($event)"
+      (close)="showTransferModal = false"
+    ></app-queue-transfer-modal>
+  }
 
-    <!-- Transfer Patient button -->
-    <button class="qc-transfer-btn" (click)="transferPatient()">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="17 1 21 5 17 9"/>
-        <path d="M3 11V9a4 4 0 014-4h14"/>
-        <polyline points="7 23 3 19 7 15"/>
-        <path d="M21 13v2a4 4 0 01-4 4H3"/>
-      </svg>
-      Transfer Patient
-    </button>
-
-  </div>
-
-  <!-- ── Info text ───────────────────────────────── -->
-  <p class="qc-info-text">
-    Waiting order is saved per room and day. Priority remains first (P1, P2, P3, P4);
-    move controls reorder patients within the same room and priority.
-    Active and called patients keep their existing precedence.
-  </p>
-
-  <!-- ── Table panel ────────────────────────────── -->
-  <div class="qc-table-panel">
-    <table class="qc-table">
-      <thead>
-        <tr>
-          <!-- Checkbox -->
-          <th class="qc-th qc-th-check">
-            <input
-              type="checkbox"
-              class="qc-checkbox"
-              [checked]="allSelected"
-              (change)="toggleSelectAll()"
-            />
-          </th>
-
-          <!-- PATIENT -->
-          <th class="qc-th qc-th-sortable" (click)="sortBy('patient')">
-            PATIENT
-            <span class="qc-sort-icon">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M7 15l5 5 5-5M7 9l5-5 5 5"/>
-              </svg>
-            </span>
-          </th>
-
-          <!-- DOCTOR -->
-          <th class="qc-th qc-th-sortable" (click)="sortBy('doctor')">
-            DOCTOR
-            <span class="qc-sort-icon">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M7 15l5 5 5-5M7 9l5-5 5 5"/>
-              </svg>
-            </span>
-          </th>
-
-          <!-- PROTOCOL (no sort) -->
-          <th class="qc-th">PROTOCOL</th>
-
-          <!-- ROOM -->
-          <th class="qc-th qc-th-sortable" (click)="sortBy('room')">
-            ROOM
-            <span class="qc-sort-icon">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M7 15l5 5 5-5M7 9l5-5 5 5"/>
-              </svg>
-            </span>
-          </th>
-
-          <!-- WAIT -->
-          <th class="qc-th qc-th-sortable" (click)="sortBy('wait')">
-            WAIT
-            <span class="qc-sort-icon">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M7 15l5 5 5-5M7 9l5-5 5 5"/>
-              </svg>
-            </span>
-          </th>
-
-          <!-- PRIORITY (no sort) -->
-          <th class="qc-th">PRIORITY</th>
-
-          <!-- STATUS -->
-          <th class="qc-th qc-th-sortable" (click)="sortBy('status')">
-            STATUS
-            <span class="qc-sort-icon">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M7 15l5 5 5-5M7 9l5-5 5 5"/>
-              </svg>
-            </span>
-          </th>
-
-          <!-- MANUAL ORDER (no sort) -->
-          <th class="qc-th">MANUAL ORDER</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        <!-- Rows when data exists -->
-        <tr *ngFor="let patient of filteredPatients; let i = index" class="qc-tr">
-          <td class="qc-td qc-td-check">
-            <input type="checkbox" class="qc-checkbox" [(ngModel)]="patient.selected" />
-          </td>
-          <td class="qc-td">
-            <div class="qc-patient-name">{{ patient.patient }}</div>
-            <div class="qc-patient-token">{{ patient.token }}</div>
-          </td>
-          <td class="qc-td">{{ patient.doctor }}</td>
-          <td class="qc-td">{{ patient.protocol }}</td>
-          <td class="qc-td">{{ patient.room }}</td>
-          <td class="qc-td">{{ patient.wait }}</td>
-          <td class="qc-td">
-            <span class="qc-priority-badge" [ngClass]="priorityClass(patient.priority)">
-              {{ patient.priority }}
-            </span>
-          </td>
-          <td class="qc-td">
-            <span class="qc-status-badge" [ngClass]="statusClass(patient.status)">
-              {{ patient.status }}
-            </span>
-          </td>
-          <td class="qc-td">
-            <div class="qc-order-controls">
-              <button class="qc-order-btn" (click)="moveUp(i)" [disabled]="i === 0" title="Move up">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="18 15 12 9 6 15"/>
-                </svg>
-              </button>
-              <button class="qc-order-btn" (click)="moveDown(i)" [disabled]="i === filteredPatients.length - 1" title="Move down">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"/>
-                </svg>
-              </button>
-            </div>
-          </td>
-        </tr>
-
-        <!-- Empty state -->
-        <tr *ngIf="filteredPatients.length === 0" class="qc-empty-row">
-          <td colspan="9" class="qc-empty-cell">
-            No patients found.
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
+  @if (selectedPatientForPrio) {
+    <app-change-priority-modal
+      [show]="!!selectedPatientForPrio"
+      [patient]="selectedPatientForPrio"
+      (save)="handleSavePriority($event)"
+      (close)="selectedPatientForPrio = null"
+    ></app-change-priority-modal>
+  }
 </div>

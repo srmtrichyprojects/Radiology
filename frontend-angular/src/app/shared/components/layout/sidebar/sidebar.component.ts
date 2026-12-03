@@ -107,9 +107,25 @@ export class SidebarComponent implements OnInit, OnDestroy {
     this.closeSidebarOnMobile();
   }
 
+  onNavigate(event: Event): void {
+    // Stop event propagation to prevent parent click handlers from firing
+    event.stopPropagation();
+    this.closeSidebarOnMobile();
+  }
+
   closeSidebarOnMobile(): void {
-    if (this.isOpen) {
+    // Only close sidebar on mobile/tablet viewports (< 768px)
+    // This prevents unwanted sidebar toggling on desktop when navigating
+    if (this.isOpen && this.isMobileViewport()) {
       this.toggle.emit();
     }
+  }
+
+  private isMobileViewport(): boolean {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    // Match the CSS breakpoint in sidebar.component.css (@media max-width: 768px)
+    return window.innerWidth <= 768;
   }
 }

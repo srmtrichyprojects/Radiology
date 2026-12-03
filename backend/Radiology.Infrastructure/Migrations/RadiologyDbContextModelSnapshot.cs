@@ -368,6 +368,58 @@ namespace Radiology.Infrastructure.Migrations
                     b.ToTable("machine_lock_requests", (string)null);
                 });
 
+            modelBuilder.Entity("Radiology.Domain.Entities.MachineStaffAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AssignedBy")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MachineId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MachineId")
+                        .HasDatabaseName("IX_MachineStaffAssignments_MachineId");
+
+                    b.HasIndex("Role")
+                        .HasDatabaseName("IX_MachineStaffAssignments_Role");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_MachineStaffAssignments_UserId");
+
+                    b.HasIndex("MachineId", "Role")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MachineStaffAssignments_Machine_Role");
+
+                    b.ToTable("machine_staff_assignments", (string)null);
+                });
+
             modelBuilder.Entity("Radiology.Domain.Entities.Modality", b =>
                 {
                     b.Property<string>("Id")
@@ -429,6 +481,43 @@ namespace Radiology.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("notifications", (string)null);
+                });
+
+            modelBuilder.Entity("Radiology.Domain.Entities.PasswordResetToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsUsed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash");
+
+                    b.HasIndex("UserId", "ExpiresAt");
+
+                    b.ToTable("PasswordResetTokens", (string)null);
                 });
 
             modelBuilder.Entity("Radiology.Domain.Entities.Patient", b =>
@@ -979,11 +1068,41 @@ namespace Radiology.Infrastructure.Migrations
                     b.Navigation("AssignedRoom");
                 });
 
+            modelBuilder.Entity("Radiology.Domain.Entities.MachineStaffAssignment", b =>
+                {
+                    b.HasOne("Radiology.Domain.Entities.Machine", "Machine")
+                        .WithMany("StaffAssignments")
+                        .HasForeignKey("MachineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Radiology.Domain.Entities.User", "User")
+                        .WithMany("MachineAssignments")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Machine");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Radiology.Domain.Entities.Notification", b =>
                 {
                     b.HasOne("Radiology.Domain.Entities.User", null)
                         .WithMany("Notifications")
                         .HasForeignKey("UserId");
+                });
+
+            modelBuilder.Entity("Radiology.Domain.Entities.PasswordResetToken", b =>
+                {
+                    b.HasOne("Radiology.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Radiology.Domain.Entities.PriorityChange", b =>
@@ -1075,6 +1194,8 @@ namespace Radiology.Infrastructure.Migrations
 
             modelBuilder.Entity("Radiology.Domain.Entities.Machine", b =>
                 {
+                    b.Navigation("StaffAssignments");
+
                     b.Navigation("Tokens");
                 });
 
@@ -1105,6 +1226,8 @@ namespace Radiology.Infrastructure.Migrations
                     b.Navigation("BreakLogs");
 
                     b.Navigation("LoginLogs");
+
+                    b.Navigation("MachineAssignments");
 
                     b.Navigation("Notifications");
 

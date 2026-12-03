@@ -13,6 +13,18 @@ export interface WorkLogDto {
   patientsHandled: number;
 }
 
+export interface AuditLogDto {
+  date: string;
+  time: string;
+  action: string;
+  doctorName: string;
+  doctorId: string;
+  room: string;
+  caseToken: string;
+  targetSpecialist: string;
+  notes: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -55,6 +67,43 @@ export class WorkLogService {
       return [];
     } catch (error) {
       console.error('Error fetching work logs:', error);
+      return [];
+    }
+  }
+
+  public async getAuditLogs(doctorId?: string, category?: string, search?: string): Promise<AuditLogDto[]> {
+    const apiUrl = resolveApiUrl();
+    if (!apiUrl) {
+      console.error('API URL not configured');
+      return [];
+    }
+
+    try {
+      const params: any = {};
+      if (doctorId && doctorId !== 'all') {
+        params.doctorId = doctorId;
+      }
+      if (category && category !== 'all') {
+        params.category = category;
+      }
+      if (search) {
+        params.search = search;
+      }
+
+      const response = await this.http.get<any>(
+        `${apiUrl}/worklogs/audit`,
+        {
+          headers: this.getAuthHeaders(),
+          params
+        }
+      ).toPromise();
+
+      if (response && response.success && Array.isArray(response.data)) {
+        return response.data;
+      }
+      return [];
+    } catch (error) {
+      console.error('Error fetching audit logs:', error);
       return [];
     }
   }

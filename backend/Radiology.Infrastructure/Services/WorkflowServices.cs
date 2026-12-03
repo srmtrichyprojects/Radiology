@@ -259,6 +259,18 @@ public class ConsultationService : IConsultationService
             };
 
             _db.ConsultationRequests.Add(request);
+            
+            // Create Audit Log entry for Expert Discussion Request
+            _db.AuditLogs.Add(new AuditLog
+            {
+                UserId = fromDoctorIdInt,
+                Action = "Expert Consultation",
+                EntityName = "Token",
+                EntityId = dto.TokenNumber,
+                NewValues = $"Consultation requested with {dto.ToDoctorName} for case {dto.TokenNumber}. Notes: {dto.Notes}",
+                Timestamp = DateTime.UtcNow
+            });
+            
             await _db.SaveChangesAsync();
 
             _logger.LogInformation("Created consultation request {RequestId} from {From} to {To} with duty-cover {DutyCover}",
@@ -825,17 +837,47 @@ public class WorkLogService : IWorkLogService
             query = query.Where(w => w.DoctorId == doctorId);
         }
 
-        var list = await query.OrderByDescending(w => w.Id).ToListAsync();
-        var dtos = list.Select(w => new WorkLogDto
+        var list = await query.OrderByDescending(w => w.CreatedAt).ToListAsync();
+        var now = DateTime.UtcNow;
+        
+        var dtos = list.Select(w =>
         {
-            Id = w.Id,
-            Date = w.Date ?? "",
-            DoctorId = w.DoctorId ?? "EMP-RAD",
-            DoctorName = w.DoctorName ?? w.Name ?? "",
-            LoginTime = w.LoginTime ?? "08:30 AM",
-            LogoutTime = w.LogoutTime ?? "Active",
-            WorkingMinutes = (int)((w.TotalHours ?? 0) * 60),
-            PatientsHandled = w.PatientsScanned ?? 0
+            var logoutTimeStr = w.LogoutTime ?? "Active";
+            var workingMinutes = 0;
+            
+            // Calculate working hours
+            if (w.TotalHours.HasValue)
+            {
+                // User has logged out, use stored TotalHours
+                workingMinutes = (int)(w.TotalHours.Value * 60);
+            }
+            else if (!string.IsNullOrEmpty(w.LoginTime) && !string.IsNullOrEmpty(w.Date))
+            {
+                // User is still active, calculate real-time working hours
+                try
+                {
+                    var loginDateTime = DateTime.Parse($"{w.Date} {w.LoginTime}");
+                    var duration = now - loginDateTime;
+                    workingMinutes = (int)duration.TotalMinutes;
+                }
+                catch
+                {
+                    // If parsing fails, use 0
+                    workingMinutes = 0;
+                }
+            }
+            
+            return new WorkLogDto
+            {
+                Id = w.Id,
+                Date = w.Date ?? DateTime.UtcNow.ToString("yyyy-MM-dd"),
+                DoctorId = w.DoctorId ?? "EMP-RAD",
+                DoctorName = w.DoctorName ?? w.Name ?? "Unknown",
+                LoginTime = w.LoginTime ?? "08:30 AM",
+                LogoutTime = logoutTimeStr,
+                WorkingMinutes = workingMinutes,
+                PatientsHandled = w.PatientsScanned ?? 0
+            };
         }).ToList();
 
         return ApiResponse<List<WorkLogDto>>.Ok(dtos);
@@ -843,43 +885,109 @@ public class WorkLogService : IWorkLogService
 
     public async Task<ApiResponse<List<AuditRowDto>>> GetAuditLogsAsync(string? doctorId = null, string? category = null, string? search = null)
     {
-        var query = _db.AuditLogs.AsNoTracking();
+        // Join with Users table to get doctor information
+        var query = from audit in _db.AuditLogs
+                    join user in _db.Users on audit.UserId equals user.Id into userGroup
+                    from u in userGroup.DefaultIfEmpty()
+                    select new { Audit = audit, User = u };
 
+        // Filter by doctor/user ID if provided
         if (!string.IsNullOrWhiteSpace(doctorId) && doctorId != "all")
         {
-            query = query.Where(a => a.PerformedBy == doctorId);
+            // Try to parse as integer (UserId)
+            if (int.TryParse(doctorId, out var userIdInt))
+            {
+                query = query.Where(x => x.Audit.UserId == userIdInt);
+            }
         }
 
+        // Filter by category
         if (!string.IsNullOrWhiteSpace(category) && category != "all")
         {
             var cat = category.ToLower();
-            if (cat == "bio-break") query = query.Where(a => a.Action.Contains("Bio Break"));
-            else if (cat == "consultation") query = query.Where(a => a.Action.Contains("Consultation"));
-            else if (cat == "reassignment") query = query.Where(a => a.Action.Contains("Reassignment"));
+            if (cat == "bio-break") 
+                query = query.Where(x => x.Audit.Action.Contains("Bio Break"));
+            else if (cat == "consultation") 
+                query = query.Where(x => x.Audit.Action.Contains("Consultation"));
+            else if (cat == "reassignment") 
+                query = query.Where(x => x.Audit.Action.Contains("Reassignment"));
         }
 
+        // Search filter
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.ToLower();
-            query = query.Where(a =>
-                a.Action.ToLower().Contains(s) ||
-                a.PerformedBy.ToLower().Contains(s) ||
-                (a.DetailsJson != null && a.DetailsJson.ToLower().Contains(s))
+            query = query.Where(x =>
+                x.Audit.Action.ToLower().Contains(s) ||
+                (x.Audit.NewValues != null && x.Audit.NewValues.ToLower().Contains(s)) ||
+                (x.Audit.EntityId != null && x.Audit.EntityId.ToLower().Contains(s))
             );
         }
 
-        var list = await query.OrderByDescending(a => a.Timestamp).ToListAsync();
-        var dtos = list.Select(a => new AuditRowDto
+        var list = await query
+            .OrderByDescending(x => x.Audit.Timestamp)
+            .ToListAsync();
+        
+        var dtos = list.Select(item =>
         {
-            Date = a.Timestamp.ToString("dd MMM yyyy"),
-            Time = a.Timestamp.ToString("hh:mm tt"),
-            Action = a.Action,
-            DoctorName = a.PerformedBy,
-            DoctorId = "EMP-RAD",
-            Room = "X-Ray Room 1",
-            CaseToken = a.TargetId,
-            TargetSpecialist = "–",
-            Notes = a.DetailsJson ?? ""
+            var a = item.Audit;
+            var user = item.User;
+            
+            // Extract doctor name and ID
+            var doctorName = user?.Name ?? "Unknown";
+            var doctorEmployeeId = user?.EmployeeId ?? "EMP-RAD";
+            
+            // Extract room from EntityId (for room-related actions) or NewValues
+            var room = "–";
+            if (a.EntityName == "Room" && !string.IsNullOrEmpty(a.EntityId))
+            {
+                room = a.EntityId.Replace("room-", "Room ");
+            }
+            else if (!string.IsNullOrEmpty(a.NewValues) && a.NewValues.Contains(" in "))
+            {
+                // Try to extract room from NewValues string
+                var parts = a.NewValues.Split(new[] { " in ", " from " }, StringSplitOptions.None);
+                if (parts.Length > 1)
+                {
+                    var roomPart = parts[1].Split(' ')[0];
+                    room = roomPart;
+                }
+            }
+            
+            // Extract case token from EntityId (for token-related actions)
+            var caseToken = "–";
+            if (a.EntityName == "Token" && !string.IsNullOrEmpty(a.EntityId))
+            {
+                caseToken = a.EntityId;
+            }
+            
+            // Extract target specialist for consultations
+            var targetSpecialist = "–";
+            if (a.Action.Contains("Consultation") && !string.IsNullOrEmpty(a.NewValues))
+            {
+                // Parse "Consultation requested with <name>" pattern
+                if (a.NewValues.Contains("with "))
+                {
+                    var withIndex = a.NewValues.IndexOf("with ") + 5;
+                    var endIndex = a.NewValues.IndexOf(" for", withIndex);
+                    if (endIndex == -1) endIndex = a.NewValues.Length;
+                    
+                    targetSpecialist = a.NewValues.Substring(withIndex, endIndex - withIndex).Trim();
+                }
+            }
+            
+            return new AuditRowDto
+            {
+                Date = a.Timestamp.ToString("dd MMM yyyy"),
+                Time = a.Timestamp.ToString("hh:mm tt"),
+                Action = a.Action,
+                DoctorName = doctorName,
+                DoctorId = doctorEmployeeId,
+                Room = room,
+                CaseToken = caseToken,
+                TargetSpecialist = targetSpecialist,
+                Notes = a.NewValues ?? ""
+            };
         }).ToList();
 
         return ApiResponse<List<AuditRowDto>>.Ok(dtos);

@@ -49,7 +49,7 @@ public interface IQueueService
 {
     Task<ApiResponse<List<TokenDto>>> CallPatientAsync(CallPatientDto dto);
     Task<ApiResponse<List<TokenDto>>> StartScanAsync(string tokenId);
-    Task<ApiResponse<List<TokenDto>>> CompleteScanAsync(string tokenId);
+    Task<ApiResponse<List<TokenDto>>> CompleteScanAsync(string tokenId, int? userId = null);
     Task<ApiResponse<List<TokenDto>>> MarkNoShowAsync(string tokenId);
     Task<ApiResponse<List<TokenDto>>> SetPriorityAsync(UpdatePriorityDto dto, string? changedBy);
     Task<ApiResponse<List<TokenDto>>> TransferQueueAsync(TransferQueueDto dto, string? changedBy);
@@ -69,8 +69,8 @@ public interface IResourceService
     Task<ApiResponse<ProtocolDto>> CreateProtocolAsync(ProtocolDto dto);
     Task<ApiResponse<ProtocolDto>> UpdateProtocolDurationAsync(string id, int durationMinutes);
     Task<ApiResponse<bool>> ReassignRoomDoctorAsync(ReassignDoctorDto dto);
-    Task<ApiResponse<bool>> StartBioBreakAsync(BioBreakDto dto);
-    Task<ApiResponse<bool>> EndBioBreakAsync(string roomId);
+    Task<ApiResponse<bool>> StartBioBreakAsync(BioBreakDto dto, int? userId = null);
+    Task<ApiResponse<bool>> EndBioBreakAsync(string roomId, int? userId = null);
     Task<ApiResponse<Dictionary<string, int>>> GetTokenBreakAdjustmentsAsync(string roomId);
     Task<ApiResponse<bool>> SetMachineLockAsync(string machineId, SetMachineLockDto dto);
     Task<ApiResponse<List<MachineLockRequestDto>>> GetMachineLockRequestsAsync();

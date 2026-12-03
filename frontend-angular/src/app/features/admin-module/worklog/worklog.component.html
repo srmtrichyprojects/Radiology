@@ -119,19 +119,19 @@
 
     <!-- Audit summary cards -->
     <div class="audit-summary">
-      <div class="audit-stat audit-stat-primary">
+      <div class="audit-stat audit-stat-primary" (click)="filterByCategory('all')" style="cursor: pointer;">
         <div class="audit-stat-label">TOTAL RECORDED EVENTS</div>
         <div class="audit-stat-value">{{ totalRecordedEvents }}</div>
       </div>
-      <div class="audit-stat">
+      <div class="audit-stat" (click)="filterByCategory('bio-break')" style="cursor: pointer;">
         <div class="audit-stat-label">BIO BREAKS</div>
         <div class="audit-stat-value">{{ bioBreaks }}</div>
       </div>
-      <div class="audit-stat">
+      <div class="audit-stat" (click)="filterByCategory('consultation')" style="cursor: pointer;">
         <div class="audit-stat-label">EXPERT CONSULTATIONS</div>
         <div class="audit-stat-value">{{ expertConsultations }}</div>
       </div>
-      <div class="audit-stat">
+      <div class="audit-stat" (click)="filterByCategory('reassignment')" style="cursor: pointer;">
         <div class="audit-stat-label">ROOM REASSIGNMENTS</div>
         <div class="audit-stat-value">{{ roomReassignments }}</div>
       </div>
@@ -141,14 +141,14 @@
     <div class="audit-filters">
       <div class="wl-filter-group">
         <label class="wl-filter-label">Filter by Doctor</label>
-        <select class="wl-select" [(ngModel)]="auditDoctorFilter">
+        <select class="wl-select" [(ngModel)]="auditDoctorFilter" (change)="onAuditFiltersChange()">
           <option *ngFor="let d of auditDoctorOptions" [value]="d.id">{{ d.name }}</option>
         </select>
       </div>
 
       <div class="wl-filter-group">
         <label class="wl-filter-label">Action Category</label>
-        <select class="wl-select" [(ngModel)]="auditCategoryFilter">
+        <select class="wl-select" [(ngModel)]="auditCategoryFilter" (change)="onAuditFiltersChange()">
           <option *ngFor="let c of auditCategoryOptions" [value]="c.id">{{ c.name }}</option>
         </select>
       </div>
@@ -160,7 +160,7 @@
                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
-          <input class="audit-search-input" type="text" [(ngModel)]="auditSearch"
+          <input class="audit-search-input" type="text" [(ngModel)]="auditSearch" (input)="onAuditFiltersChange()"
                  placeholder="Search by token (I-001), room, patient or notes..." />
         </div>
       </div>

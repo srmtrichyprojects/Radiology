@@ -1,0 +1,145 @@
+═══════════════════════════════════════════════════════════════════════════════
+   SIDEBAR NAVIGATION FIX - QUICK TESTING CHECKLIST
+═══════════════════════════════════════════════════════════════════════════════
+
+🎯 PROBLEM FIXED:
+   Clicking sidebar navigation items was automatically triggering the hamburger
+   menu, causing unwanted sidebar toggles and full-screen mode.
+
+✅ SOLUTION:
+   Added viewport detection (≤768px for mobile)
+   Only close sidebar on mobile, not desktop
+   Added event.stopPropagation() to prevent bubbling
+
+═══════════════════════════════════════════════════════════════════════════════
+📋 QUICK TEST (5 MINUTES)
+═══════════════════════════════════════════════════════════════════════════════
+
+SETUP:
+  1. Restart Angular: 
+     cd frontend-angular
+     ng serve --host 192.168.0.8 --port 4200
+  
+  2. Open browser: http://192.168.0.8:4200
+  
+  3. Login as Receptionist (or any role with sidebar)
+  
+  4. Ensure browser width is >768px (desktop view)
+
+DESKTOP NAVIGATION TEST:
+  [ ] Click "Scheduled Check-In" → Page navigates, sidebar STAYS OPEN
+  [ ] Click "Queue Control" → Page navigates, sidebar STAYS OPEN
+  [ ] Click "New Booking" → Page navigates, sidebar STAYS OPEN
+  [ ] Click "Waiting Display" → Page navigates, sidebar was visible
+  [ ] Click "Investigation Room" → Page navigates, sidebar STAYS OPEN
+
+  ✅ SUCCESS if sidebar remains visible and stable on all clicks
+  ❌ FAIL if sidebar collapses/toggles during navigation
+
+HAMBURGER BUTTON TEST:
+  [ ] Click hamburger menu (☰) → Sidebar collapses
+  [ ] Navigate to any page → Sidebar remains collapsed
+  [ ] Click hamburger again → Sidebar expands
+  [ ] Navigate to any page → Sidebar remains expanded
+
+  ✅ SUCCESS if hamburger button works independently from navigation
+
+MOBILE TEST (Resize browser to ≤768px or use DevTools):
+  [ ] Click hamburger to open sidebar → Sidebar slides in
+  [ ] Click "Scheduled Check-In" → Sidebar auto-closes (mobile behavior)
+  [ ] Open sidebar again → Click "Queue Control" → Sidebar auto-closes
+  [ ] Click overlay (dark background) → Sidebar closes
+
+  ✅ SUCCESS if sidebar auto-closes on mobile after navigation
+
+GROUP TOGGLE TEST:
+  [ ] Click "OPD Booking" group header → Sub-items expand/collapse
+  [ ] Click "Admin Dashboard" header → Sub-items expand/collapse
+  [ ] Verify sidebar itself does NOT toggle
+
+  ✅ SUCCESS if group toggles work without affecting sidebar state
+
+FULL-SCREEN TEST (Waiting Display):
+  [ ] Navigate to Waiting Display → NO automatic full-screen
+  [ ] Click "Full Screen Display" button → Enters full-screen
+  [ ] Press ESC → Exits full-screen
+  [ ] Sidebar and header return
+
+  ✅ SUCCESS if full-screen is manual only, works independently
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ EXPECTED RESULTS
+═══════════════════════════════════════════════════════════════════════════════
+
+DESKTOP (>768px):
+  ✅ Navigation clicks do NOT toggle sidebar
+  ✅ Sidebar remains visible during navigation
+  ✅ Hamburger button works independently
+  ✅ NO automatic full-screen mode
+  ✅ Group toggles work correctly
+
+MOBILE (≤768px):
+  ✅ Navigation clicks auto-close sidebar
+  ✅ Overlay closes sidebar when clicked
+  ✅ Hamburger button opens/closes sidebar
+  ✅ All navigation works correctly
+
+═══════════════════════════════════════════════════════════════════════════════
+❌ TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════════════════════
+
+ISSUE: Sidebar still toggles on desktop
+  → Hard refresh browser (Ctrl+Shift+R)
+  → Clear browser cache
+  → Restart Angular dev server
+  → Verify window.innerWidth > 768
+
+ISSUE: Mobile sidebar doesn't close
+  → Verify window.innerWidth ≤ 768
+  → Use real mobile device or accurate DevTools simulation
+  → Check console for errors
+
+ISSUE: Group toggles cause sidebar to collapse
+  → Verify $event.stopPropagation() was added to toggle buttons
+  → Check TypeScript methods only toggle boolean flags
+
+═══════════════════════════════════════════════════════════════════════════════
+📊 FILES MODIFIED
+═══════════════════════════════════════════════════════════════════════════════
+
+1. sidebar.component.ts
+   - Added isMobileViewport() function
+   - Updated closeSidebarOnMobile() with viewport check
+   - Added onNavigate() utility method
+
+2. sidebar.component.html
+   - Added $event.stopPropagation() to all navigation links
+   - Added $event.stopPropagation() to group toggle buttons
+
+TOTAL: 2 files
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 PASS/FAIL CRITERIA
+═══════════════════════════════════════════════════════════════════════════════
+
+MUST PASS (Critical):
+  [ ] Desktop navigation does NOT toggle sidebar
+  [ ] Mobile navigation DOES auto-close sidebar
+  [ ] Hamburger button works correctly
+  [ ] NO automatic full-screen mode
+  [ ] All navigation routes work
+
+SHOULD PASS (Important):
+  [ ] Group toggles work independently
+  [ ] Active menu highlighting correct
+  [ ] Profile navigation works
+  [ ] Overlay closes sidebar on mobile
+
+═══════════════════════════════════════════════════════════════════════════════
+
+STATUS: ✅ Implementation Complete - Ready for Testing
+DATE: January 2025
+TESTER: ___________________________
+RESULT: [ ] PASS / [ ] FAIL
+
+═══════════════════════════════════════════════════════════════════════════════

@@ -58,6 +58,7 @@ export class WorklogComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadWorkLogs();
+    this.loadAuditLogs();
   }
 
   async loadWorkLogs(): Promise<void> {
@@ -80,6 +81,35 @@ export class WorklogComponent implements OnInit {
       this.allRows = [];
     } finally {
       this.isLoadingWorkLogs = false;
+    }
+  }
+
+  async loadAuditLogs(): Promise<void> {
+    try {
+      this.isLoadingAudit = true;
+      const data = await this.workLogService.getAuditLogs(
+        this.auditDoctorFilter,
+        this.auditCategoryFilter,
+        this.auditSearch
+      );
+      
+      // Convert API data to component format
+      this.allAuditRows = data.map(dto => ({
+        date: dto.date,
+        time: dto.time,
+        action: dto.action as AuditActionType,
+        doctorName: dto.doctorName,
+        doctorId: dto.doctorId,
+        room: dto.room,
+        caseToken: dto.caseToken,
+        targetSpecialist: dto.targetSpecialist,
+        notes: dto.notes
+      }));
+    } catch (error) {
+      console.error('Error loading audit logs:', error);
+      this.allAuditRows = [];
+    } finally {
+      this.isLoadingAudit = false;
     }
   }
 
@@ -168,12 +198,29 @@ export class WorklogComponent implements OnInit {
 
   setTab(tab: 'duty' | 'audit'): void {
     this.activeTab = tab;
+    if (tab === 'audit') {
+      this.loadAuditLogs();
+    }
+  }
+
+  // Handle tile clicks to filter audit logs by category
+  filterByCategory(category: string): void {
+    this.activeTab = 'audit'; // Switch to audit tab
+    this.auditCategoryFilter = category;
+    this.loadAuditLogs();
+  }
+
+  // Reload audit logs when filters change
+  onAuditFiltersChange(): void {
+    this.loadAuditLogs();
   }
 
   // ── Audit Trail state ──────────────────────────────────────────────────────
   auditDoctorFilter  = 'all';
   auditCategoryFilter = 'all';
   auditSearch = '';
+  allAuditRows: AuditRow[] = [];
+  isLoadingAudit: boolean = false;
 
   readonly auditDoctorOptions = [
     { id: 'all',     name: 'All Doctors (8)' },
@@ -185,33 +232,6 @@ export class WorklogComponent implements OnInit {
     { id: 'bio-break',    name: 'Bio Break'              },
     { id: 'consultation', name: 'Expert Consultation'    },
     { id: 'reassignment', name: 'Room Reassignment'      },
-  ];
-
-  readonly allAuditRows: AuditRow[] = [
-    { date: '24 Nov 2026', time: '01:29 PM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '24 Nov 2026', time: '01:28 PM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '29 Oct 2026', time: '02:17 PM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '25 Oct 2026', time: '02:17 PM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '28 Oct 2026', time: '02:12 PM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '28 Oct 2026', time: '02:12 PM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '28 Oct 2026', time: '11:35 AM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '28 Oct 2026', time: '11:14 AM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '27 Oct 2026', time: '03:45 PM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '27 Oct 2026', time: '03:30 PM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '26 Oct 2026', time: '01:00 PM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '26 Oct 2026', time: '12:45 PM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '25 Oct 2026', time: '10:20 AM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '25 Oct 2026', time: '10:05 AM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '24 Oct 2026', time: '04:55 PM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '24 Oct 2026', time: '04:40 PM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '23 Oct 2026', time: '02:30 PM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '23 Oct 2026', time: '02:15 PM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '22 Oct 2026', time: '11:50 AM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '22 Oct 2026', time: '11:35 AM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '21 Oct 2026', time: '03:10 PM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '21 Oct 2026', time: '02:55 PM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
-    { date: '20 Oct 2026', time: '01:25 PM', action: 'Bio Break Ended',   doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Radiologist confirmed their return to active scanning.' },
-    { date: '20 Oct 2026', time: '01:10 PM', action: 'Bio Break Started', doctorName: 'Pradeep', doctorId: 'EMP-RAD', room: 'X-Ray Room 1', caseToken: '–', targetSpecialist: '–', notes: 'Doctor started a break. Return confirmation is required.' },
   ];
 
   get filteredAuditRows(): AuditRow[] {

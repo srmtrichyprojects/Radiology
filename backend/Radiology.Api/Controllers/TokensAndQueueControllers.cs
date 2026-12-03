@@ -108,7 +108,16 @@ public class QueueController : ControllerBase
         {
             return BadRequest(ApiResponse<List<TokenDto>>.Fail("TokenId is required."));
         }
-        var result = await _queueService.CompleteScanAsync(dto.TokenId);
+        
+        // Extract user ID from claims to track which radiologist completed this scan
+        int? userId = null;
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out var parsedUserId))
+        {
+            userId = parsedUserId;
+        }
+        
+        var result = await _queueService.CompleteScanAsync(dto.TokenId, userId);
         return Ok(result);
     }
 

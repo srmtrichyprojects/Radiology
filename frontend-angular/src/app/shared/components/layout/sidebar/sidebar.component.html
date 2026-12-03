@@ -17,7 +17,7 @@
           type="button"
           class="sidebar-group-toggle"
           [class.sidebar-group-toggle--active]="currentRoute.includes('/opd-')"
-          (click)="toggleOpd()"
+          (click)="toggleOpd(); $event.stopPropagation()"
         >
           <span class="sidebar-nav-item-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -40,7 +40,7 @@
               [routerLink]="item.route"
               routerLinkActive="active"
               class="sidebar-sub-item"
-              (click)="closeSidebarOnMobile()"
+              (click)="closeSidebarOnMobile(); $event.stopPropagation()"
             >
               <span class="sidebar-sub-item-icon">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -62,7 +62,7 @@
           type="button"
           class="sidebar-group-toggle"
           [class.sidebar-group-toggle--active]="currentRoute.includes('/admin-')"
-          (click)="toggleAdmin()"
+          (click)="toggleAdmin(); $event.stopPropagation()"
         >
           <span class="sidebar-nav-item-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -84,7 +84,7 @@
             routerLinkActive="active"
             [routerLinkActiveOptions]="{ exact: true }"
             class="sidebar-sub-item"
-            (click)="closeSidebarOnMobile()"
+            (click)="closeSidebarOnMobile(); $event.stopPropagation()"
           >
             <span class="sidebar-sub-item-icon">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -99,7 +99,7 @@
               [routerLink]="item.route"
               routerLinkActive="active"
               class="sidebar-sub-item"
-              (click)="closeSidebarOnMobile()"
+              (click)="closeSidebarOnMobile(); $event.stopPropagation()"
             >
               <span class="sidebar-sub-item-icon">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -121,7 +121,7 @@
           [routerLink]="item.route"
           routerLinkActive="active"
           class="sidebar-nav-item"
-          (click)="closeSidebarOnMobile()"
+          (click)="closeSidebarOnMobile(); $event.stopPropagation()"
         >
           <span class="sidebar-nav-item-icon">
             @if (item.id === 'queue-control') {
@@ -162,7 +162,7 @@
           type="button"
           class="sidebar-group-toggle"
           [class.sidebar-group-toggle--active]="currentRoute.includes('/radiology-')"
-          (click)="toggleDashboard()"
+          (click)="toggleDashboard(); $event.stopPropagation()"
         >
           <span class="sidebar-nav-item-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -183,7 +183,7 @@
               [routerLink]="item.route"
               routerLinkActive="active"
               class="sidebar-sub-item"
-              (click)="closeSidebarOnMobile()"
+              (click)="closeSidebarOnMobile(); $event.stopPropagation()"
             >
               <span class="sidebar-sub-item-icon">
                 @if (item.id === 'radiology-users') {

@@ -1,0 +1,125 @@
+═══════════════════════════════════════════════════════════════════
+   RADIOLOGY SYSTEM - CORS FIX QUICK START GUIDE
+═══════════════════════════════════════════════════════════════════
+
+🎯 PROBLEM SOLVED:
+   CORS errors when accessing http://localhost:5001/api from http://192.168.0.8:4200
+
+✅ SOLUTION:
+   Added http://192.168.0.8:4200 to backend CORS allowed origins
+
+═══════════════════════════════════════════════════════════════════
+📝 WHAT WAS CHANGED
+═══════════════════════════════════════════════════════════════════
+
+FILE: backend\Radiology.Api\Program.cs
+LINE: ~37-48
+
+ADDED: "http://192.168.0.8:4200" to the WithOrigins() list
+
+═══════════════════════════════════════════════════════════════════
+🚀 HOW TO RESTART AND TEST
+═══════════════════════════════════════════════════════════════════
+
+STEP 1: RESTART BACKEND
+------------------------
+Terminal/PowerShell:
+  cd C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\backend\Radiology.Api
+  dotnet run
+
+Wait for: "Now listening on: http://0.0.0.0:5001"
+
+Verify: http://localhost:5001/swagger
+
+
+STEP 2: RESTART FRONTEND (if needed)
+-------------------------------------
+Terminal/PowerShell:
+  cd C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\frontend-angular
+  ng serve --host 192.168.0.8 --port 4200
+
+Wait for: "Angular Live Development Server is listening on 192.168.0.8:4200"
+
+
+STEP 3: TEST IN BROWSER
+------------------------
+1. Clear browser cache (Ctrl+Shift+Delete)
+2. Open: http://192.168.0.8:4200
+3. Open DevTools (F12) → Console tab
+4. Try logging in
+5. Check for CORS errors:
+   ❌ Before: "blocked by CORS policy"
+   ✅ After:  No CORS errors, API calls work
+
+
+STEP 4: VERIFY NETWORK TAB
+---------------------------
+1. Open DevTools (F12) → Network tab
+2. Look for OPTIONS requests (preflight)
+3. Should see these headers:
+   - Access-Control-Allow-Origin: http://192.168.0.8:4200
+   - Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS
+   - Access-Control-Allow-Credentials: true
+
+═══════════════════════════════════════════════════════════════════
+🔍 TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════════
+
+CORS errors still occur?
+  → Verify backend is running on port 5001:
+    netstat -ano | findstr :5001
+
+  → Check Angular environment.ts:
+    USE_LOCALHOST = true (should be true)
+    apiUrl: 'http://localhost:5001/api'
+
+  → Clear browser cache completely and restart browser
+
+  → Try different browser (Chrome/Edge/Firefox)
+
+Backend not starting?
+  → Check if port 5001 is already in use:
+    netstat -ano | findstr :5001
+
+  → Kill the process if needed:
+    taskkill /PID <process_id> /F
+
+Frontend not starting?
+  → Check if port 4200 is already in use:
+    netstat -ano | findstr :4200
+
+═══════════════════════════════════════════════════════════════════
+📊 CURRENT CONFIGURATION
+═══════════════════════════════════════════════════════════════════
+
+Frontend: http://192.168.0.8:4200
+Backend:  http://localhost:5001
+API Base: http://localhost:5001/api
+
+CORS Allowed Origins:
+  ✓ http://localhost:4200
+  ✓ http://127.0.0.1:4200
+  ✓ http://172.31.99.203:4200
+  ✓ http://172.31.99.204:4200
+  ✓ http://192.168.0.8:4200     [NEWLY ADDED]
+  ✓ http://192.168.0.9:4200
+  ✓ https://radiology-management-system-delta.vercel.app
+  ✓ https://radiology-nu.vercel.app
+
+═══════════════════════════════════════════════════════════════════
+✨ SUCCESS INDICATORS
+═══════════════════════════════════════════════════════════════════
+
+✅ No CORS errors in browser console
+✅ API calls return data or proper error codes (401, 404, not CORS)
+✅ OPTIONS preflight requests return 200 OK
+✅ Login works
+✅ All pages load data successfully
+
+═══════════════════════════════════════════════════════════════════
+📚 DETAILED DOCUMENTATION
+═══════════════════════════════════════════════════════════════════
+
+See: CORS_FIX_SUMMARY.md (full explanation and troubleshooting)
+
+═══════════════════════════════════════════════════════════════════

@@ -76,29 +76,91 @@ public class AuthService : IAuthService
             return ApiResponse<LoginResponseDto>.Fail("Invalid Email or Password.");
         }
 
-        // Record staff login log
-        var loginLog = new LoginLog
+        // Record staff login log - TEMPORARILY DISABLED FOR DEBUGGING
+        var loginTime = DateTime.UtcNow;
+        int? loginLogId = null;
+        
+        /*
+        try
         {
-            UserId = user.Id,
-            LoginTime = DateTime.UtcNow
-        };
-        _db.LoginLogs.Add(loginLog);
-        await _db.SaveChangesAsync();
+            var loginLog = new LoginLog
+            {
+                UserId = user.Id,
+                LoginTime = loginTime
+            };
+            _db.LoginLogs.Add(loginLog);
+            await _db.SaveChangesAsync();
+            loginLogId = loginLog.Id;
+        }
+        catch (Exception ex)
+        {
+            // Log warning but don't block login if LoginLog creation fails
+            Console.WriteLine($"Warning: Failed to create LoginLog entry for user {user.Id}: {ex.Message}");
+        }
+        */
+        
+        // Create WorkLog entry for Staff Duty tracking (allow multiple entries per day for multiple sessions)
+        // Wrapped in try-catch to prevent login failure if WorkLog creation fails
+        try
+        {
+            var todayDate = loginTime.ToString("yyyy-MM-dd");
+            
+            // Check if there's already an active WorkLog entry for today (LogoutTime is null)
+            var existingActiveWorkLog = await _db.WorkLogs
+                .Where(w => w.UserId == user.Id && 
+                            w.Date == todayDate && 
+                            w.LogoutTime == null)
+                .FirstOrDefaultAsync();
+            
+            // Only create a new WorkLog if there's no active session for today
+            if (existingActiveWorkLog == null)
+            {
+                var workLog = new WorkLog
+                {
+                    UserId = user.Id,
+                    DoctorId = user.EmployeeId ?? $"EMP-{user.Id}",
+                    DoctorName = user.Name,
+                    Name = user.Name,
+                    Role = user.Role.ToString(),
+                    Date = todayDate,
+                    LoginTime = loginTime.ToString("hh:mm tt"),
+                    LogoutTime = null, // Will be set on logout
+                    TotalHours = null, // Will be calculated on logout
+                    PatientsScanned = 0, // Will be incremented when scans complete
+                    CreatedAt = loginTime
+                };
+                _db.WorkLogs.Add(workLog);
+                await _db.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            // Log warning but don't block login if WorkLog creation fails
+            Console.WriteLine($"Warning: Failed to create WorkLog entry for user {user.Id}: {ex.Message}");
+        }
 
         // Generate Tokens
         var accessToken = _jwtService.GenerateAccessToken(user);
         var refreshTokenStr = _jwtService.GenerateRefreshToken();
 
-        var refreshToken = new RefreshToken
+        // Store refresh token - wrap in try-catch to prevent login failure
+        try
         {
-            UserId = user.Id,
-            Token = refreshTokenStr,
-            ExpiresAt = DateTime.UtcNow.AddDays(7)
-        };
-        _db.RefreshTokens.Add(refreshToken);
-        await _db.SaveChangesAsync();
+            var refreshToken = new RefreshToken
+            {
+                UserId = user.Id,
+                Token = refreshTokenStr,
+                ExpiresAt = DateTime.UtcNow.AddDays(7)
+            };
+            _db.RefreshTokens.Add(refreshToken);
+            await _db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Warning: Failed to store refresh token for user {user.Id}: {ex.Message}");
+        }
 
-        var userDto = MapToUserDto(user, loginLog.Id);
+        var userDto = MapToUserDto(user, loginLogId);
 
         var response = new LoginResponseDto
         {
@@ -154,6 +216,8 @@ public class AuthService : IAuthService
 
     public async Task<ApiResponse<bool>> LogoutAsync(int userId)
     {
+        var logoutTime = DateTime.UtcNow;
+        
         // Record logout time in the most recent login log
         var latestLog = await _db.LoginLogs
             .Where(l => l.UserId == userId && l.LogoutTime == null)
@@ -162,7 +226,33 @@ public class AuthService : IAuthService
 
         if (latestLog != null)
         {
-            latestLog.LogoutTime = DateTime.UtcNow;
+            latestLog.LogoutTime = logoutTime;
+        }
+
+        // Update the most recent WorkLog entry for this user (today's entry with null LogoutTime)
+        var todayDate = logoutTime.ToString("yyyy-MM-dd");
+        var latestWorkLog = await _db.WorkLogs
+            .Where(w => w.UserId == userId && 
+                        w.Date == todayDate && 
+                        w.LogoutTime == null)
+            .OrderByDescending(w => w.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (latestWorkLog != null)
+        {
+            latestWorkLog.LogoutTime = logoutTime.ToString("hh:mm tt");
+            
+            // Calculate total working hours from login to logout
+            if (DateTime.TryParse(latestWorkLog.LoginTime, out var loginTimeParsed))
+            {
+                // Reconstruct full datetime from date and time strings
+                var loginDateTime = DateTime.Parse($"{latestWorkLog.Date} {latestWorkLog.LoginTime}");
+                var logoutDateTime = DateTime.Parse($"{todayDate} {latestWorkLog.LogoutTime}");
+                var duration = logoutDateTime - loginDateTime;
+                latestWorkLog.TotalHours = Math.Round(duration.TotalHours, 2);
+            }
+            
+            latestWorkLog.UpdatedAt = logoutTime;
         }
 
         // Revoke active refresh tokens

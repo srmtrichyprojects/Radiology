@@ -7,6 +7,7 @@ import { ScanProtocolComponent } from './components/scan-protocol/scan-protocol.
 import { GenerateTokenComponent } from './components/generate-token/generate-token.component';
 import { TokenService } from '../../core/services/token.service';
 import { ProtocolDurationService } from '../../core/services/protocol-duration.service';
+import { MachineAvailabilityService } from '../../core/services/machine-availability.service';
 import { Modality, Protocol, Token } from '../../core/models';
 import { resolveApiUrl } from '../../core/services/api-url.helper';
 import modalitiesRaw from '../../../assets/data/modalities.json';
@@ -46,11 +47,13 @@ const MODALITY_ORDER = ['ct', 'mammogram', 'mri', 'ultrasound', 'xray'];
 export class OpdBookingComponent implements OnInit {
   private tokenService = inject(TokenService);
   private protocolDurationService = inject(ProtocolDurationService);
+  private machineAvailabilityService = inject(MachineAvailabilityService);
   private cdr = inject(ChangeDetectorRef);
 
   modalities: Modality[] = [];
   allProtocols: Protocol[] = [];
   filteredProtocols: Protocol[] = [];
+  lockedDates: string[] = []; // Machine-locked dates for selected modality
 
   patientData = { ...INITIAL_PATIENT_DATA };
   selectedModality: string | null = null;
@@ -62,6 +65,8 @@ export class OpdBookingComponent implements OnInit {
   errors: Record<string, string> = {};
 
   todayDate = new Date().toISOString().split('T')[0];
+  minDate = this.todayDate;
+  maxDate = '';
 
   priorityOptions = [
     { value: 'P1', label: 'P1 · Emergency' },
@@ -72,6 +77,7 @@ export class OpdBookingComponent implements OnInit {
 
   ngOnInit(): void {
     this.fetchMetadata();
+    this.updateDateRangeForPriority(this.patientData.priority);
   }
 
   async fetchMetadata(): Promise<void> {
@@ -100,6 +106,20 @@ export class OpdBookingComponent implements OnInit {
     if (this.errors[event.field]) {
       delete this.errors[event.field];
     }
+    
+    // When priority changes, update date range and validate appointment date
+    if (event.field === 'priority') {
+      this.updateDateRangeForPriority(event.value);
+      if (this.patientData.appointmentDate) {
+        this.validateAppointmentDate();
+      }
+    }
+    
+    // When appointment date changes, validate it
+    if (event.field === 'appointmentDate') {
+      this.validateAppointmentDate();
+    }
+    
     this.cdr.detectChanges();
   }
 
@@ -109,7 +129,72 @@ export class OpdBookingComponent implements OnInit {
     delete this.errors['modality'];
 
     this.filteredProtocols = await this.protocolDurationService.getProtocolsForModality(modalityId);
+    
+    // Fetch machine-locked dates for this modality
+    await this.fetchLockedDatesForModality(modalityId);
+    
+    // Revalidate appointment date if selected
+    if (this.patientData.appointmentDate) {
+      this.validateAppointmentDate();
+    }
+    
     this.cdr.detectChanges();
+  }
+
+  async fetchLockedDatesForModality(modalityId: string): Promise<void> {
+    try {
+      this.lockedDates = await this.machineAvailabilityService.getLockedDatesForModality(modalityId);
+      console.log(`Loaded ${this.lockedDates.length} locked dates for ${modalityId}:`, this.lockedDates);
+    } catch (error) {
+      console.error('Error fetching locked dates:', error);
+      this.lockedDates = [];
+    }
+  }
+
+  updateDateRangeForPriority(priority: string): void {
+    const range = this.machineAvailabilityService.getAllowedDateRange(priority);
+    this.minDate = range.minDate;
+    this.maxDate = range.maxDate;
+  }
+
+  validateAppointmentDate(): void {
+    // MANDATORY: Check for empty, null, undefined, and whitespace-only values
+    const appointmentDate = this.patientData.appointmentDate?.trim();
+    if (!appointmentDate) {
+      // Show mandatory validation error
+      this.errors['appointmentDate'] = 'Please select an appointment date.';
+      return;
+    }
+
+    // 1. Validate priority-based booking window
+    const priorityValidation = this.machineAvailabilityService.validateAppointmentDate(
+      this.patientData.priority,
+      appointmentDate
+    );
+
+    if (!priorityValidation.isValid) {
+      this.errors['appointmentDate'] = priorityValidation.error || 'Invalid appointment date';
+      return;
+    }
+
+    // 2. Check if date is machine-locked for selected modality
+    if (this.selectedModality && this.lockedDates.includes(appointmentDate)) {
+      const modalityName = this.modalities.find(m => m.id === this.selectedModality)?.name || this.selectedModality;
+      this.errors['appointmentDate'] = `${appointmentDate} is not available. The ${modalityName} machine is locked on this date.`;
+      return;
+    }
+
+    // Clear error if validation passed
+    delete this.errors['appointmentDate'];
+  }
+
+  getBookingWindowHint(): string {
+    return this.machineAvailabilityService.getBookingWindowDescription(this.patientData.priority);
+  }
+
+  isDateDisabled(dateStr: string): boolean {
+    // Check if date is in locked dates for selected modality
+    return this.selectedModality ? this.lockedDates.includes(dateStr) : false;
   }
 
   onSelectProtocol(protocolId: string): void {
@@ -126,17 +211,32 @@ export class OpdBookingComponent implements OnInit {
     if (!this.selectedModality) errs['modality'] = 'Please select a modality';
     if (!this.selectedProtocol) errs['protocol'] = 'Please select a scan protocol';
     
-    // Appointment date required only for P4
-    if (this.patientData.priority === 'P4' && !this.patientData.appointmentDate) {
-      errs['appointmentDate'] = 'Appointment date is required for Scheduled (P4) priority';
-    }
-    
-    // For all priorities: prevent past dates if appointment date is provided
-    if (this.patientData.appointmentDate) {
-      const selectedDate = new Date(this.patientData.appointmentDate);
+    // MANDATORY: Appointment date is required for ALL priorities (P1, P2, P3, P4)
+    // Check for empty, null, undefined, and whitespace-only values
+    const appointmentDate = this.patientData.appointmentDate?.trim();
+    if (!appointmentDate) {
+      errs['appointmentDate'] = 'Please select an appointment date.';
+    } else {
+      // Past date check
+      const selectedDate = new Date(appointmentDate);
       const today = new Date(this.todayDate);
       if (selectedDate < today) {
         errs['appointmentDate'] = 'Appointment date cannot be in the past';
+      } else {
+        // Priority-based validation
+        const priorityValidation = this.machineAvailabilityService.validateAppointmentDate(
+          this.patientData.priority,
+          appointmentDate
+        );
+        if (!priorityValidation.isValid) {
+          errs['appointmentDate'] = priorityValidation.error || 'Invalid appointment date for selected priority';
+        }
+        
+        // Machine availability check
+        if (this.selectedModality && this.lockedDates.includes(appointmentDate)) {
+          const modalityName = this.modalities.find(m => m.id === this.selectedModality)?.name || this.selectedModality;
+          errs['appointmentDate'] = `${appointmentDate} is not available. The ${modalityName} machine is locked on this date.`;
+        }
       }
     }
     
@@ -185,7 +285,7 @@ export class OpdBookingComponent implements OnInit {
         priority: patientDataSnapshot.priority || 'P3',
         duration: configuredDuration,
         estimatedDuration: `${configuredDuration}m`,
-        scheduledDate: patientDataSnapshot.appointmentDate || undefined,
+        scheduledDate: patientDataSnapshot.appointmentDate || '', // Send empty string if not provided
         clinicalNotes: patientDataSnapshot.clinicalNotes,
         referringDoctor: patientDataSnapshot.referringDoctor,
         patientSource: patientDataSnapshot.patientSource || 'Outpatient (OP)',

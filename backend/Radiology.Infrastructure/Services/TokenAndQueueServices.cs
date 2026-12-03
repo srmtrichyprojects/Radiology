@@ -148,6 +148,95 @@ public class TokenService : ITokenService
 
         var durationVal = request.Duration ?? protocol?.Duration ?? 20;
 
+        // **MANDATORY: Appointment Date Validation**
+        if (string.IsNullOrWhiteSpace(request.ScheduledDate))
+        {
+            return ApiResponse<TokenDto>.Fail("Appointment date is required. Please select a valid appointment date.");
+        }
+
+        // **Backend Validation for Priority-Based Booking Windows**
+        if (!DateTime.TryParse(request.ScheduledDate, out var appointmentDate))
+        {
+            return ApiResponse<TokenDto>.Fail("Invalid appointment date format.");
+        }
+
+        var today = DateTime.UtcNow;
+        var appointmentDateTime = appointmentDate; // Use full datetime
+        var diffTime = appointmentDateTime - today;
+        var diffHours = diffTime.TotalHours;
+        var diffDays = (int)Math.Floor(diffHours / 24);
+
+        var priority = ParsePriority(request.Priority);
+        
+        // Railway-style advance booking validation
+        // Priority determines WHEN booking opens. After opening, can book anytime until appointment.
+        
+        // Check if appointment is in the past
+        if (appointmentDateTime < today)
+        {
+            return ApiResponse<TokenDto>.Fail("Cannot book appointments in the past.");
+        }
+        
+        switch (priority)
+        {
+            case PriorityLevel.P1: // Emergency: Booking opens 10 hours before appointment
+                // Booking window opens at 10 hours before appointment
+                // After that, patient can book anytime until appointment time
+                const double p1BookingOpenHours = 10.0; // Consistent threshold within 8-12 hour range
+                
+                if (diffHours > p1BookingOpenHours)
+                {
+                    return ApiResponse<TokenDto>.Fail($"P1 (Emergency) booking opens {p1BookingOpenHours} hours before appointment. Please wait until then.");
+                }
+                // If within booking window (0 to 10 hours), booking is allowed
+                break;
+
+            case PriorityLevel.P2: // Urgent: Booking opens 48 hours before appointment
+                // Booking window opens at 48 hours before appointment
+                // After that, patient can book anytime until appointment time
+                const double p2BookingOpenHours = 48.0;
+                
+                if (diffHours > p2BookingOpenHours)
+                {
+                    return ApiResponse<TokenDto>.Fail("P2 (Urgent) booking opens 48 hours before appointment. Please wait until then.");
+                }
+                // If within booking window (0 to 48 hours), booking is allowed
+                break;
+
+            case PriorityLevel.P3: // Routine care: Booking opens 90 days (3 months) before appointment
+            case PriorityLevel.P4: // Low priority: Booking opens 90 days (3 months) before appointment
+                // Booking window opens at 90 days (3 months) before appointment
+                // After that, patient can book anytime until appointment
+                const int maxAdvanceDays = 90; // 3 months - booking opens at this point
+                
+                if (diffDays > maxAdvanceDays)
+                {
+                    return ApiResponse<TokenDto>.Fail($"{priority} booking opens 3 months before appointment. Please wait until then.");
+                }
+                // Once booking window opens (within 90 days), booking is allowed anytime until appointment
+                break;
+        }
+
+        // **Backend Validation for Machine Availability**
+        if (matchedMachine != null && !string.IsNullOrWhiteSpace(request.ScheduledDate))
+        {
+            // Check if machine is locked on the appointment date
+            var appointmentDateStr = request.ScheduledDate.Split('T')[0]; // Get YYYY-MM-DD part
+            
+            // Query approved machine lock requests for this machine and date
+            var isLocked = await _db.Set<MachineLockRequest>()
+                .AnyAsync(mlr => 
+                    mlr.MachineId == matchedMachine.Id &&
+                    mlr.Status == "approved" &&
+                    mlr.RequestedDate.ToString("yyyy-MM-dd") == appointmentDateStr);
+
+            if (isLocked)
+            {
+                var modalityName = matchedMachine.Name ?? request.ModalityId;
+                return ApiResponse<TokenDto>.Fail($"The {modalityName} machine is not available on {appointmentDateStr}. Please select another date.");
+            }
+        }
+
         // 4. Generate Token Number (e.g. MAM-003, CT-001)
         string prefix = modalityLower switch
         {
@@ -444,21 +533,41 @@ public class QueueService : IQueueService
         return await _tokenService.GetAllTokensAsync();
     }
 
-    public async Task<ApiResponse<List<TokenDto>>> CompleteScanAsync(string tokenId)
+    public async Task<ApiResponse<List<TokenDto>>> CompleteScanAsync(string tokenId, int? userId = null)
     {
+        var completionTime = DateTime.UtcNow;
         var token = await _db.Tokens.FindAsync(tokenId);
         if (token != null)
         {
             token.Status = TokenStatus.Completed;
-            token.UpdatedAt = DateTime.UtcNow;
+            token.UpdatedAt = completionTime;
             _db.QueueHistories.Add(new QueueHistory
             {
                 TokenNumber = token.TokenNumber,
                 RoomId = token.RoomId,
                 Action = "Scan Completed",
                 PerformedBy = "Radiologist",
-                Timestamp = DateTime.UtcNow
+                Timestamp = completionTime
             });
+            
+            // Increment PatientsScanned count in today's WorkLog for the radiologist who completed this scan
+            if (userId.HasValue)
+            {
+                var todayDate = completionTime.ToString("yyyy-MM-dd");
+                var todayWorkLog = await _db.WorkLogs
+                    .Where(w => w.UserId == userId.Value && 
+                                w.Date == todayDate && 
+                                w.LogoutTime == null) // Active session
+                    .OrderByDescending(w => w.CreatedAt)
+                    .FirstOrDefaultAsync();
+                
+                if (todayWorkLog != null)
+                {
+                    todayWorkLog.PatientsScanned = (todayWorkLog.PatientsScanned ?? 0) + 1;
+                    todayWorkLog.UpdatedAt = completionTime;
+                }
+            }
+            
             await _db.SaveChangesAsync();
         }
 

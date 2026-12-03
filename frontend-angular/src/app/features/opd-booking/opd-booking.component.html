@@ -45,6 +45,11 @@
               }
             </select>
           </div>
+          @if (patientData.priority) {
+            <span class="opd-field-hint opd-priority-hint">
+              {{ getBookingWindowHint() }}
+            </span>
+          }
         </div>
       </div>
 
@@ -59,16 +64,11 @@
           (selectModality)="onSelectModality($event)"
         ></app-modality-selector>
 
-        <!-- NEW: Appointment Date Field -->
+        <!-- Appointment Date Field - MANDATORY for ALL priorities -->
         <div class="opd-field" style="margin-top: 16px;">
           <label class="opd-label">
             <span>Appointment Date</span>
-            @if (patientData.priority === 'P4') {
-              <span class="opd-req">*</span>
-            }
-            @if (patientData.priority !== 'P4') {
-              <span class="opd-optional">(Optional)</span>
-            }
+            <span class="opd-req">*</span>
           </label>
           <input
             type="date"
@@ -76,10 +76,16 @@
             [class.opd-input--error]="errors['appointmentDate']"
             [ngModel]="patientData.appointmentDate"
             (ngModelChange)="onFieldChange({ field: 'appointmentDate', value: $event })"
-            [min]="todayDate"
+            [min]="minDate"
+            [max]="maxDate"
           />
           @if (errors['appointmentDate']) {
             <span class="opd-field-error">{{ errors['appointmentDate'] }}</span>
+          }
+          @if (!errors['appointmentDate'] && selectedModality && lockedDates.length > 0) {
+            <span class="opd-field-hint opd-availability-hint">
+              Note: Some dates may be unavailable due to machine maintenance
+            </span>
           }
           <span class="opd-field-hint">
             Select today for immediate queue entry, or a future date for scheduled check-in.

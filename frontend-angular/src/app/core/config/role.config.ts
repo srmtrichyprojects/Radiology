@@ -89,12 +89,12 @@ export const ALL_NAV_ITEMS: NavItem[] = [
 ];
 
 export const ADMIN_SUBITEMS: NavItem[] = [
-  { id: 'admin-resources', label: 'Resources', route: '/admin-resources' },
-  { id: 'admin-users', label: 'Users', route: '/admin-users' },
-  { id: 'admin-duration', label: 'Duration', route: '/admin-duration' },
-  { id: 'admin-status', label: 'Status', route: '/admin-status' },
-  { id: 'admin-worklog', label: 'WorkLog', route: '/admin-worklog' },
-  { id: 'admin-overview', label: 'Overview', route: '/admin-overview' },
+  { id: 'admin-resources', label: 'Resources', route: '/admin-module/resources' },
+  { id: 'admin-users', label: 'Users', route: '/admin-module/users' },
+  { id: 'admin-duration', label: 'Duration', route: '/admin-module/duration' },
+  { id: 'admin-status', label: 'Status', route: '/admin-module/status' },
+  { id: 'admin-worklog', label: 'WorkLog', route: '/admin-module/worklog' },
+  { id: 'admin-overview', label: 'Overview', route: '/admin-module/overview' },
 ];
 
 export const DASHBOARD_SUBITEMS: NavItem[] = [

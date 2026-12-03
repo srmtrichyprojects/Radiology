@@ -1,0 +1,273 @@
+═══════════════════════════════════════════════════════════════════════════════
+   WAITING DISPLAY - ROOM-WISE FILTERING FIX - QUICK REFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+🎯 PROBLEMS FIXED:
+   1. CT Scan Room 1 was showing X-Ray, MRI, and other modality patients
+   2. Patients with wrong room/modality assignments appearing in unrelated rooms
+   3. No strict enforcement of room AND modality matching
+
+✅ SOLUTION IMPLEMENTED:
+   1. STRICT AND logic: Patient MUST match BOTH room AND modality
+   2. Modality normalization (ultrasound = usg, xray = x-ray, etc.)
+   3. Exactly 5 eligible patients displayed (no more, no less than available)
+   4. Enhanced debugging with console logs
+
+═══════════════════════════════════════════════════════════════════════════════
+📝 WHAT WAS CHANGED
+═══════════════════════════════════════════════════════════════════════════════
+
+FILE: frontend-angular/src/app/features/waiting-display/waiting-display.component.ts
+
+CHANGES:
+  1. Rewrote roomTokens getter - STRICT AND filtering
+  2. Added normalizeModality() function - Handle naming variations
+  3. Enhanced nextFiveWaitingPatients getter - Better data extraction
+  4. Added debug logging - Console shows filtering stats
+
+═══════════════════════════════════════════════════════════════════════════════
+🔍 KEY FILTERING LOGIC
+═══════════════════════════════════════════════════════════════════════════════
+
+BEFORE (❌ WRONG):
+  return tokens where:
+    roomMatches OR modalityMatches  ← Allowed wrong patients through!
+
+AFTER (✅ CORRECT):
+  return tokens where:
+    roomMatches AND modalityMatches  ← Strict enforcement!
+
+ROOM MATCH:
+  token.room_id === "room-ct301" (exact match)
+
+MODALITY MATCH:
+  normalizeModality(token.modality_id) === normalizeModality("ct")
+  - Handles: ultrasound = usg = us
+  - Handles: xray = x-ray = xr
+  - Handles: mammogram = mammography = mammo
+  - Handles: ct = cat
+  - Handles: mri = mr
+
+═══════════════════════════════════════════════════════════════════════════════
+📊 EXPECTED BEHAVIOR
+═══════════════════════════════════════════════════════════════════════════════
+
+ROOM-WISE FILTERING:
+  ✅ CT Scan Room 1       → Only CT patients (room-ct301, modality=ct)
+  ✅ Mammography Room 1   → Only Mammography patients (room-mam501, modality=mammogram)
+  ✅ MRI Room 1           → Only MRI patients (room-mri401, modality=mri)
+  ✅ Ultrasound Room 1    → Only Ultrasound patients (room-usg101, modality=ultrasound)
+  ✅ X-Ray Room 1         → Only X-Ray patients (room-xray201, modality=xray)
+
+PATIENT COUNT DISPLAY:
+  - 0 patients waiting    → "No patients currently waiting" message
+  - 1-4 patients waiting  → Show exactly that many (no blank rows)
+  - 5 patients waiting    → Show exactly 5
+  - 6+ patients waiting   → Show exactly 5 (next 5 in FIFO order)
+
+FIFO QUEUE ORDER:
+  1. Priority level (P1 > P2 > P3)
+  2. Queue entered time (earlier > later)
+  3. Created time (fallback)
+
+REAL-TIME UPDATES:
+  - Polling every 10 seconds
+  - Auto-rotation every 30 seconds
+  - Immediate update on manual room selection
+
+═══════════════════════════════════════════════════════════════════════════════
+🚀 HOW TO TEST
+═══════════════════════════════════════════════════════════════════════════════
+
+STEP 1: RESTART ANGULAR
+  cd C:\Users\pushp\Downloads\Radiology_Project_Admin_Module_Updated\frontend-angular
+  ng serve --host 192.168.0.8 --port 4200
+
+STEP 2: OPEN WAITING DISPLAY
+  URL: http://192.168.0.8:4200/waiting-display
+  Open DevTools (F12) → Console tab
+
+STEP 3: TEST EACH ROOM
+  Click "CT Scan Room 1" → Check console for:
+    CURRENT ROOM: CT Scan Room 1 (Modality: ct)
+    Room Filter Debug:
+      - Total tokens in system: X
+      - Filtered for this room: Y
+      - Waiting status: Z
+      - Displayed (max 5): Z
+
+  Verify displayed patients:
+    ✅ Token numbers are CT-related (CT-001, CT-002, etc.)
+    ✅ Protocols are CT scans (Brain Scan, Chest Scan, etc.)
+    ✅ NO X-Ray, MRI, Ultrasound, or Mammography patients
+
+  Repeat for all rooms:
+    - CT Scan Room 1
+    - Mammography Room 1
+    - MRI Room 1
+    - Ultrasound Room 1
+    - X-Ray Room 1
+
+STEP 4: VERIFY EXACT 5 DISPLAY
+  Find a room with:
+    - 0 patients → Should show "No patients currently waiting"
+    - 3 patients → Should show exactly 3 (no blank rows)
+    - 5 patients → Should show exactly 5
+    - 10 patients → Should show exactly 5 (next 5 in FIFO order)
+
+STEP 5: TEST REAL-TIME UPDATE
+  1. Note current patient count in CT Room 1
+  2. Generate a new CT scan token (another tab)
+  3. Wait 10 seconds
+  4. Verify new patient appears in display
+  5. Check console shows updated count
+
+STEP 6: TEST AUTO-ROTATION
+  1. Click "Auto rotate" button
+  2. Wait 30 seconds → Should switch to next room
+  3. Verify each room shows only its own modality patients
+  4. Click any room tab → Auto-rotation stops
+
+═══════════════════════════════════════════════════════════════════════════════
+🔧 CONSOLE DEBUG OUTPUT
+═══════════════════════════════════════════════════════════════════════════════
+
+NORMAL OUTPUT:
+  CURRENT ROOM: CT Scan Room 1 (Modality: ct)
+  Room Filter Debug:
+    - Total tokens in system: 25
+    - Filtered for this room: 8
+    - Waiting status: 5
+    - Displayed (max 5): 5
+  
+  Sample room token: {
+    id: "token-123",
+    token_number: "CT-001",
+    room_id: "room-ct301",
+    modality_id: "ct",
+    status: "waiting",
+    patient_name: "John Doe"
+  }
+
+WHAT TO CHECK:
+  ✅ "Filtered for this room" matches expected room patient count
+  ✅ "Waiting status" ≤ "Filtered for this room"
+  ✅ "Displayed (max 5)" ≤ 5
+  ✅ Sample token has correct room_id and modality_id
+
+═══════════════════════════════════════════════════════════════════════════════
+❌ TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════════════════════
+
+ISSUE: No patients showing in any room
+  CAUSE: Tokens missing room_id or modality_id
+  FIX: Check token data structure in console
+       Verify tokens have both room_id AND modality_id fields
+
+ISSUE: Wrong patients showing in room
+  CAUSE: Token has correct room but wrong modality (or vice versa)
+  FIX: Check console sample token
+       Verify both room_id AND modality_id match room config
+
+ISSUE: More than 5 patients displayed
+  CAUSE: Code change not saved/applied
+  FIX: Hard refresh browser (Ctrl+Shift+R)
+       Verify .slice(0, 5) exists in nextFiveWaitingPatients getter
+
+ISSUE: Patients not updating
+  CAUSE: Polling not working or network issue
+  FIX: Check console for network errors
+       Verify backend is running (http://localhost:5001/swagger)
+       Check polling timer is active (should update every 10 seconds)
+
+ISSUE: Console shows "Filtered for this room: 0" but patients exist
+  CAUSE: Room ID mismatch or modality normalization issue
+  FIX: Check DISPLAY_ROOMS config matches backend room IDs
+       Verify modality names are normalized correctly
+
+═══════════════════════════════════════════════════════════════════════════════
+📋 DATA REQUIREMENTS
+═══════════════════════════════════════════════════════════════════════════════
+
+TOKEN ENTITY (Backend):
+  ✅ REQUIRED: room_id    (e.g., "room-ct301")
+  ✅ REQUIRED: modality_id (e.g., "ct", "xray", "ultrasound")
+  ✅ REQUIRED: status      (must be "waiting" to display)
+  ✅ REQUIRED: priority    (P1, P2, P3 for FIFO sorting)
+
+DISPLAY ROOM CONFIG (Frontend):
+  ✅ id: Must match backend Room.Id (e.g., "room-ct301")
+  ✅ modality: Must match backend Token.ModalityId (e.g., "ct")
+
+IF THESE FIELDS ARE MISSING:
+  ❌ Patient will NOT appear in Waiting Display
+  ❌ Or will appear in wrong room (if only one field is correct)
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ SUCCESS INDICATORS
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ No "blocked by CORS policy" errors (from previous fix)
+✅ Each room shows ONLY its own modality patients
+✅ Maximum 5 patients displayed per room
+✅ FIFO order maintained (priority + time)
+✅ Real-time updates working (10-second polling)
+✅ Auto-rotation working (30-second interval)
+✅ Console logs show correct filtering statistics
+✅ No cross-modality contamination
+✅ Empty queues show "No patients currently waiting"
+✅ Sample token in console has correct room_id and modality_id
+
+═══════════════════════════════════════════════════════════════════════════════
+📚 DOCUMENTATION FILES
+═══════════════════════════════════════════════════════════════════════════════
+
+WAITING_DISPLAY_FIX_SUMMARY.md
+  → Full technical documentation with detailed explanations
+
+WAITING_DISPLAY_TEST_CHECKLIST.md
+  → Comprehensive testing checklist with 10 test categories
+
+WAITING_DISPLAY_QUICK_REFERENCE.txt (this file)
+  → Quick reference card for developers
+
+═══════════════════════════════════════════════════════════════════════════════
+📊 CONFIGURATION REFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+DISPLAY ROOMS:
+  Room ID         | Tab Label             | Modality   | Backend Room ID
+  ----------------|-----------------------|------------|------------------
+  room-ct301      | CT Scan Room 1        | ct         | room-ct301
+  room-mam501     | Mammography Room 1    | mammogram  | room-mam501
+  room-mri401     | MRI Room 1            | mri        | room-mri401
+  room-usg101     | Ultrasound Room 1     | ultrasound | room-usg101
+  room-xray201    | X-Ray Room 1          | xray       | room-xray201
+
+POLLING & ROTATION:
+  AUTO_ROTATE_INTERVAL_MS = 30000  (30 seconds per room)
+  POLLING_INTERVAL_MS = 10000      (fetch data every 10 seconds)
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 MODALITY NORMALIZATION MAP
+═══════════════════════════════════════════════════════════════════════════════
+
+Input Variations     → Normalized Output
+---------------------|--------------------------
+ultrasound, usg, us  → ultrasound
+xray, x-ray, xr      → xray
+ct, cat              → ct
+mri, mr              → mri
+mammogram, mammo     → mammogram
+pet                  → pet
+dexa, bone density   → dexa
+fluoro, fluoroscopy  → fluoroscopy
+
+═══════════════════════════════════════════════════════════════════════════════
+
+STATUS: ✅ Implementation Complete
+DATE: January 2025
+FILES MODIFIED: 1 (waiting-display.component.ts)
+BACKWARD COMPATIBLE: Yes
+
+═══════════════════════════════════════════════════════════════════════════════

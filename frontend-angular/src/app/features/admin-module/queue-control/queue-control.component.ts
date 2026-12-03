@@ -1,162 +1,584 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { QueueFiltersComponent } from '../../queue-control/components/queue-filters/queue-filters.component';
+import { QueueTableComponent, QueueRow } from '../../queue-control/components/queue-table/queue-table.component';
+import { QueueTransferModalComponent } from '../../queue-control/components/queue-transfer-modal/queue-transfer-modal.component';
+import { ChangePriorityModalComponent, PrioritySavePayload } from '../../queue-control/components/change-priority-modal/change-priority-modal.component';
+import { SupabaseService, isSupabaseConfigured } from '../../../core/services/supabase.service';
+import { TokenService } from '../../../core/services/token.service';
+import { resolveApiUrl } from '../../../core/services/api-url.helper';
+import {
+  calculateQueueWaitTimes,
+  sortOperationalQueueRows,
+  DEFAULT_TURNOVER_MINUTES,
+  PRIORITY_RANK,
+  STATUS_RANK,
+  getPriorityRank,
+  getReadableRoomName,
+} from '../../../core/utils/wait-calculation.util';
 
-export interface QueuePatient {
-  id: number;
-  patient: string;
-  token: string;
-  doctor: string;
-  protocol: string;
-  room: string;
-  wait: string;
-  priority: 'P1' | 'P2' | 'P3' | 'P4';
-  status: 'Waiting' | 'Active' | 'Called' | 'On Hold' | 'In Progress' | 'No Show';
-  selected: boolean;
+function capitalize(str: string): string {
+  if (!str) return '';
+  if (str === 'no-show') return 'No Show';
+  return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
 @Component({
   selector: 'app-queue-control',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    QueueFiltersComponent,
+    QueueTableComponent,
+    QueueTransferModalComponent,
+    ChangePriorityModalComponent
+  ],
   templateUrl: './queue-control.component.html',
   styleUrls: ['./queue-control.component.scss']
 })
-export class QueueControlComponent implements OnInit {
+export class QueueControlComponent implements OnInit, OnDestroy {
+  tokens: any[] = [];
+  rooms: any[] = [];
+  assignments: any[] = [];
+  staff: any[] = [];
+  loading: boolean = true;
+  error: string | null = null;
+  notification: string | null = null;
 
-  // ── Filter state ──────────────────────────────────
-  selectedRoom     = 'All Rooms';
-  selectedStatus   = 'All statuses';
-  selectedPriority = 'All priorities';
-  searchText       = '';
+  selectedRoom: string = 'all';
+  selectedStatus: string = 'all';
+  selectedPriority: string = 'all';
+  searchQuery: string = '';
 
-  // ── Dropdown options ──────────────────────────────
-  rooms      = ['All Rooms',    'Room 101', 'Room 102', 'Room 103', 'Room 104'];
-  statuses   = ['All statuses', 'Waiting',  'Called',   'In Progress', 'No Show'];
-  priorities = ['All priorities', 'P1', 'P2', 'P3', 'P4'];
+  selectedIds: any[] = [];
+  showTransferModal: boolean = false;
+  transferLoading: boolean = false;
+  transferError: string | null = null;
+  selectedPatientForPrio: any = null;
 
-  // ── Sort state ───────────────────────────────────
-  sortColumn: keyof QueuePatient | '' = '';
-  sortAsc = true;
+  private manualOrderMap: Record<string, string[]> = {};
 
-  // ── All patients (mock — empty to match screenshot) ──
-  allPatients: QueuePatient[] = [];
+  currentTime: number = Date.now();
+  private timer: any = null;
+  private toastTimer: any = null;
 
-  // ── Checkbox ─────────────────────────────────────
-  allSelected = false;
+  constructor(
+    private supabase: SupabaseService,
+    private tokenService: TokenService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit(): void {
-    // Data starts empty to match the "No patients found." screenshot.
-    // Replace with API call when backend is ready.
-    this.allPatients = [];
+    this.loadManualOrder();
+    this.fetchQueueData();
+
+    this.timer = setInterval(() => {
+      this.currentTime = Date.now();
+    }, 10000);
   }
 
-  // ── Map display labels to backend status values ──
-  private mapDisplayToBackendStatus(display: string): string {
-    const map: Record<string, string> = {
-      'In Progress': 'Active',
-      'No Show': 'NoShow'
-    };
-    return map[display] || display;
+  ngOnDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
   }
 
-  // ── Computed filtered + sorted list ──────────────
-  get filteredPatients(): QueuePatient[] {
-    let list = [...this.allPatients];
+  private getStorageKey(): string {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `rms_queue_manual_order_${year}-${month}-${day}`;
+  }
 
-    if (this.selectedRoom !== 'All Rooms') {
-      list = list.filter(p => p.room === this.selectedRoom);
+  private loadManualOrder() {
+    try {
+      const data = localStorage.getItem(this.getStorageKey());
+      if (data) {
+        this.manualOrderMap = JSON.parse(data);
+      }
+    } catch (e) {
+      console.warn('Could not load manual order from localStorage', e);
     }
-    if (this.selectedStatus !== 'All statuses') {
-      const backendStatus = this.mapDisplayToBackendStatus(this.selectedStatus);
-      list = list.filter(p => 
-        p.status?.toLowerCase() === backendStatus.toLowerCase()
+  }
+
+  private saveManualOrder() {
+    try {
+      localStorage.setItem(this.getStorageKey(), JSON.stringify(this.manualOrderMap));
+    } catch (e) {
+      console.warn('Could not save manual order to localStorage', e);
+    }
+  }
+
+  showToast(msg: string) {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.notification = msg;
+    this.toastTimer = setTimeout(() => {
+      this.notification = null;
+    }, 4000);
+  }
+
+  async fetchQueueData(): Promise<void> {
+    try {
+      this.loading = true;
+      this.error = null;
+
+      const client = this.supabase.client;
+      const isPlaceholder = !client || !isSupabaseConfigured() || ((client as any)?.supabaseUrl?.includes('placeholder.supabase.co'));
+
+      if (isPlaceholder) {
+        await this.tokenService.initFromBackend();
+        this.loadFallbackData();
+        return;
+      }
+
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const currentDate = `${year}-${month}-${day}`;
+
+      const fetchPromise = Promise.all([
+        client.from('rooms').select('id, name, modality, status').order('name'),
+        client
+          .from('tokens')
+          .select(`
+            id,
+            token_number,
+            patient_id,
+            room_id,
+            machine_id,
+            modality_id,
+            protocol_id,
+            priority,
+            status,
+            sequence_date,
+            time_started,
+            estimated_duration,
+            created_at,
+            queue_entered_at,
+            patients (
+              id,
+              name,
+              uhid
+            ),
+            rooms (
+              id,
+              name
+            ),
+            protocols (
+              id,
+              name
+            )
+          `)
+          .eq('sequence_date', currentDate)
+          .in('status', ['waiting', 'called', 'active', 'no-show']),
+        client.rpc('get_room_assignments'),
+        client.rpc('get_active_staff')
+      ]);
+
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Network timeout loading queue data')), 6000)
       );
+
+      const [roomsRes, tokensRes, assignmentsRes, staffRes] = (await Promise.race([
+        fetchPromise,
+        timeoutPromise
+      ])) as any[];
+
+      const rawRooms = (roomsRes?.data && !roomsRes.error) ? roomsRes.data : this.tokenService.getAllRooms();
+      this.rooms = (rawRooms || []).filter((r: any) => {
+        const id = (r?.id || '').toLowerCase();
+        const mod = (r?.modality || '').toLowerCase();
+        return id !== 'room-dop601' && id !== 'dop601' && mod !== 'doppler';
+      });
+
+      if (tokensRes?.data && !tokensRes.error) {
+        this.tokens = (tokensRes.data || []).filter((t: any) => {
+          if (t.status === 'scheduled') return false;
+          const targetDate = t.scheduled_date || t.sequence_date;
+          if (targetDate && targetDate > currentDate) return false;
+          return true;
+        });
+      } else {
+        this.tokens = this.tokenService.getAllTokens().filter(t => t.status !== 'scheduled' && t.status !== 'completed');
+      }
+
+      if (assignmentsRes?.data && !assignmentsRes.error) {
+        this.assignments = assignmentsRes.data;
+      }
+
+      if (staffRes?.data && !staffRes.error) {
+        this.staff = staffRes.data;
+      }
+
+      this.currentTime = Date.now();
+    } catch (err: any) {
+      console.warn('Queue Control fetch notice, using fallback data:', err);
+      await this.tokenService.initFromBackend();
+      this.loadFallbackData();
+    } finally {
+      this.loading = false;
+      this.cdr.detectChanges();
     }
-    if (this.selectedPriority !== 'All priorities') {
-      list = list.filter(p => p.priority === this.selectedPriority);
-    }
-    if (this.searchText.trim()) {
-      const q = this.searchText.trim().toLowerCase();
-      list = list.filter(p =>
-        p.patient.toLowerCase().includes(q) ||
-        p.token.toLowerCase().includes(q) ||
-        p.doctor.toLowerCase().includes(q)
-      );
+  }
+
+  private loadFallbackData() {
+    const rawFallbackRooms = this.tokenService.getAllRooms();
+    this.rooms = (rawFallbackRooms || []).filter((r: any) => {
+      const id = (r?.id || '').toLowerCase();
+      const mod = (r?.modality || '').toLowerCase();
+      return id !== 'room-dop601' && id !== 'dop601' && mod !== 'doppler';
+    });
+    const allTokens = this.tokenService.getAllTokens();
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const currentDate = `${year}-${month}-${day}`;
+
+    this.tokens = allTokens.filter((t: any) => {
+      if (t.status === 'scheduled') return false;
+      const targetDate = t.scheduled_date || t.scheduledDate || t.sequence_date || t.sequenceDate;
+      if (targetDate && targetDate > currentDate) return false;
+      return true;
+    });
+
+    this.assignments = this.rooms.map(r => ({
+      room_id: r.id,
+      radiologistName: r.radiologist || 'Unassigned',
+      doctor_name: r.radiologist || 'Unassigned',
+    }));
+  }
+
+  get roomsWithLoad(): any[] {
+    const loadMap: Record<string, number> = {};
+    this.tokens.forEach((t) => {
+      if (t.status === 'waiting' || t.status === 'called') {
+        const rId = t.room_id || t.roomId;
+        if (rId) {
+          loadMap[rId] = (loadMap[rId] || 0) + 1;
+        }
+      }
+    });
+
+    return this.rooms.map((r) => ({
+      ...r,
+      queueLoad: loadMap[r.id] || 0
+    }));
+  }
+
+  get assignmentsByRoom(): Record<string, any> {
+    const userMap = new Map<number, any>();
+    this.staff.forEach((u) => {
+      userMap.set(Number(u.id), u);
+    });
+
+    const map: Record<string, any> = {};
+    this.assignments.forEach((a) => {
+      if (a.room_id) {
+        const directName = a.radiologist_name || a.radiologistName || a.doctor_name;
+        const radiologistUser = a.radiologist_id ? userMap.get(Number(a.radiologist_id)) : null;
+
+        map[a.room_id] = {
+          ...a,
+          radiologistName: directName || radiologistUser?.name || 'Unassigned',
+        };
+      }
+    });
+    return map;
+  }
+
+  get rows(): QueueRow[] {
+    let filteredTokens = this.tokens;
+
+    // Filter 1: Room
+    if (this.selectedRoom !== 'all') {
+      filteredTokens = filteredTokens.filter((t) => (t.room_id || t.roomId) === this.selectedRoom);
     }
 
-    if (this.sortColumn) {
-      const col = this.sortColumn;
-      list.sort((a, b) => {
-        const av = String(a[col]);
-        const bv = String(b[col]);
-        return this.sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+    // Filter 2: Status
+    if (this.selectedStatus !== 'all') {
+      filteredTokens = filteredTokens.filter((t) => (t.status || '').toLowerCase() === this.selectedStatus.toLowerCase());
+    }
+
+    // Filter 3: Priority
+    if (this.selectedPriority !== 'all') {
+      filteredTokens = filteredTokens.filter((t) => (t.priority || '').toUpperCase() === this.selectedPriority.toUpperCase());
+    }
+
+    // Filter 4: Search
+    if (this.searchQuery && this.searchQuery.trim()) {
+      const q = this.searchQuery.trim().toLowerCase();
+      filteredTokens = filteredTokens.filter((t) => {
+        const pName = (t.patients?.name || t.patient_name || t.patientName || '').toLowerCase();
+        const pToken = (t.token_number || t.tokenNumber || '').toLowerCase();
+        const pUhid = (t.patients?.uhid || t.uhid || t.patientUhid || '').toLowerCase();
+        return pName.includes(q) || pToken.includes(q) || pUhid.includes(q);
       });
     }
 
-    return list;
+    const roomBreakMap: Record<string, boolean> = {};
+    (this.rooms || []).forEach((r: any) => {
+      if (r.onBreak || r.on_break) {
+        if (r.id) roomBreakMap[r.id] = true;
+      }
+    });
+
+    const waitMap = calculateQueueWaitTimes(this.tokens, this.currentTime, DEFAULT_TURNOVER_MINUTES, roomBreakMap);
+    const assignmentsMap = this.assignmentsByRoom;
+
+    const mapped: QueueRow[] = filteredTokens.map((t) => {
+      const patientName = t.patients?.name || t.patient_name || t.patientName || 'Unknown';
+      const patientUhid = t.patients?.uhid || t.uhid || t.patientUhid || (t.patient_id ? `PAT-${1000 + Number(t.patient_id)}` : '');
+      const roomId = t.room_id || t.roomId;
+      const rawRoomName = t.rooms?.name || t.room || (roomId ? roomId.replace(/^room-/, '').toUpperCase() : '-');
+      const roomName = getReadableRoomName(rawRoomName || roomId);
+      const protocolName = t.protocols?.name || t.protocol_name || t.protocol || t.protocol_id || 'Unknown';
+
+      const assignment = roomId ? assignmentsMap[roomId] : null;
+      const doctorName = assignment?.radiologistName || t.doctorName || t.doctor || 'Unassigned';
+      const doctorId = assignment?.radiologist_id ?? t.doctorId ?? null;
+
+      let queue: string;
+      switch (t.status) {
+        case 'active': queue = 'inprogress'; break;
+        case 'called':
+        case 'waiting': queue = 'waiting'; break;
+        case 'no-show': queue = 'noshow'; break;
+        case 'pending': queue = 'pending'; break;
+        case 'completed': queue = 'completed'; break;
+        default: queue = 'waiting';
+      }
+
+      let waitDisplay: string;
+      let waitMinutes: number;
+      let isOverrun = false;
+
+      if (t.status === 'completed' || t.status === 'no-show') {
+        waitDisplay = '—';
+        waitMinutes = 99999;
+        isOverrun = false;
+      } else {
+        const waitInfo = waitMap.get(t.id);
+        if (waitInfo) {
+          waitDisplay = waitInfo.wait;
+          waitMinutes = waitInfo.waitMinutes;
+          isOverrun = waitInfo.isOverrun;
+        } else if (t.status === 'active') {
+          waitDisplay = 'Active now';
+          waitMinutes = -1;
+          isOverrun = false;
+        } else if (t.status === 'called') {
+          waitDisplay = 'Next';
+          waitMinutes = 0;
+          isOverrun = false;
+        } else {
+          waitDisplay = '—';
+          waitMinutes = 99999;
+          isOverrun = false;
+        }
+      }
+
+      return {
+        id: t.id,
+        tokenNumber: t.token_number || t.tokenNumber,
+        patientId: t.patient_id || t.patientId,
+        patientName,
+        patientUhid,
+        doctorName,
+        doctorId,
+        protocol: protocolName,
+        room: roomName,
+        roomId: roomId,
+        status: t.status,
+        statusDisplay: capitalize(t.status),
+        queue,
+        wait: waitDisplay,
+        waitMinutes,
+        isOverrun,
+        priority: t.priority,
+        queueEnteredAt: t.queue_entered_at || t.queueEnteredAt,
+        createdAt: t.created_at || t.createdAt,
+      };
+    });
+
+    const sorted = sortOperationalQueueRows(mapped);
+
+    // Apply manual ordering for waiting patients within same room and priority
+    sorted.sort((a, b) => {
+      const statusRankA = STATUS_RANK[a.status] ?? 99;
+      const statusRankB = STATUS_RANK[b.status] ?? 99;
+      if (statusRankA !== statusRankB) return statusRankA - statusRankB;
+
+      const pa = getPriorityRank(a.priority);
+      const pb = getPriorityRank(b.priority);
+      if (pa !== pb) return pa - pb;
+
+      if ((a.status === 'waiting' || a.status === 'pending') && (b.status === 'waiting' || b.status === 'pending')) {
+        if (a.roomId === b.roomId && a.priority === b.priority) {
+          const key = `${a.roomId}:${a.priority}`;
+          const order = this.manualOrderMap[key];
+          if (order && order.length > 0) {
+            const idxA = order.indexOf(String(a.id));
+            const idxB = order.indexOf(String(b.id));
+            if (idxA !== -1 && idxB !== -1) {
+              return idxA - idxB;
+            }
+            if (idxA !== -1) return -1;
+            if (idxB !== -1) return 1;
+          }
+        }
+      }
+
+      const timeA = a.queueEnteredAt
+        ? new Date(a.queueEnteredAt).getTime()
+        : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+      const timeB = b.queueEnteredAt
+        ? new Date(b.queueEnteredAt).getTime()
+        : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+      if (timeA !== timeB) return timeA - timeB;
+      return String(a.tokenNumber || a.id || '').localeCompare(String(b.tokenNumber || b.id || ''));
+    });
+
+    return sorted;
   }
 
-  // ── Sort ─────────────────────────────────────────
-  sortBy(col: keyof QueuePatient): void {
-    if (this.sortColumn === col) {
-      this.sortAsc = !this.sortAsc;
-    } else {
-      this.sortColumn = col;
-      this.sortAsc = true;
+  get selectedPatients(): QueueRow[] {
+    return this.rows.filter(r => this.selectedIds.includes(r.id));
+  }
+
+  handleRoomChange(roomId: string) {
+    this.selectedRoom = roomId;
+  }
+
+  handleStatusChange(status: string) {
+    this.selectedStatus = status;
+  }
+
+  handlePriorityChange(priority: string) {
+    this.selectedPriority = priority;
+  }
+
+  handleSearchChange(query: string) {
+    this.searchQuery = query;
+  }
+
+  handleSelectIds(ids: any[]) {
+    this.selectedIds = ids;
+  }
+
+  handleTransferClick() {
+    this.transferError = null;
+    this.transferLoading = false;
+    this.showTransferModal = true;
+    this.cdr.detectChanges();
+  }
+
+  async handleTransfer(transferPayload: string | { targetRoomId: string; reason?: string }) {
+    const targetRoomId = typeof transferPayload === 'string' ? transferPayload : transferPayload.targetRoomId;
+    const reason = typeof transferPayload === 'string' ? '' : (transferPayload.reason || '');
+
+    if (!this.selectedIds || this.selectedIds.length === 0 || !targetRoomId) return;
+
+    this.transferLoading = true;
+    this.transferError = null;
+    this.cdr.detectChanges();
+
+    try {
+      // 1. Call backend REST transfer endpoint via TokenService
+      const result = await this.tokenService.transferTokens(this.selectedIds, targetRoomId, reason);
+      if (!result.success) {
+        throw new Error(result.message || 'Failed to transfer patient(s). Please try again.');
+      }
+
+      // 2. Safe non-blocking Supabase sync if active
+      if (isSupabaseConfigured() && this.supabase.client) {
+        Promise.race([
+          this.supabase.client.from('tokens').update({ room_id: targetRoomId }).in('id', this.selectedIds),
+          new Promise((_, reject) => setTimeout(() => reject('timeout'), 2000)),
+        ]).catch(() => {});
+      }
+
+      const targetRoom = this.rooms.find((r) => r.id === targetRoomId);
+      const targetName = getReadableRoomName(targetRoom?.name || targetRoomId);
+      const count = this.selectedIds.length;
+
+      // Close the modal immediately upon success
+      this.showTransferModal = false;
+      this.selectedIds = [];
+      this.transferLoading = false;
+      this.cdr.detectChanges();
+
+      await this.fetchQueueData();
+
+      this.showToast(`Transferred ${count} patient${count > 1 ? 's' : ''} to ${targetName} successfully.`);
+      this.cdr.detectChanges();
+    } catch (err: any) {
+      console.error('Unexpected error during transfer:', err);
+      const msg = err.message || 'Failed to transfer patient(s). Please try again.';
+      this.transferError = msg;
+      this.showToast(msg);
+      this.cdr.detectChanges();
+    } finally {
+      this.transferLoading = false;
+      this.cdr.detectChanges();
     }
   }
 
-  // ── Select all ───────────────────────────────────
-  toggleSelectAll(): void {
-    this.allSelected = !this.allSelected;
-    this.filteredPatients.forEach(p => (p.selected = this.allSelected));
+  handleOpenPriorityModal(row: QueueRow) {
+    this.selectedPatientForPrio = row;
   }
 
-  // ── Transfer patient (placeholder) ───────────────
-  transferPatient(): void {
-    const selected = this.filteredPatients.filter(p => p.selected);
-    if (selected.length === 0) {
-      alert('Please select at least one patient to transfer.');
-      return;
+  async handleSavePriority(payload: PrioritySavePayload) {
+    const t = this.rows.find((x) => x.id === payload.tokenId);
+    const patientName = t?.patientName || 'Patient';
+
+    try {
+      const apiUrl = resolveApiUrl();
+      
+      // Call backend REST API to update priority
+      const response = await fetch(`${apiUrl}/queue/set-priority`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(typeof window !== 'undefined' && localStorage.getItem('authToken') 
+            ? { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` } 
+            : {})
+        },
+        body: JSON.stringify({
+          tokenId: String(payload.tokenId),
+          priority: payload.newPriority,
+          reason: payload.reason
+        })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Failed to update priority in database.');
+      }
+
+      // Optional: Sync with Supabase if configured (non-blocking)
+      if (isSupabaseConfigured() && this.supabase.client) {
+        Promise.race([
+          this.supabase.client
+            .from('tokens')
+            .update({ priority: payload.newPriority })
+            .eq('id', payload.tokenId),
+          new Promise((_, reject) => setTimeout(() => reject('timeout'), 2000))
+        ]).catch(() => {
+          // Supabase sync failed silently, backend is authoritative
+        });
+      }
+
+      this.showToast(`Priority for ${patientName} updated to ${payload.newPriority} successfully.`);
+      this.selectedPatientForPrio = null;
+      await this.fetchQueueData();
+    } catch (err: any) {
+      console.error('Error updating priority:', err);
+      this.showToast(err.message || 'Failed to update priority. Please try again.');
     }
-    console.log('Transfer triggered for:', selected);
-    // Wire to backend service when available
-  }
-
-  // ── Manual reorder ───────────────────────────────
-  moveUp(index: number): void {
-    const list = this.filteredPatients;
-    if (index > 0) {
-      const i = this.allPatients.indexOf(list[index]);
-      const j = this.allPatients.indexOf(list[index - 1]);
-      [this.allPatients[i], this.allPatients[j]] = [this.allPatients[j], this.allPatients[i]];
-    }
-  }
-
-  moveDown(index: number): void {
-    const list = this.filteredPatients;
-    if (index < list.length - 1) {
-      const i = this.allPatients.indexOf(list[index]);
-      const j = this.allPatients.indexOf(list[index + 1]);
-      [this.allPatients[i], this.allPatients[j]] = [this.allPatients[j], this.allPatients[i]];
-    }
-  }
-
-  // ── Priority badge class ─────────────────────────
-  priorityClass(p: string): string {
-    const map: Record<string, string> = {
-      P1: 'badge-p1', P2: 'badge-p2', P3: 'badge-p3', P4: 'badge-p4'
-    };
-    return map[p] || '';
-  }
-
-  // ── Status badge class ───────────────────────────
-  statusClass(s: string): string {
-    const map: Record<string, string> = {
-      Waiting: 'status-waiting', Active: 'status-active',
-      Called: 'status-called',   'On Hold': 'status-hold'
-    };
-    return map[s] || '';
   }
 }

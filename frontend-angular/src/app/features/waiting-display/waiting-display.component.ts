@@ -133,8 +133,25 @@ export class WaitingDisplayComponent implements OnInit, OnDestroy {
     this.activeRoomIndex = safeIndex;
     this.transitionKey++;
 
-    const roomLabel = this.displayRooms[safeIndex]?.tabLabel;
-    console.log(`CURRENT ROOM: ${roomLabel}`);
+    const roomConfig = this.displayRooms[safeIndex];
+    console.log(`CURRENT ROOM: ${roomConfig?.tabLabel} (Modality: ${roomConfig?.modality})`);
+    
+    // Debug: Log room filtering information
+    const totalTokens = this.tokens.length;
+    const filteredTokens = this.roomTokens.length;
+    const waitingTokens = this.sortedWaitingTokens.length;
+    const displayedPatients = this.nextFiveWaitingPatients.length;
+    
+    console.log(`Room Filter Debug:
+      - Total tokens in system: ${totalTokens}
+      - Filtered for this room: ${filteredTokens}
+      - Waiting status: ${waitingTokens}
+      - Displayed (max 5): ${displayedPatients}
+    `);
+    
+    if (filteredTokens > 0) {
+      console.log('Sample room token:', this.roomTokens[0]);
+    }
 
     this.cdr.detectChanges();
   }
@@ -321,16 +338,72 @@ export class WaitingDisplayComponent implements OnInit, OnDestroy {
 
   get roomTokens(): any[] {
     const cfg = this.currentDisplayRoom;
+    
+    // Find the actual room from the database that matches this display configuration
     const rawRoom = this.rooms.find(
       r => r.id === cfg.id || (r.modality && r.modality.toLowerCase() === cfg.modality.toLowerCase())
     );
+    
+    // If we found the room, use its actual ID; otherwise use the config ID
     const targetRoomId = rawRoom ? rawRoom.id : cfg.id;
+    const targetModality = cfg.modality.toLowerCase();
 
+    // STRICT FILTERING: Only show patients with matching room AND modality
     return this.tokens.filter(t => {
-      const rId = t.room_id || t.roomId;
-      const mId = t.modality_id || t.modalityId;
-      return rId === targetRoomId || rId === cfg.id || (mId && mId.toLowerCase() === cfg.modality.toLowerCase());
+      // Extract room_id and modality_id from various possible property names
+      const tokenRoomId = t.room_id || t.roomId || t.RoomId;
+      const tokenModalityId = (t.modality_id || t.modalityId || t.ModalityId || '').toLowerCase();
+      
+      // MUST match room_id exactly (primary filter)
+      const roomMatches = tokenRoomId === targetRoomId || tokenRoomId === cfg.id;
+      
+      // MUST match modality (secondary verification to prevent cross-modality display)
+      let modalityMatches = false;
+      if (tokenModalityId) {
+        // Normalize modality names for comparison
+        const normalizedTokenModality = this.normalizeModality(tokenModalityId);
+        const normalizedTargetModality = this.normalizeModality(targetModality);
+        modalityMatches = normalizedTokenModality === normalizedTargetModality;
+      }
+      
+      // Token must match BOTH room AND modality to be displayed
+      return roomMatches && modalityMatches;
     });
+  }
+
+  /**
+   * Normalize modality names to handle variations (ultrasound vs usg, x-ray vs xray, etc.)
+   */
+  private normalizeModality(modality: string): string {
+    const normalized = modality.toLowerCase().trim();
+    
+    // Map common variations to canonical names
+    if (normalized.includes('ultrasound') || normalized.includes('usg') || normalized === 'us') {
+      return 'ultrasound';
+    }
+    if (normalized.includes('xray') || normalized.includes('x-ray') || normalized === 'xr') {
+      return 'xray';
+    }
+    if (normalized.includes('ct') || normalized === 'cat') {
+      return 'ct';
+    }
+    if (normalized.includes('mri') || normalized === 'mr') {
+      return 'mri';
+    }
+    if (normalized.includes('mammo') || normalized.includes('mammography')) {
+      return 'mammogram';
+    }
+    if (normalized.includes('pet')) {
+      return 'pet';
+    }
+    if (normalized.includes('dexa') || normalized.includes('bone density')) {
+      return 'dexa';
+    }
+    if (normalized.includes('fluoro')) {
+      return 'fluoroscopy';
+    }
+    
+    return normalized;
   }
 
   get calledTokens(): any[] {
@@ -411,8 +484,16 @@ export class WaitingDisplayComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Get exactly the next 5 eligible waiting patients for the current room
+   * Returns 5 or fewer patients based on FIFO queue order
+   */
   get nextFiveWaitingPatients(): any[] {
-    return this.sortedWaitingTokens.slice(0, 5).map((t) => {
+    // Get the sorted waiting tokens (already filtered by room and modality in sortedWaitingTokens)
+    // Take only the first 5 (or fewer if less than 5 are waiting)
+    const nextFive = this.sortedWaitingTokens.slice(0, 5);
+    
+    return nextFive.map((t) => {
       // Extract patient name from various possible sources
       let patientName = 'Unknown Patient';
       if (t.patients) {
@@ -426,34 +507,47 @@ export class WaitingDisplayComponent implements OnInit, OnDestroy {
         patientName = t.patient_name;
       } else if (t.patientName) {
         patientName = t.patientName;
+      } else if (t.Patient?.name) {
+        patientName = t.Patient.name;
+      } else if (t.patient?.name) {
+        patientName = t.patient.name;
       }
 
       // Extract token number
-      const tokenNumber = t.token_number || t.tokenNumber || 'N/A';
+      const tokenNumber = t.token_number || t.tokenNumber || t.TokenNumber || 'N/A';
       
       // Extract protocol - try to get a readable protocol name
       let protocol = 'General Scan';
-      if (t.protocol_id) {
+      const protocolId = t.protocol_id || t.protocolId || t.ProtocolId || '';
+      
+      if (protocolId) {
         // Map protocol IDs to readable names based on common patterns
-        const protocolId = t.protocol_id.toLowerCase();
-        if (protocolId.includes('brain')) protocol = 'Brain Scan';
-        else if (protocolId.includes('spine')) protocol = 'Spine Scan';
-        else if (protocolId.includes('knee')) protocol = 'Knee Scan';
-        else if (protocolId.includes('abdomen')) protocol = 'Abdomen Scan';
-        else if (protocolId.includes('pelvis')) protocol = 'Pelvis Scan';
-        else if (protocolId.includes('chest')) protocol = 'Chest Scan';
-        else if (protocolId.includes('mri')) protocol = 'MRI Scan';
-        else if (protocolId.includes('ct')) protocol = 'CT Scan';
-        else if (protocolId.includes('xray') || protocolId.includes('x-ray')) protocol = 'X-Ray';
-        else if (protocolId.includes('ultrasound') || protocolId.includes('usg')) protocol = 'Ultrasound';
-        else if (protocolId.includes('mammo')) protocol = 'Mammography';
-        else protocol = t.protocol_id;
-      } else if (t.protocolId) {
-        protocol = t.protocolId;
+        const protocolLower = protocolId.toLowerCase();
+        if (protocolLower.includes('brain')) protocol = 'Brain Scan';
+        else if (protocolLower.includes('spine')) protocol = 'Spine Scan';
+        else if (protocolLower.includes('knee')) protocol = 'Knee Scan';
+        else if (protocolLower.includes('abdomen')) protocol = 'Abdomen Scan';
+        else if (protocolLower.includes('pelvis')) protocol = 'Pelvis Scan';
+        else if (protocolLower.includes('chest')) protocol = 'Chest Scan';
+        else if (protocolLower.includes('head')) protocol = 'Head Scan';
+        else if (protocolLower.includes('neck')) protocol = 'Neck Scan';
+        else if (protocolLower.includes('shoulder')) protocol = 'Shoulder Scan';
+        else if (protocolLower.includes('hip')) protocol = 'Hip Scan';
+        else if (protocolLower.includes('ankle')) protocol = 'Ankle Scan';
+        else if (protocolLower.includes('hand')) protocol = 'Hand Scan';
+        else if (protocolLower.includes('foot')) protocol = 'Foot Scan';
+        else if (protocolLower.includes('wrist')) protocol = 'Wrist Scan';
+        else if (protocolLower.includes('elbow')) protocol = 'Elbow Scan';
+        else if (protocolLower.includes('cardiac')) protocol = 'Cardiac Scan';
+        else if (protocolLower.includes('lung')) protocol = 'Lung Scan';
+        else if (protocolLower.includes('liver')) protocol = 'Liver Scan';
+        else if (protocolLower.includes('kidney')) protocol = 'Kidney Scan';
+        else if (protocolLower.includes('breast')) protocol = 'Breast Imaging';
+        else protocol = protocolId; // Use original if no match
       }
       
       return {
-        id: t.id,
+        id: t.id || t.Id,
         patientName,
         tokenNumber,
         protocol

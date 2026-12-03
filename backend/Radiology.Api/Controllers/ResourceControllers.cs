@@ -45,7 +45,15 @@ public class RoomsController : ControllerBase
     [HttpPost("bio-break/start")]
     public async Task<ActionResult<ApiResponse<bool>>> StartBioBreak([FromBody] BioBreakDto dto)
     {
-        var result = await _resourceService.StartBioBreakAsync(dto);
+        // Extract user ID from claims if authenticated
+        int? userId = null;
+        var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out var parsedUserId))
+        {
+            userId = parsedUserId;
+        }
+        
+        var result = await _resourceService.StartBioBreakAsync(dto, userId);
         return Ok(result);
     }
 
@@ -53,7 +61,15 @@ public class RoomsController : ControllerBase
     [HttpPost("bio-break/end")]
     public async Task<ActionResult<ApiResponse<bool>>> EndBioBreak([FromQuery] string roomId)
     {
-        var result = await _resourceService.EndBioBreakAsync(roomId);
+        // Extract user ID from claims if authenticated
+        int? userId = null;
+        var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out var parsedUserId))
+        {
+            userId = parsedUserId;
+        }
+        
+        var result = await _resourceService.EndBioBreakAsync(roomId, userId);
         return Ok(result);
     }
 
