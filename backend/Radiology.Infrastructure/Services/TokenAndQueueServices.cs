@@ -206,18 +206,41 @@ public class TokenService : ITokenService
         if (matchedMachine != null && !string.IsNullOrWhiteSpace(request.ScheduledDate))
         {
             // Check if machine is locked on the appointment date
-            var appointmentDateStr = request.ScheduledDate.Split('T')[0]; // Get YYYY-MM-DD part
+            // CRITICAL FIX: EF Core cannot translate DateTime.ToString() in LINQ
+            // Use date-range comparison instead for PostgreSQL compatibility
             
-            // Query approved machine lock requests for this machine and date
+            // Parse appointment date and calculate day boundaries
+            if (!DateTime.TryParse(request.ScheduledDate, out var appointmentDateTime))
+            {
+                return ApiResponse<TokenDto>.Fail("Invalid appointment date format.");
+            }
+            
+            // Get date boundaries for the appointment day (00:00:00 to 23:59:59.999)
+           var istTimeZone = TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
+
+var istStartOfDay = DateTime.SpecifyKind(
+    appointmentDateTime.Date,
+    DateTimeKind.Unspecified
+);
+
+var istEndOfDay = istStartOfDay.AddDays(1);
+
+var startOfDay = TimeZoneInfo.ConvertTimeToUtc(istStartOfDay, istTimeZone);
+var endOfDay = TimeZoneInfo.ConvertTimeToUtc(istEndOfDay, istTimeZone);
+            
+            // Query approved machine lock requests for this machine and date range
+            // This is PostgreSQL/EF Core translatable
             var isLocked = await _db.Set<MachineLockRequest>()
                 .AnyAsync(mlr => 
                     mlr.MachineId == matchedMachine.Id &&
                     mlr.Status == "approved" &&
-                    mlr.RequestedDate.ToString("yyyy-MM-dd") == appointmentDateStr);
+                    mlr.RequestedDate >= startOfDay &&
+                    mlr.RequestedDate < endOfDay);
 
             if (isLocked)
             {
                 var modalityName = matchedMachine.Name ?? request.ModalityId;
+                var appointmentDateStr = startOfDay.ToString("yyyy-MM-dd");
                 return ApiResponse<TokenDto>.Fail($"The {modalityName} machine is not available on {appointmentDateStr}. Please select another date.");
             }
         }
