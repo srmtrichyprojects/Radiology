@@ -444,27 +444,51 @@ export class InvestigationRoomComponent implements OnInit, OnDestroy {
         data = await withTimeout<any[] | null>(tokensPromise, 1200, null);
       }
 
-      if (!data || data.length === 0) {
-        // Fallback to TokenService
+      // CRITICAL FIX: Only update tokens if we got valid data
+      // Do NOT clear tokens on API timeout or empty response - preserve current state
+      if (data && data.length > 0) {
+        this.tokens = data;
+      } else if (!data && (!isSupabaseConfigured() || this.tokens.length === 0)) {
+        // Only fall back to TokenService if Supabase is not configured OR we have no tokens at all
+        // This prevents clearing a valid current patient when API times out
         const allToks = this.tokenService.getAllTokens();
-        this.tokens = allToks.filter(
+        const filtered = allToks.filter(
           (t) =>
             (t.room_id === this.assignedRoom.id || t.roomId === this.assignedRoom.id) &&
             ['waiting', 'called', 'active'].includes(t.status)
         );
-      } else {
-        this.tokens = data;
+        
+        // Only replace if fallback has data
+        if (filtered.length > 0) {
+          this.tokens = filtered;
+        }
+        // If fallback is also empty, keep existing tokens (preserves current patient)
+      }
+      // If data is empty array from API (not null/timeout), it means queue is genuinely empty
+      // In this case, we should clear tokens
+      else if (Array.isArray(data) && data.length === 0 && this.tokens.every(t => t.status !== 'active' && t.status !== 'called')) {
+        // Only clear if no active or called patients (safe to clear waiting queue)
+        this.tokens = [];
       }
       
       // Fetch persistent break adjustments from database
       await this.fetchTokenBreakAdjustments();
     } catch (err) {
-      const allToks = this.tokenService.getAllTokens();
-      this.tokens = allToks.filter(
-        (t) =>
-          (t.room_id === this.assignedRoom.id || t.roomId === this.assignedRoom.id) &&
-          ['waiting', 'called', 'active'].includes(t.status)
-      );
+      // On error, do NOT clear existing tokens - preserve current patient state
+      console.warn('[InvestigationRoom] Error fetching tokens, preserving current state:', err);
+      
+      // Only try fallback if we have no tokens at all
+      if (this.tokens.length === 0) {
+        const allToks = this.tokenService.getAllTokens();
+        const filtered = allToks.filter(
+          (t) =>
+            (t.room_id === this.assignedRoom.id || t.roomId === this.assignedRoom.id) &&
+            ['waiting', 'called', 'active'].includes(t.status)
+        );
+        if (filtered.length > 0) {
+          this.tokens = filtered;
+        }
+      }
     } finally {
       this.cdr.markForCheck();
     }

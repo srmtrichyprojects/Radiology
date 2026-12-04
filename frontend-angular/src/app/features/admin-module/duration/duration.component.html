@@ -1,47 +1,59 @@
 <div class="dur-page">
 
-  <!-- Toolbar -->
-  <div class="dur-toolbar">
-    <button class="dur-create-btn" (click)="openCreate()">
-      <span class="dur-create-icon">+</span> Create Protocol
-    </button>
+  <!-- Loading State -->
+  <app-page-loader *ngIf="isLoading" [isLoading]="true" message="Loading protocols..."></app-page-loader>
+
+  <!-- Error State -->
+  <div class="dur-error-state" *ngIf="!isLoading && loadError">
+    <p class="error-message">{{ loadError }}</p>
+    <button class="retry-btn" (click)="loadSections()">Retry</button>
   </div>
 
-  <!-- Modality Cards -->
-  <div class="dur-card" *ngFor="let section of sections">
+  <!-- Content -->
+  <ng-container *ngIf="!isLoading && !loadError">
+    <!-- Toolbar -->
+    <div class="dur-toolbar">
+      <button class="dur-create-btn" (click)="openCreate()">
+        <span class="dur-create-icon">+</span> Create Protocol
+      </button>
+    </div>
 
-    <div class="dur-section-heading">{{ section.label }}</div>
+    <!-- Modality Cards -->
+    <div class="dur-card" *ngFor="let section of sections">
 
-    <table class="dur-table">
-      <colgroup>
-        <col class="col-protocol">
-        <col class="col-pid">
-        <col class="col-duration">
-        <col class="col-actions">
-      </colgroup>
-      <thead>
-        <tr>
-          <th>PROTOCOL</th>
-          <th>PROTOCOL ID</th>
-          <th>DURATION</th>
-          <th class="col-actions-h">ACTIONS</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let p of section.protocols">
-          <td class="dur-name">{{ p.name }}</td>
-          <td class="dur-protocol-id">{{ p.protocolId }}</td>
-          <td class="dur-duration-text">{{ p.duration }} min</td>
-          <td class="dur-actions">
-            <button class="dur-minus-btn" (click)="decrement(p)" title="Decrease by 5 min">−</button>
-            <span class="dur-dur-value">{{ p.duration }}</span>
-            <button class="dur-plus-btn"  (click)="increment(p)" title="Increase by 5 min">+</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+      <div class="dur-section-heading">{{ section.label }}</div>
 
-  </div>
+      <table class="dur-table">
+        <colgroup>
+          <col class="col-protocol">
+          <col class="col-pid">
+          <col class="col-duration">
+          <col class="col-actions">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>PROTOCOL</th>
+            <th>PROTOCOL ID</th>
+            <th>DURATION</th>
+            <th class="col-actions-h">ACTIONS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of section.protocols">
+            <td class="dur-name">{{ p.name }}</td>
+            <td class="dur-protocol-id">{{ p.protocolId }}</td>
+            <td class="dur-duration-text">{{ p.duration }} min</td>
+            <td class="dur-actions">
+              <button class="dur-minus-btn" (click)="decrement(p)" title="Decrease by 5 min">−</button>
+              <span class="dur-dur-value">{{ p.duration }}</span>
+              <button class="dur-plus-btn"  (click)="increment(p)" title="Increase by 5 min">+</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+  </ng-container>
 
 </div>
 

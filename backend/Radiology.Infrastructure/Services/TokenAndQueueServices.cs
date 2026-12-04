@@ -160,60 +160,45 @@ public class TokenService : ITokenService
             return ApiResponse<TokenDto>.Fail("Invalid appointment date format.");
         }
 
-        var today = DateTime.UtcNow;
-        var appointmentDateTime = appointmentDate; // Use full datetime
-        var diffTime = appointmentDateTime - today;
+        var today = DateTime.UtcNow.Date; // Date only, no time
+        var appointmentDateOnly = appointmentDate.Date; // Date only, no time
+        var diffTime = appointmentDate - DateTime.UtcNow;
         var diffHours = diffTime.TotalHours;
-        var diffDays = (int)Math.Floor(diffHours / 24);
+        var diffDays = (int)Math.Floor((appointmentDateOnly - today).TotalDays);
 
         var priority = ParsePriority(request.Priority);
         
-        // Railway-style advance booking validation
-        // Priority determines WHEN booking opens. After opening, can book anytime until appointment.
+        // Priority-based maximum booking window FROM NOW
+        // Priority determines how far ahead appointments can be booked
         
         // Check if appointment is in the past
-        if (appointmentDateTime < today)
+        if (appointmentDateOnly < today)
         {
             return ApiResponse<TokenDto>.Fail("Cannot book appointments in the past.");
         }
         
         switch (priority)
         {
-            case PriorityLevel.P1: // Emergency: Booking opens 10 hours before appointment
-                // Booking window opens at 10 hours before appointment
-                // After that, patient can book anytime until appointment time
-                const double p1BookingOpenHours = 10.0; // Consistent threshold within 8-12 hour range
-                
-                if (diffHours > p1BookingOpenHours)
+            case PriorityLevel.P1: // Emergency: Can book within next 12 hours from now
+                if (diffHours > 12)
                 {
-                    return ApiResponse<TokenDto>.Fail($"P1 (Emergency) booking opens {p1BookingOpenHours} hours before appointment. Please wait until then.");
+                    return ApiResponse<TokenDto>.Fail("P1 (Emergency) appointments can only be booked within the next 12 hours.");
                 }
-                // If within booking window (0 to 10 hours), booking is allowed
                 break;
 
-            case PriorityLevel.P2: // Urgent: Booking opens 48 hours before appointment
-                // Booking window opens at 48 hours before appointment
-                // After that, patient can book anytime until appointment time
-                const double p2BookingOpenHours = 48.0;
-                
-                if (diffHours > p2BookingOpenHours)
+            case PriorityLevel.P2: // Urgent: Can book within next 48 hours from now
+                if (diffHours > 48)
                 {
-                    return ApiResponse<TokenDto>.Fail("P2 (Urgent) booking opens 48 hours before appointment. Please wait until then.");
+                    return ApiResponse<TokenDto>.Fail("P2 (Urgent) appointments can only be booked within the next 48 hours.");
                 }
-                // If within booking window (0 to 48 hours), booking is allowed
                 break;
 
-            case PriorityLevel.P3: // Routine care: Booking opens 90 days (3 months) before appointment
-            case PriorityLevel.P4: // Low priority: Booking opens 90 days (3 months) before appointment
-                // Booking window opens at 90 days (3 months) before appointment
-                // After that, patient can book anytime until appointment
-                const int maxAdvanceDays = 90; // 3 months - booking opens at this point
-                
-                if (diffDays > maxAdvanceDays)
+            case PriorityLevel.P3: // Routine care: Can book up to 3 months ahead from now
+            case PriorityLevel.P4: // Low priority: Can book up to 3 months ahead from now
+                if (diffDays > 90)
                 {
-                    return ApiResponse<TokenDto>.Fail($"{priority} booking opens 3 months before appointment. Please wait until then.");
+                    return ApiResponse<TokenDto>.Fail($"{priority} appointments can only be booked up to 3 months ahead.");
                 }
-                // Once booking window opens (within 90 days), booking is allowed anytime until appointment
                 break;
         }
 

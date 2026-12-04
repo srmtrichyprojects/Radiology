@@ -81,6 +81,11 @@ export class OpdBookingComponent implements OnInit {
   }
 
   async fetchMetadata(): Promise<void> {
+    // Don't fetch if already loaded
+    if (this.allProtocols.length > 0) {
+      return;
+    }
+
     try {
       this.allProtocols = await this.protocolDurationService.getAllProtocols();
     } catch (e) {
@@ -200,6 +205,15 @@ export class OpdBookingComponent implements OnInit {
   onSelectProtocol(protocolId: string): void {
     this.selectedProtocol = protocolId;
     delete this.errors['protocol'];
+    
+    // Update date range for current priority when protocol is selected
+    this.updateDateRangeForPriority(this.patientData.priority);
+    
+    // Revalidate appointment date if already selected
+    if (this.patientData.appointmentDate) {
+      this.validateAppointmentDate();
+    }
+    
     this.cdr.detectChanges();
   }
 

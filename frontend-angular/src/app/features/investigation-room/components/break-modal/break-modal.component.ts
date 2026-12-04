@@ -136,41 +136,28 @@ export class BreakModalComponent implements OnInit, OnChanges {
       this.isLoadingDutyCover = true;
       this.dutyCoverStaff = await this.consultationService.getDutyCoverStaff(category, this.effectiveDoctorDbId);
       
-      // Add fallback staff if API returns empty or fails
+      // CRITICAL FIX: Do NOT use fallback data with fake IDs
+      // If API returns empty, it means no staff of this category exist in the database
+      // Show this to the user instead of using fake IDs that will fail on backend
       if (this.dutyCoverStaff.length === 0) {
-        this.dutyCoverStaff = this.getFallbackDutyCoverStaff(category);
+        console.warn(`No ${category} staff found in database. Backend will reject fallback IDs.`);
+        // Do not set fallback - leave empty to show user the issue
       }
     } catch (err) {
       console.error('Error fetching duty-cover staff:', err);
-      // Provide fallback staff on error
-      this.dutyCoverStaff = this.getFallbackDutyCoverStaff(category);
+      // On error, leave empty - do NOT use fake fallback IDs
+      this.dutyCoverStaff = [];
     } finally {
       this.isLoadingDutyCover = false;
     }
   }
 
   private getFallbackDutyCoverStaff(category: string): AvailableStaffDto[] {
-    const staffByCategory: { [key: string]: AvailableStaffDto[] } = {
-      'PGStudent': [
-        { userId: 2001, employeeId: 'EMP-PG1', fullName: 'Prathiksha', role: 'PGStudent', isAvailable: true }
-      ],
-      'UGStudent': [
-        { userId: 2002, employeeId: 'EMP-UG1', fullName: 'Santhya', role: 'UGStudent', isAvailable: true }
-      ],
-      'Intern': [
-        { userId: 2003, employeeId: 'EMP-IN1', fullName: 'Smrithi', role: 'Intern', isAvailable: true }
-      ],
-      'Technician': [
-        { userId: 2004, employeeId: 'EMP-TEC01', fullName: 'Aarush', role: 'Technician', isAvailable: true }
-      ],
-      'Nurse': [
-        { userId: 2005, employeeId: 'EMP-N01', fullName: 'Karthik', role: 'Nurse', isAvailable: true },
-        { userId: 2006, employeeId: 'EMP-N02', fullName: 'Meena', role: 'Nurse', isAvailable: true },
-        { userId: 2007, employeeId: 'EMP-N03', fullName: 'Suresh', role: 'Nurse', isAvailable: true }
-      ]
-    };
-
-    return staffByCategory[category] || [];
+    // REMOVED: This method should not be used anymore
+    // The fallback IDs (2001, 2002, 2003, etc.) do not exist in the database
+    // and cause "Duty-cover person not found" errors on the backend
+    console.error('getFallbackDutyCoverStaff should not be called - fallback IDs do not exist in database');
+    return [];
   }
 
   handleClose(): void {
@@ -237,37 +224,18 @@ export class BreakModalComponent implements OnInit, OnChanges {
   }
 
   getSelectedDutyCoverName(): string {
-    // Debug: Log the search parameters and types
-    console.log('getSelectedDutyCoverName - selectedDutyCoverPersonId:', this.selectedDutyCoverPersonId, typeof this.selectedDutyCoverPersonId);
-    console.log('getSelectedDutyCoverName - dutyCoverStaff:', this.dutyCoverStaff);
-    
     // Convert to number for comparison (HTML select might store as string)
     const selectedId = Number(this.selectedDutyCoverPersonId);
     
+    // Find in current dutyCoverStaff (should be from real API data)
     const person = this.dutyCoverStaff.find(s => s.userId === selectedId);
-    console.log('getSelectedDutyCoverName - found person:', person);
     
     if (person) {
       return `${person.fullName} (${person.employeeId})`;
     }
     
-    // Fallback: try to find in all possible staff if dutyCoverStaff was cleared
-    const allStaff = this.getAllDutyCoverStaff();
-    const fallbackPerson = allStaff.find(s => s.userId === selectedId);
-    console.log('getSelectedDutyCoverName - fallback person:', fallbackPerson);
-    
-    return fallbackPerson ? `${fallbackPerson.fullName} (${fallbackPerson.employeeId})` : 'Unknown';
-  }
-
-  private getAllDutyCoverStaff(): AvailableStaffDto[] {
-    // Return all possible staff from all categories
-    return [
-      ...this.getFallbackDutyCoverStaff('PGStudent'),
-      ...this.getFallbackDutyCoverStaff('UGStudent'),
-      ...this.getFallbackDutyCoverStaff('Intern'),
-      ...this.getFallbackDutyCoverStaff('Technician'),
-      ...this.getFallbackDutyCoverStaff('Nurse')
-    ];
+    // If not found, return Unknown (should not happen if API works correctly)
+    return 'Unknown';
   }
 
   getDutyCoverCategoryDisplay(): string {
@@ -315,17 +283,12 @@ export class BreakModalComponent implements OnInit, OnChanges {
     // Convert to number for comparison (HTML select stores as string)
     const selectedDutyCoverPersonId = Number(this.selectedDutyCoverPersonId);
 
-    // Try to find in current dutyCoverStaff first, then fallback to all staff
-    let selectedDutyCover = this.dutyCoverStaff.find(s => s.userId === selectedDutyCoverPersonId);
-    if (!selectedDutyCover) {
-      console.log('Duty-cover person not found in current staff, searching all categories...');
-      const allStaff = this.getAllDutyCoverStaff();
-      selectedDutyCover = allStaff.find(s => s.userId === selectedDutyCoverPersonId);
-    }
+    // Find in current dutyCoverStaff (must be from real API data)
+    const selectedDutyCover = this.dutyCoverStaff.find(s => s.userId === selectedDutyCoverPersonId);
     console.log('selectedDutyCover:', selectedDutyCover);
 
     if (!selectedDutyCover) {
-      this.toast.emit('Selected duty-cover person not found.');
+      this.toast.emit('Selected duty-cover person not found. Please refresh and select again.');
       return;
     }
 
@@ -356,32 +319,35 @@ export class BreakModalComponent implements OnInit, OnChanges {
       console.log('=== API result ===', JSON.stringify(result, null, 2));
       console.log('result.success:', result.success);
       console.log('result.message:', result.message);
+      console.log('result.requestId:', result.requestId);
 
       if (result.success) {
-        console.log('=== Success! Closing dialogs and showing toast ===');
+        console.log('=== Success! Request ID:', result.requestId, '===');
         
-        // Show success toast
-        this.toast.emit('Expert Discussion Request Sent Successfully');
-
-        // Emit event to refresh discussion state
+        // Close confirmation dialog immediately
+        this.showConfirmation = false;
+        
+        // Show detailed success toast
+        const successMessage = `Expert Discussion Request Sent Successfully${result.requestId ? ' (ID: ' + result.requestId + ')' : ''}`;
+        this.toast.emit(successMessage);
+        
+        // Emit events to refresh discussion state
         window.dispatchEvent(new CustomEvent('rms_expert_discussion_updated'));
         this.discussionRequestSent.emit();
         
-        // Close confirmation dialog first
-        this.showConfirmation = false;
-        
-        // Small delay to ensure confirmation closes before main modal
+        // Longer delay to ensure user sees the toast before modal closes
         setTimeout(() => {
           this.handleClose();
-          console.log('=== Main modal closed ===');
-        }, 100);
+          console.log('=== Main modal closed after successful submission ===');
+        }, 2000); // 2 seconds to allow toast to be read
         
-        console.log('=== Confirmation dialog closed ===');
+        console.log('=== Confirmation dialog closed, toast shown ===');
       } else {
         console.log('=== API returned failure ===');
         console.error('API error message:', result.message);
-        // Keep confirmation dialog open on failure
-        this.toast.emit(result.message || 'Failed to send discussion request');
+        // Keep confirmation dialog open on failure so user can see error and retry
+        this.showConfirmation = false; // Close confirmation to show error in main modal
+        this.toast.emit('ERROR: ' + (result.message || 'Failed to send discussion request. Please try again.'));
       }
     } catch (err: any) {
       console.error('=== Unexpected error in confirmAndSend ===', err);
@@ -389,19 +355,30 @@ export class BreakModalComponent implements OnInit, OnChanges {
         message: err.message,
         error: err.error,
         status: err.status,
-        statusText: err.statusText
+        statusText: err.statusText,
+        name: err.name
       });
       
       // Extract meaningful error message
-      let errorMessage = 'An unexpected error occurred while sending discussion request';
-      if (err.error?.message) {
+      let errorMessage = 'Network error: Unable to send discussion request';
+      
+      if (err.status === 0) {
+        errorMessage = 'Network error: Cannot reach backend server. Is it running on port 5001?';
+      } else if (err.status === 401) {
+        errorMessage = 'Authentication error: Please log in again';
+      } else if (err.status === 403) {
+        errorMessage = 'Authorization error: You do not have permission to send discussion requests';
+      } else if (err.status === 400 && err.error?.message) {
+        errorMessage = 'Validation error: ' + err.error.message;
+      } else if (err.error?.message) {
         errorMessage = err.error.message;
-      } else if (err.message) {
+      } else if (err.message && !err.message.includes('Http failure')) {
         errorMessage = err.message;
       }
       
-      // Keep confirmation dialog open on error
-      this.toast.emit(errorMessage);
+      // Close confirmation dialog and show error
+      this.showConfirmation = false;
+      this.toast.emit('ERROR: ' + errorMessage);
     } finally {
       this.isSubmitting = false;
       console.log('=== isSubmitting set to false ===');

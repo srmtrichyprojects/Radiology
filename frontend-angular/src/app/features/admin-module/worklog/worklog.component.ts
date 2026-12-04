@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { WorkLogService, WorkLogDto } from '../../../core/services/worklog.service';
+import { PageLoaderComponent } from '../../../shared/components/page-loader/page-loader.component';
 import * as XLSX from 'xlsx';
 
 export interface WorklogRow {
@@ -31,7 +32,7 @@ export interface AuditRow {
 @Component({
   selector: 'app-worklog',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PageLoaderComponent],
   templateUrl: './worklog.component.html',
   styleUrls: ['./worklog.component.scss']
 })

@@ -227,8 +227,10 @@
                     </option>
                   }
                 </select>
-                @if (dutyCoverStaff.length === 0 && !isLoadingDutyCover) {
-                  <small class="break-sub-note">No staff available in this category. Try another category.</small>
+                @if (dutyCoverStaff.length === 0 && !isLoadingDutyCover && selectedDutyCoverCategory) {
+                  <small class="break-sub-note break-sub-note--error">
+                    No {{selectedDutyCoverCategory}} staff exist in the system. Please contact Admin to add {{selectedDutyCoverCategory}} users, or select a different category (e.g., Nurse).
+                  </small>
                 }
               </div>
             }

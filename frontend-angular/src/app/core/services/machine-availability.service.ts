@@ -83,8 +83,8 @@ export class MachineAvailabilityService {
   }
 
   /**
-   * Validate appointment date based on priority level (Railway-style advance booking)
-   * Priority determines WHEN booking opens. After opening, patient can book anytime until appointment.
+   * Validate appointment date based on priority level
+   * Priority determines maximum booking window FROM NOW
    * 
    * @param priority - P1, P2, P3, or P4
    * @param appointmentDate - Selected appointment date
@@ -100,10 +100,13 @@ export class MachineAvailabilityService {
     }
 
     const now = new Date();
-    const selectedDate = new Date(appointmentDate);
+    const selectedDate = new Date(appointmentDate + 'T00:00:00');
     
     // Cannot book appointments in the past
-    if (selectedDate < now) {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const selectedDateOnly = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+    
+    if (selectedDateOnly < today) {
       return {
         isValid: false,
         error: 'Cannot book appointments in the past'
@@ -115,58 +118,32 @@ export class MachineAvailabilityService {
     const diffDays = Math.floor(diffHours / 24);
 
     switch (priority) {
-      case 'P1': // Emergency: Booking opens 10 hours before appointment (midpoint of 8-12 hours)
-        // Booking window opens at 10 hours before appointment
-        // After that, can book anytime until appointment
-        const bookingOpenHours = 10; // Consistent threshold within 8-12 hour range
-        
-        if (diffHours < 0) {
+      case 'P1': // Emergency: Can book within next 12 hours from now
+        if (diffHours > 12) {
           return {
             isValid: false,
-            error: 'Appointment time has passed'
+            error: 'P1 (Emergency) appointments can only be booked within the next 12 hours'
           };
         }
-        
-        if (diffHours > bookingOpenHours) {
-          return {
-            isValid: false,
-            error: `P1 (Emergency) booking opens ${bookingOpenHours} hours before appointment. Please wait until then.`
-          };
-        }
-        
-        // If within booking window (0 to 10 hours), booking is allowed
         break;
 
-      case 'P2': // Urgent: Booking opens 48 hours before appointment
-        // Booking window opens at 48 hours before appointment
-        // After that, can book anytime until appointment
-        const p2BookingOpenHours = 48;
-        
-        if (diffHours > p2BookingOpenHours) {
+      case 'P2': // Urgent: Can book within next 48 hours from now
+        if (diffHours > 48) {
           return {
             isValid: false,
-            error: `P2 (Urgent) booking opens 48 hours before appointment. Please wait until then.`
+            error: 'P2 (Urgent) appointments can only be booked within the next 48 hours'
           };
         }
-        
-        // If within booking window (0 to 48 hours), booking is allowed
         break;
 
-      case 'P3': // Routine care: Booking opens 2-3 months before appointment
-      case 'P4': // Low priority: Booking opens 2-3 months before appointment
-        // Booking window opens between 90 days (3 months) and 60 days (2 months) before appointment
-        // After window opens, can book anytime until appointment
-        const minAdvanceDays = 60; // 2 months - earliest booking allowed
-        const maxAdvanceDays = 90; // 3 months - booking opens at this point
-        
-        if (diffDays > maxAdvanceDays) {
+      case 'P3': // Routine care: Can book up to 3 months ahead from now
+      case 'P4': // Low priority: Can book up to 3 months ahead from now
+        if (diffDays > 90) {
           return {
             isValid: false,
-            error: `${priority} booking opens 3 months before appointment. Please wait until then.`
+            error: `${priority} appointments can only be booked up to 3 months ahead`
           };
         }
-        
-        // Once booking window opens (within 90 days), booking is allowed anytime until appointment
         break;
 
       default:
@@ -182,53 +159,46 @@ export class MachineAvailabilityService {
   getBookingWindowDescription(priority: string): string {
     switch (priority) {
       case 'P1':
-        return 'Emergency: Booking opens 10 hours before appointment';
+        return 'Emergency: Can book appointments within the next 12 hours';
       case 'P2':
-        return 'Urgent: Booking opens 48 hours before appointment';
+        return 'Urgent: Can book appointments within the next 48 hours';
       case 'P3':
-        return 'Routine Care: Booking opens 3 months before appointment';
+        return 'Routine Care: Can book appointments up to 3 months ahead';
       case 'P4':
-        return 'Low Priority: Booking opens 3 months before appointment';
+        return 'Low Priority: Can book appointments up to 3 months ahead';
       default:
         return '';
     }
   }
 
   /**
-   * Get minimum and maximum allowed dates for priority level (Railway-style)
-   * Returns the booking window boundaries - when booking opens and closes
+   * Get minimum and maximum allowed dates for priority level
+   * Returns the booking window FROM NOW based on priority
    */
   getAllowedDateRange(priority: string): { minDate: string; maxDate: string } {
     const now = new Date();
     const minDate = new Date(now);
     const maxDate = new Date(now);
 
+    // Minimum is always today
+    minDate.setHours(0, 0, 0, 0);
+
     switch (priority) {
-      case 'P1': // Emergency: Booking opens 10 hours before appointment
-        // Minimum: Now (can book anytime after window opens)
-        // Maximum: 10 hours from now (booking window opens)
-        minDate.setHours(minDate.getHours()); // Now
-        maxDate.setHours(maxDate.getHours() + 10); // 10 hours ahead
+      case 'P1': // Emergency: Within next 12 hours
+        maxDate.setHours(maxDate.getHours() + 12);
         break;
 
-      case 'P2': // Urgent: Booking opens 48 hours before appointment
-        // Minimum: Now (can book anytime after window opens)
-        // Maximum: 48 hours from now (booking window opens)
-        minDate.setHours(minDate.getHours()); // Now
-        maxDate.setHours(maxDate.getHours() + 48); // 48 hours ahead
+      case 'P2': // Urgent: Within next 48 hours
+        maxDate.setHours(maxDate.getHours() + 48);
         break;
 
-      case 'P3': // Routine Care: Booking opens 90 days before appointment
-      case 'P4': // Low Priority: Booking opens 90 days before appointment
-        // Minimum: Now (can book anytime after window opens)
-        // Maximum: 90 days from now (booking window opens)
-        minDate.setDate(minDate.getDate()); // Today
-        maxDate.setDate(maxDate.getDate() + 90); // 3 months ahead
+      case 'P3': // Routine Care: Up to 3 months ahead
+      case 'P4': // Low Priority: Up to 3 months ahead
+        maxDate.setDate(maxDate.getDate() + 90);
         break;
 
       default:
-        minDate.setDate(minDate.getDate() + 1); // Tomorrow
-        maxDate.setFullYear(maxDate.getFullYear() + 1); // 1 year
+        maxDate.setFullYear(maxDate.getFullYear() + 1);
     }
 
     return {

@@ -69,6 +69,9 @@ export class ProtocolDurationService {
   private supabase = inject(SupabaseService);
 
   private cachedSections: ModalitySection[] | null = null;
+  private cacheTimestamp: number = 0;
+  private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+  private pendingRequest: Promise<ModalitySection[]> | null = null;
 
   /**
    * Helper to normalize modality identifiers across systems.
@@ -111,9 +114,32 @@ export class ProtocolDurationService {
 
   /**
    * Retrieves the structured modality sections with up-to-date durations.
-   * Priority: Supabase -> Backend API -> LocalStorage Overrides -> Baseline Defaults.
+   * Priority: Cache -> Supabase -> Backend API -> LocalStorage Overrides -> Baseline Defaults.
    */
   public async getSections(): Promise<ModalitySection[]> {
+    // Check cache first
+    const now = Date.now();
+    if (this.cachedSections && (now - this.cacheTimestamp) < this.CACHE_DURATION) {
+      return JSON.parse(JSON.stringify(this.cachedSections)); // Return deep copy
+    }
+
+    // If there's already a pending request, wait for it instead of making duplicate calls
+    if (this.pendingRequest) {
+      return this.pendingRequest;
+    }
+
+    // Create new request
+    this.pendingRequest = this.loadSectionsInternal();
+    
+    try {
+      const sections = await this.pendingRequest;
+      return sections;
+    } finally {
+      this.pendingRequest = null;
+    }
+  }
+
+  private async loadSectionsInternal(): Promise<ModalitySection[]> {
     // 1. Deep clone baseline sections
     const sections: ModalitySection[] = JSON.parse(JSON.stringify(DEFAULT_ADMIN_SECTIONS));
 
@@ -139,13 +165,49 @@ export class ProtocolDurationService {
       }
     }
 
-    // 4. Try loading from Supabase (single source of truth when configured)
+    // 4. Try loading from Backend API first (faster than Supabase)
+    let apiLoaded = false;
     try {
-      const { data: supaProtocols, error } = await this.supabase.client
-        .from('protocols')
-        .select('*');
+      const apiUrl = resolveApiUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      if (!error && Array.isArray(supaProtocols) && supaProtocols.length > 0) {
+      const res = await fetch(`${apiUrl}/protocols`, { headers });
+      if (res.ok) {
+        const body = await res.json();
+        if (body.success && Array.isArray(body.data)) {
+          apiLoaded = true;
+          for (const ap of body.data) {
+            const apCode = (ap.protocolId || ap.id || '').toLowerCase();
+            const apDur = Number(ap.duration);
+            if (!isNaN(apDur) && apDur > 0) {
+              for (const sec of sections) {
+                for (const p of sec.protocols) {
+                  const pCode = (p.protocolId || '').toLowerCase();
+                  if (pCode === apCode || this.matchesBackendProtocol(p.protocolId, apCode)) {
+                    if (overrides[p.protocolId] === undefined) {
+                      p.duration = apDur;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // API unreachable, try Supabase
+    }
+
+    // 5. Try loading from Supabase only if API failed (fallback)
+    if (!apiLoaded) {
+      try {
+        const { data: supaProtocols, error } = await this.supabase.client
+          .from('protocols')
+          .select('*');
+
+        if (!error && Array.isArray(supaProtocols) && supaProtocols.length > 0) {
         for (const sp of supaProtocols) {
           const spId = (sp.id || '').toLowerCase();
           const spCode = (sp.protocol_id || sp.id || '').toLowerCase();
@@ -164,56 +226,33 @@ export class ProtocolDurationService {
                 }
               }
             }
-          }
-        }
-      }
-    } catch {
-      // Supabase is offline/mock in this environment; fallback silently to API/local
-    }
-
-    // 5. Try fetching from Backend API to sync durations persisted in PostgreSQL
-    try {
-      const apiUrl = resolveApiUrl();
-      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`${apiUrl}/protocols`, { headers });
-      if (res.ok) {
-        const body = await res.json();
-        if (body.success && Array.isArray(body.data)) {
-          for (const ap of body.data) {
-            const apCode = (ap.protocolId || ap.id || '').toLowerCase();
-            const apDur = Number(ap.duration);
-            if (!isNaN(apDur) && apDur > 0) {
-              for (const sec of sections) {
-                for (const p of sec.protocols) {
-                  const pCode = (p.protocolId || '').toLowerCase();
-                  if (pCode === apCode || (p.protocolId === 'P-CT-ABD' && apCode === 'ct-abdomen') ||
-                      (p.protocolId === 'P-CT-HEAD' && apCode === 'ct-brain') ||
-                      (p.protocolId === 'P-MAM-BILAT' && apCode === 'mammo-bilat') ||
-                      (p.protocolId === 'P-MRI-BRAIN' && apCode === 'mri-brain') ||
-                      (p.protocolId === 'P-MRI-SPINE' && apCode === 'mri-spine') ||
-                      (p.protocolId === 'P-USG-ABD' && apCode === 'usg-abdomen') ||
-                      (p.protocolId === 'P-USG-PEL' && apCode === 'usg-pelvis') ||
-                      (p.protocolId === 'P-XR-CHEST' && apCode === 'xray-chest') ||
-                      (p.protocolId === 'P-XR-LIMB' && apCode === 'xray-extremity')) {
-                    if (overrides[p.protocolId] === undefined) {
-                      p.duration = apDur;
-                    }
-                  }
-                }
-              }
             }
           }
         }
+      } catch {
+        // Supabase is offline/mock in this environment; fallback silently to local
       }
-    } catch {
-      // API unreachable, retain sections
     }
 
+    // Cache the result
     this.cachedSections = sections;
-    return sections;
+    this.cacheTimestamp = Date.now();
+    return JSON.parse(JSON.stringify(sections)); // Return deep copy
+  }
+
+  private matchesBackendProtocol(protocolId: string, backendCode: string): boolean {
+    const matches: Record<string, string> = {
+      'P-CT-ABD': 'ct-abdomen',
+      'P-CT-HEAD': 'ct-brain',
+      'P-MAM-BILAT': 'mammo-bilat',
+      'P-MRI-BRAIN': 'mri-brain',
+      'P-MRI-SPINE': 'mri-spine',
+      'P-USG-ABD': 'usg-abdomen',
+      'P-USG-PEL': 'usg-pelvis',
+      'P-XR-CHEST': 'xray-chest',
+      'P-XR-LIMB': 'xray-extremity',
+    };
+    return matches[protocolId] === backendCode;
   }
 
   /**
@@ -271,16 +310,9 @@ export class ProtocolDurationService {
       }
     }
 
-    // 2. Invalidate local cached sections
-    if (this.cachedSections) {
-      for (const sec of this.cachedSections) {
-        for (const p of sec.protocols) {
-          if (p.protocolId === protocolId || String(p.id) === protocolId) {
-            p.duration = newDuration;
-          }
-        }
-      }
-    }
+    // 2. Invalidate cache to force refresh
+    this.cachedSections = null;
+    this.cacheTimestamp = 0;
 
     // 3. Persist to Supabase RPC if active
     try {
@@ -351,8 +383,9 @@ export class ProtocolDurationService {
       }
     }
 
-    // Clear cache
+    // Clear cache to force refresh
     this.cachedSections = null;
+    this.cacheTimestamp = 0;
 
     // Persist to Supabase RPC if available
     try {
