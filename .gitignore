@@ -3,3 +3,9 @@
 **/bin/
 **/obj/
 node_modules/
+
+# Security backups (contain old secrets)
+SECURITY_BACKUP_*/
+
+# User Secrets (already excluded by default, but explicit)
+**/secrets.json

@@ -12,9 +12,14 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "Database connection string 'DefaultConnection' is missing.");
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "Database connection string 'DefaultConnection' is missing or empty. " +
+                "Set environment variable ConnectionStrings__DefaultConnection or configure in appsettings.json.");
+        }
 
         services.AddDbContext<RadiologyDbContext>(options =>
             options.UseNpgsql(connectionString));

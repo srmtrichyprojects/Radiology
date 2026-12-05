@@ -54,7 +54,38 @@ builder.Services.AddCors(options =>
 });
 
 // 4. Configure JWT Authentication
-var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "TrichySRM_Radiology_Secure_JWT_Key_2026_Production!";
+// Load JWT configuration from secure sources (User Secrets or Environment Variables)
+// Environment variables can use either Jwt:Secret or Jwt__Secret (double underscore)
+var jwtSecret = builder.Configuration["Jwt:Secret"];
+if (string.IsNullOrWhiteSpace(jwtSecret))
+{
+    throw new InvalidOperationException(
+        "JWT Secret is not configured. Application cannot start. " +
+        "Set environment variable Jwt__Secret (double underscore) or configure User Secrets with: dotnet user-secrets set \"Jwt:Secret\" \"YOUR_SECRET\"");
+}
+
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+if (string.IsNullOrWhiteSpace(jwtIssuer))
+{
+    throw new InvalidOperationException(
+        "JWT Issuer is not configured. Set in appsettings.json or environment variable Jwt__Issuer.");
+}
+
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+if (string.IsNullOrWhiteSpace(jwtAudience))
+{
+    throw new InvalidOperationException(
+        "JWT Audience is not configured. Set in appsettings.json or environment variable Jwt__Audience.");
+}
+
+// Validate secret strength (minimum 32 characters = 256 bits)
+if (jwtSecret.Length < 32)
+{
+    throw new InvalidOperationException(
+        $"JWT Secret must be at least 32 characters (256 bits). Current length: {jwtSecret.Length}. " +
+        "Generate a strong secret with: [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Max 256 }))");
+}
+
 var key = Encoding.UTF8.GetBytes(jwtSecret);
 
 builder.Services.AddAuthentication(options =>
@@ -70,8 +101,11 @@ builder.Services.AddAuthentication(options =>
     {
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(key),
-        ValidateIssuer = false,
-        ValidateAudience = false,
+        ValidateIssuer = true,
+        ValidIssuer = jwtIssuer,
+        ValidateAudience = true,
+        ValidAudience = jwtAudience,
+        ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
 });

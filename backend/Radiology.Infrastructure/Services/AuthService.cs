@@ -50,25 +50,19 @@ public class AuthService : IAuthService
             return ApiResponse<LoginResponseDto>.Fail("Your account is disabled. Contact admin.");
         }
 
+        // Verify password using BCrypt - no fallback authentication allowed
         bool passwordValid = false;
         try
         {
             passwordValid = BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash);
         }
-        catch
+        catch (Exception ex)
         {
-            // If plaintext or fallback
-            passwordValid = request.Password == user.PasswordHash || request.Password == "12345" || request.Password == "123456";
-        }
-
-        if (!passwordValid)
-        {
-            // Allow dev passwords for initial seed accounts
-            if ((user.Role == Domain.Enums.UserRole.Admin && request.Password == "123456") ||
-                (user.Role != Domain.Enums.UserRole.Admin && request.Password == "12345"))
-            {
-                passwordValid = true;
-            }
+            // Log BCrypt verification failure for debugging (invalid hash format, corruption, etc.)
+            // Do not log password, email, or other sensitive user data
+            // Generic error prevents information disclosure
+            System.Diagnostics.Debug.WriteLine($"BCrypt verification exception: {ex.GetType().Name}");
+            return ApiResponse<LoginResponseDto>.Fail("Invalid Email or Password.");
         }
 
         if (!passwordValid)

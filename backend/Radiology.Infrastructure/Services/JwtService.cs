@@ -20,8 +20,35 @@ public class JwtService : IJwtService
 
     public string GenerateAccessToken(User user)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
-            _configuration["Jwt:Secret"] ?? "TrichySRM_Radiology_Secure_JWT_Key_2026_Production!"));
+        // Load JWT configuration from secure sources (User Secrets or Environment Variables)
+        // Environment variables can use either Jwt:Secret or Jwt__Secret (double underscore)
+        var secret = _configuration["Jwt:Secret"];
+        if (string.IsNullOrWhiteSpace(secret))
+        {
+            throw new InvalidOperationException(
+                "JWT Secret is not configured. Set environment variable Jwt__Secret or configure User Secrets.");
+        }
+        
+        var issuer = _configuration["Jwt:Issuer"];
+        if (string.IsNullOrWhiteSpace(issuer))
+        {
+            throw new InvalidOperationException("JWT Issuer is not configured.");
+        }
+        
+        var audience = _configuration["Jwt:Audience"];
+        if (string.IsNullOrWhiteSpace(audience))
+        {
+            throw new InvalidOperationException("JWT Audience is not configured.");
+        }
+
+        // Validate secret strength (minimum 32 characters = 256 bits)
+        if (secret.Length < 32)
+        {
+            throw new InvalidOperationException(
+                $"JWT Secret must be at least 32 characters (256 bits). Current length: {secret.Length}");
+        }
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var claims = new List<Claim>
@@ -43,8 +70,8 @@ public class JwtService : IJwtService
             double.TryParse(_configuration["Jwt:ExpirationMinutes"], out var mins) ? mins : 120);
 
         var token = new JwtSecurityToken(
-            issuer: _configuration["Jwt:Issuer"] ?? "RadiologyApi",
-            audience: _configuration["Jwt:Audience"] ?? "RadiologyFrontend",
+            issuer: issuer,
+            audience: audience,
             claims: claims,
             expires: expires,
             signingCredentials: creds
@@ -63,9 +90,29 @@ public class JwtService : IJwtService
 
     public int? ValidateTokenAndGetUserId(string token)
     {
+        // Load JWT configuration from secure sources (User Secrets or Environment Variables)
+        // Environment variables can use either Jwt:Secret or Jwt__Secret (double underscore)
+        var secret = _configuration["Jwt:Secret"];
+        if (string.IsNullOrWhiteSpace(secret))
+        {
+            throw new InvalidOperationException(
+                "JWT Secret is not configured. Set environment variable Jwt__Secret or configure User Secrets.");
+        }
+        
+        var issuer = _configuration["Jwt:Issuer"];
+        if (string.IsNullOrWhiteSpace(issuer))
+        {
+            throw new InvalidOperationException("JWT Issuer is not configured.");
+        }
+        
+        var audience = _configuration["Jwt:Audience"];
+        if (string.IsNullOrWhiteSpace(audience))
+        {
+            throw new InvalidOperationException("JWT Audience is not configured.");
+        }
+
         var tokenHandler = new JwtSecurityTokenHandler();
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
-            _configuration["Jwt:Secret"] ?? "TrichySRM_Radiology_Secure_JWT_Key_2026_Production!"));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
 
         try
         {
@@ -73,8 +120,11 @@ public class JwtService : IJwtService
             {
                 ValidateIssuerSigningKey = true,
                 IssuerSigningKey = key,
-                ValidateIssuer = false,
-                ValidateAudience = false,
+                ValidateIssuer = true,
+                ValidIssuer = issuer,
+                ValidateAudience = true,
+                ValidAudience = audience,
+                ValidateLifetime = true,
                 ClockSkew = TimeSpan.Zero
             }, out SecurityToken validatedToken);
 
