@@ -45,49 +45,72 @@ public class ExpertDiscussionExpirationService : BackgroundService
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<RadiologyDbContext>();
 
-        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted);
+        // Create execution strategy to wrap the transaction as a retriable unit
+        var strategy = db.Database.CreateExecutionStrategy();
 
-        try
+        await strategy.ExecuteAsync(async () =>
         {
-            var now = DateTime.UtcNow;
+            // Begin transaction inside the execution strategy's retry scope
+            await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted);
 
-            // Use PostgreSQL UPDATE ... RETURNING to capture exact completed IDs
-            var completedIds = await db.Database
-                .SqlQueryRaw<string>(@"
-                    UPDATE consultation_requests
-                    SET ""Status"" = 'completed',
-                        ""EndedAt"" = @p0,
-                        ""UpdatedAt"" = @p0
-                    WHERE ""Status"" = 'in_consultation'
-                      AND ""StartedAt"" IS NOT NULL
-                      AND ""RequestedDurationMinutes"" IS NOT NULL
-                      AND ""EndedAt"" IS NULL
-                      AND (""StartedAt"" + (""RequestedDurationMinutes"" || ' minutes')::INTERVAL) <= @p0
-                    RETURNING ""Id""",
-                    now)
-                .ToListAsync();
-
-            if (!completedIds.Any())
+            try
             {
-                await transaction.RollbackAsync();
-                return;
+                var now = DateTime.UtcNow;
+
+                // Use PostgreSQL UPDATE ... RETURNING to capture exact completed IDs
+                var completedIds = await db.Database
+                    .SqlQueryRaw<string>(@"
+                        UPDATE consultation_requests
+                        SET ""Status"" = 'completed',
+                            ""EndedAt"" = @p0,
+                            ""UpdatedAt"" = @p0
+                        WHERE ""Status"" = 'in_consultation'
+                          AND ""StartedAt"" IS NOT NULL
+                          AND ""RequestedDurationMinutes"" IS NOT NULL
+                          AND ""EndedAt"" IS NULL
+                          AND (""StartedAt"" + (""RequestedDurationMinutes"" || ' minutes')::INTERVAL) <= @p0
+                        RETURNING ""Id"" AS ""Value""",
+                        now)
+                    .ToListAsync();
+
+                if (!completedIds.Any())
+                {
+                    // No discussions to complete - rollback and exit cleanly
+                    await transaction.RollbackAsync();
+                    return;
+                }
+
+                // Delete assignments ONLY for exact IDs returned by UPDATE
+                var deletedAssignments = await db.ActiveDiscussionAssignments
+                    .Where(a => completedIds.Contains(a.ConsultationRequestId))
+                    .ExecuteDeleteAsync();
+
+                // Commit transaction - both UPDATE and DELETE succeeded
+                await transaction.CommitAsync();
+
+                _logger.LogInformation(
+                    "Auto-completed {DiscussionCount} expired discussions, released {AssignmentCount} assignments",
+                    completedIds.Count, deletedAssignments);
             }
-
-            // Delete assignments ONLY for exact IDs returned by UPDATE
-            var deletedAssignments = await db.ActiveDiscussionAssignments
-                .Where(a => completedIds.Contains(a.ConsultationRequestId))
-                .ExecuteDeleteAsync();
-
-            await transaction.CommitAsync();
-
-            _logger.LogInformation(
-                "Auto-completed {DiscussionCount} expired discussions, released {AssignmentCount} assignments",
-                completedIds.Count, deletedAssignments);
-        }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync();
-            _logger.LogError(ex, "Error auto-completing expired discussions, transaction rolled back");
-        }
+            catch (Exception ex)
+            {
+                // Safe rollback: suppress rollback exceptions to preserve original exception
+                try
+                {
+                    await transaction.RollbackAsync();
+                }
+                catch (Exception rollbackEx)
+                {
+                    // Log rollback failure but don't mask original exception
+                    _logger.LogWarning(rollbackEx, 
+                        "Rollback failed during error handling (original exception will be re-thrown)");
+                }
+                
+                _logger.LogError(ex, "Error auto-completing expired discussions, transaction rolled back");
+                
+                // Re-throw original exception to allow execution strategy to retry on transient failures
+                throw;
+            }
+        });
     }
 }

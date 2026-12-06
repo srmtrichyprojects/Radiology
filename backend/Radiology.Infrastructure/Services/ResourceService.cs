@@ -82,16 +82,27 @@ public class ResourceService : IResourceService
 
     private static readonly Dictionary<string, string> MachineIdAliases = new(StringComparer.OrdinalIgnoreCase)
     {
+        // Map display IDs to actual database IDs (verified lowercase legacy format)
         { "MAC-CT-1", "mach-ct01" },
+        { "MAC-XR-1", "mach-xray01" },
         { "MAC-MAM-1", "mach-mam01" },
         { "MAC-MRI-1", "mach-mri01" },
         { "MAC-USG-1", "mach-usg01" },
-        { "MAC-XR-1", "mach-xray01" },
+        { "MAC-DOP-1", "mach-dop01" },
+        // Also accept uppercase MCH-* format (maps to actual database IDs)
+        { "MCH-CT-01", "mach-ct01" },
+        { "MCH-XR-01", "mach-xray01" },
+        { "MCH-MAM-01", "mach-mam01" },
+        { "MCH-MRI-01", "mach-mri01" },
+        { "MCH-USG-01", "mach-usg01" },
+        { "MCH-DOP-01", "mach-dop01" },
+        // Legacy lowercase IDs (identity mapping to actual database IDs)
         { "mach-ct01", "mach-ct01" },
+        { "mach-xray01", "mach-xray01" },
         { "mach-mam01", "mach-mam01" },
         { "mach-mri01", "mach-mri01" },
         { "mach-usg01", "mach-usg01" },
-        { "mach-xray01", "mach-xray01" },
+        { "mach-dop01", "mach-dop01" },
     };
 
     public static string ToCanonicalId(string id) =>
@@ -415,22 +426,25 @@ public class ResourceService : IResourceService
             // 5. Use parameterized ON CONFLICT DO NOTHING for idempotent inserts
             if (waitingTokenIds.Any())
             {
-                // Build parameterized query with unnest for PostgreSQL
+                // Build parameterized query with positional parameters for PostgreSQL
                 var parameters = new List<object>();
                 var tokenIdParams = new List<string>();
                 
                 for (int i = 0; i < waitingTokenIds.Count; i++)
                 {
-                    tokenIdParams.Add($"@p{i}");
+                    tokenIdParams.Add($"{{{i}}}");
                     parameters.Add(waitingTokenIds[i]);
                 }
                 
+                // Add breakLogId as the last parameter
+                var breakLogIdParam = $"{{{waitingTokenIds.Count}}}";
+                parameters.Add(breakLog.Id);
+                
                 var sql = $@"
                     INSERT INTO token_break_adjustments (""TokenId"", ""BreakLogId"", ""AdjustmentMinutes"", ""AppliedAt"")
-                    SELECT unnest(ARRAY[{string.Join(", ", tokenIdParams)}]::text[]), @breakLogId, 15, NOW()
+                    SELECT unnest(ARRAY[{string.Join(", ", tokenIdParams)}]::text[]), {breakLogIdParam}, 15, NOW()
                     ON CONFLICT (""TokenId"", ""BreakLogId"") DO NOTHING";
                 
-                parameters.Add(breakLog.Id);
                 await _db.Database.ExecuteSqlRawAsync(sql, parameters.ToArray());
             }
             
@@ -661,7 +675,7 @@ public class ResourceService : IResourceService
             var request = new MachineLockRequest
             {
                 RequestId = newReqId,
-                MachineId = canonicalId,
+                MachineId = machine.Id,  // Store actual database ID, not display format
                 MachineName = !string.IsNullOrWhiteSpace(dto.MachineName) ? dto.MachineName : machine.Name,
                 Reason = !string.IsNullOrWhiteSpace(dto.Reason) ? dto.Reason : "Machine Maintenance",
                 RequestedBy = !string.IsNullOrWhiteSpace(dto.RequestedBy) ? dto.RequestedBy : "HOD",

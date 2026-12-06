@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Primitives;
 using Radiology.Application.DTOs;
 using Radiology.Application.Interfaces;
 using Radiology.Domain.Entities;
@@ -30,6 +32,39 @@ public class BackendWorkflowTests
         public int? ValidateTokenAndGetUserId(string token) => 1;
     }
 
+    private class MockEmailService : IEmailService
+    {
+        public Task<bool> SendEmailAsync(EmailMessage message) => Task.FromResult(true);
+        public Task<bool> SendPasswordResetEmailAsync(string toEmail, string toName, string resetToken, string frontendUrl) => Task.FromResult(true);
+    }
+
+    private class MockConfiguration : IConfiguration
+    {
+        public string? this[string key] { get => null; set { } }
+        public IEnumerable<IConfigurationSection> GetChildren() => Enumerable.Empty<IConfigurationSection>();
+        public IChangeToken GetReloadToken() => new ConfigurationReloadToken();
+        public IConfigurationSection GetSection(string key) => new MockConfigurationSection();
+        
+        private class ConfigurationReloadToken : IChangeToken
+        {
+            public bool HasChanged => false;
+            public bool ActiveChangeCallbacks => false;
+            public IDisposable RegisterChangeCallback(Action<object?> callback, object? state) => new NoOpDisposable();
+            private class NoOpDisposable : IDisposable { public void Dispose() { } }
+        }
+        
+        private class MockConfigurationSection : IConfigurationSection
+        {
+            public string? this[string key] { get => null; set { } }
+            public string Key => string.Empty;
+            public string Path => string.Empty;
+            public string? Value { get => null; set { } }
+            public IEnumerable<IConfigurationSection> GetChildren() => Enumerable.Empty<IConfigurationSection>();
+            public IChangeToken GetReloadToken() => new ConfigurationReloadToken();
+            public IConfigurationSection GetSection(string key) => this;
+        }
+    }
+
     // 1. Authentication Tests
     [Theory]
     [InlineData("clgworkspace22@gmail.com", "123456", "Admin")]
@@ -41,7 +76,7 @@ public class BackendWorkflowTests
     public async Task Login_ValidCredentials_AllRoles_ReturnsSuccessWithJwt(string email, string password, string expectedRole)
     {
         using var db = CreateInMemoryDbContext();
-        var authService = new AuthService(db, new MockJwtService());
+        var authService = new AuthService(db, new MockJwtService(), new MockEmailService(), new MockConfiguration());
 
         var result = await authService.LoginAsync(new LoginRequestDto
         {
@@ -59,7 +94,7 @@ public class BackendWorkflowTests
     public async Task Login_InvalidPassword_Fails()
     {
         using var db = CreateInMemoryDbContext();
-        var authService = new AuthService(db, new MockJwtService());
+        var authService = new AuthService(db, new MockJwtService(), new MockEmailService(), new MockConfiguration());
 
         var result = await authService.LoginAsync(new LoginRequestDto
         {
@@ -187,7 +222,7 @@ public class BackendWorkflowTests
     public async Task Resources_BioBreakAndLockMachine_WorksCorrectly()
     {
         using var db = CreateInMemoryDbContext();
-        var resourceService = new ResourceService(db);
+        var resourceService = new ResourceService(db, NullLogger<ResourceService>.Instance);
 
         // Start Bio-Break
         var startBreak = await resourceService.StartBioBreakAsync(new BioBreakDto

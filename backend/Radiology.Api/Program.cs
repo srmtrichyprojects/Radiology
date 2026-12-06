@@ -41,6 +41,7 @@ builder.Services.AddCors(options =>
             // LAN IPs for mobile/network testing
             "http://172.31.99.203:4200",
             "http://172.31.99.204:4200",
+            "http://192.168.0.5:4200",
             "http://192.168.0.8:4200",  // Added new IP address
             "http://192.168.0.9:4200",
             // Production origins

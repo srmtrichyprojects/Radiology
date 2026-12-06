@@ -22,7 +22,21 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<RadiologyDbContext>(options =>
-            options.UseNpgsql(connectionString));
+            options.UseNpgsql(connectionString, npgsqlOptions =>
+            {
+                // Set command timeout to 30 seconds (prevents indefinite hangs)
+                npgsqlOptions.CommandTimeout(30);
+                
+                // Enable automatic retry on transient failures
+                npgsqlOptions.EnableRetryOnFailure(
+                    maxRetryCount: 3,
+                    maxRetryDelay: TimeSpan.FromSeconds(5),
+                    errorCodesToAdd: null
+                );
+                
+                // Set migration history table
+                npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory");
+            }));
 
         // Configure EmailSettings from appsettings.json - manual approach for .NET 10 compatibility
         var emailSection = configuration.GetSection("EmailSettings");

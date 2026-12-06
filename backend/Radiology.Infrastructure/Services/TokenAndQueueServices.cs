@@ -37,8 +37,29 @@ public class TokenService : ITokenService
 
         if (!string.IsNullOrWhiteSpace(status) && status != "all")
         {
-            var stLower = status.ToLower();
-            query = query.Where(t => t.Status.ToString().ToLower() == stLower);
+            // Parse status string to enum for PostgreSQL-compatible comparison
+            // EF Core can translate enum comparison but not ToString().ToLower()
+            var targetStatus = status.ToLower() switch
+            {
+                "pending" => TokenStatus.Pending,
+                "waiting" => TokenStatus.Waiting,
+                "called" => TokenStatus.Called,
+                "active" => TokenStatus.Active,
+                "completed" => TokenStatus.Completed,
+                "noshow" or "no-show" => TokenStatus.NoShow,
+                "scheduled" => TokenStatus.Scheduled,
+                _ => (TokenStatus?)null
+            };
+            
+            if (targetStatus.HasValue)
+            {
+                query = query.Where(t => t.Status == targetStatus.Value);
+            }
+            else
+            {
+                // Invalid status: return no matching tokens (preserves original behavior)
+                query = query.Where(t => false);
+            }
         }
 
         var tokens = await query.OrderByDescending(t => t.CreatedAt).ToListAsync();
@@ -228,12 +249,49 @@ var istEndOfDay = istStartOfDay.AddDays(1);
 var startOfDay = TimeZoneInfo.ConvertTimeToUtc(istStartOfDay, istTimeZone);
 var endOfDay = TimeZoneInfo.ConvertTimeToUtc(istEndOfDay, istTimeZone);
             
+            // BE-01 Phase 1 Fix: Build machine ID aliases collection in memory
+            // Supports database format (MCH-CT-01), display format (MAC-CT-1), and legacy format (mach-ct01)
+            var machineAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                matchedMachine.Id,  // Database format: MCH-CT-01, MCH-XR-01, etc.
+            };
+            
+            // Add display format alias: MCH-CT-01 → MAC-CT-1
+            var displayIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "MCH-CT-01", "MAC-CT-1" },
+                { "MCH-MAM-01", "MAC-MAM-1" },
+                { "MCH-MRI-01", "MAC-MRI-1" },
+                { "MCH-USG-01", "MAC-USG-1" },
+                { "MCH-XR-01", "MAC-XR-1" },
+            };
+            if (displayIdMap.TryGetValue(matchedMachine.Id, out var displayId))
+            {
+                machineAliases.Add(displayId);
+            }
+            
+            // Add legacy format alias: MCH-XR-01 → mach-xray01, MCH-CT-01 → mach-ct01
+            var legacyIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "MCH-CT-01", "mach-ct01" },
+                { "MCH-MAM-01", "mach-mam01" },
+                { "MCH-MRI-01", "mach-mri01" },
+                { "MCH-USG-01", "mach-usg01" },
+                { "MCH-XR-01", "mach-xray01" },
+            };
+            if (legacyIdMap.TryGetValue(matchedMachine.Id, out var legacyId))
+            {
+                machineAliases.Add(legacyId);
+            }
+            
             // Query approved machine lock requests for this machine and date range
-            // This is PostgreSQL/EF Core translatable
+            // Case-insensitive status comparison and multi-format machine ID support
+            // LIMITATION: RequestedDate stores request creation time, not intended lock date
+            // This query only detects same-day locks, not future-scheduled locks (requires ScheduledLockDate field in future release)
             var isLocked = await _db.Set<MachineLockRequest>()
                 .AnyAsync(mlr => 
-                    mlr.MachineId == matchedMachine.Id &&
-                    mlr.Status == "approved" &&
+                    machineAliases.Contains(mlr.MachineId) &&
+                    mlr.Status.ToLower() == "approved" &&
                     mlr.RequestedDate >= startOfDay &&
                     mlr.RequestedDate < endOfDay);
 
@@ -322,8 +380,17 @@ var endOfDay = TimeZoneInfo.ConvertTimeToUtc(istEndOfDay, istTimeZone);
             // Filter by ScheduledDate if provided
             if (DateTime.TryParse(date, out var parsedDate))
             {
-                var dateOnly = parsedDate.Date;
-                query = query.Where(t => t.ScheduledDate.HasValue && t.ScheduledDate.Value.Date == dateOnly);
+                // Treat incoming date as IST calendar date and convert to UTC boundaries
+                // This matches the approach in GenerateTokenAsync() for consistency
+                var istTimeZone = TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
+                var istStartOfDay = DateTime.SpecifyKind(parsedDate.Date, DateTimeKind.Unspecified);
+                var istEndOfDay = istStartOfDay.AddDays(1);
+                var startOfDay = TimeZoneInfo.ConvertTimeToUtc(istStartOfDay, istTimeZone);
+                var endOfDay = TimeZoneInfo.ConvertTimeToUtc(istEndOfDay, istTimeZone);
+                
+                query = query.Where(t => t.ScheduledDate.HasValue && 
+                                        t.ScheduledDate.Value >= startOfDay && 
+                                        t.ScheduledDate.Value < endOfDay);
             }
             else
             {

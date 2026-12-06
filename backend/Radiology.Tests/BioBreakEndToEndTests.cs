@@ -1,5 +1,6 @@
 using Xunit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Radiology.Infrastructure.Data;
 using Radiology.Infrastructure.Services;
 using Radiology.Domain.Entities;
@@ -20,7 +21,7 @@ public class BioBreakEndToEndTests : IDisposable
             .Options;
 
         _dbContext = new RadiologyDbContext(options);
-        _resourceService = new ResourceService(_dbContext);
+        _resourceService = new ResourceService(_dbContext, NullLogger<ResourceService>.Instance);
 
         // Seed test data
         SeedTestData();
