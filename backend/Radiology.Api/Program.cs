@@ -39,10 +39,13 @@ builder.Services.AddCors(options =>
             "http://localhost:4200",
             "http://127.0.0.1:4200",
             // LAN IPs for mobile/network testing
+            "http://172.31.99.121:4200", // Current frontend IP
+
+            "http://172.27.64.1:4200",  // Added for current development environment
             "http://172.31.99.203:4200",
             "http://172.31.99.204:4200",
             "http://192.168.0.5:4200",
-            "http://192.168.0.8:4200",  // Added new IP address
+            "http://192.168.0.8:4200",
             "http://192.168.0.9:4200",
             // Production origins
             "https://radiology-management-system-delta.vercel.app",

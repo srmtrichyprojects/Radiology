@@ -476,7 +476,7 @@ export class TokenService {
   public setMachineLock(machineId: string, locked: boolean, reason?: string): void {
     this._machines = this._machines.map((m) =>
       String(m.id).toLowerCase() === String(machineId).toLowerCase()
-        ? { ...m, status: locked ? 'locked' : 'active', lockReason: reason || '', approvalStatus: undefined }
+        ? { ...m, status: locked ? 'locked' : 'operational', lockReason: reason || '', approvalStatus: undefined }
         : m
     );
     this.postApi(`/machines/set-lock?machineId=${encodeURIComponent(machineId)}`, {

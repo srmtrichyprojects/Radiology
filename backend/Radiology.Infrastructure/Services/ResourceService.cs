@@ -289,195 +289,207 @@ public class ResourceService : IResourceService
 
     public async Task<ApiResponse<bool>> ReassignRoomDoctorAsync(ReassignDoctorDto dto)
     {
-        await using var transaction = await _db.Database.BeginTransactionAsync();
-        
-        try
-        {
-            var room = await _db.Rooms.FindAsync(dto.RoomId);
-            if (room != null)
-            {
-                room.Radiologist = dto.NewDoctorName;
-                if (int.TryParse(dto.NewDoctorId, out var dId))
-                {
-                    room.RadiologistId = dId;
-                }
-            }
+        // Create execution strategy to wrap transaction as a retriable unit
+        var strategy = _db.Database.CreateExecutionStrategy();
 
-            var machine = await _db.Machines.FirstOrDefaultAsync(m => m.AssignedRoomId == dto.RoomId || m.Room == dto.RoomId);
-            if (machine != null)
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            
+            try
             {
-                // Legacy field - preserve for backward compatibility
-                machine.Doctor = dto.NewDoctorName;
-                
-                // ✅ DUAL-WRITE: Update junction table to maintain consistency
-                if (int.TryParse(dto.NewDoctorId, out var userId))
+                var room = await _db.Rooms.FindAsync(dto.RoomId);
+                if (room != null)
                 {
-                    var user = await _db.Users.FindAsync(userId);
-                    if (user != null && user.IsActive && (user.Role == UserRole.Radiologist || user.Role == UserRole.HOD))
+                    room.Radiologist = dto.NewDoctorName;
+                    if (int.TryParse(dto.NewDoctorId, out var dId))
                     {
-                        var existing = await _db.MachineStaffAssignments
-                            .FirstOrDefaultAsync(a => a.MachineId == machine.Id && a.Role == "Radiologist");
-                        
-                        if (existing != null)
-                        {
-                            // Update existing assignment (reassignment)
-                            existing.UserId = userId;
-                            existing.AssignedAt = DateTime.UtcNow;
-                            existing.AssignedBy = "HOD Reassignment";
-                            existing.UpdatedAt = DateTime.UtcNow;
-                        }
-                        else
-                        {
-                            // Create new assignment if none exists
-                            _db.MachineStaffAssignments.Add(new MachineStaffAssignment
-                            {
-                                MachineId = machine.Id,
-                                UserId = userId,
-                                Role = "Radiologist",
-                                AssignedAt = DateTime.UtcNow,
-                                AssignedBy = "HOD Reassignment",
-                                CreatedAt = DateTime.UtcNow
-                            });
-                        }
+                        room.RadiologistId = dId;
                     }
                 }
+
+                var machine = await _db.Machines.FirstOrDefaultAsync(m => m.AssignedRoomId == dto.RoomId || m.Room == dto.RoomId);
+                if (machine != null)
+                {
+                    // Legacy field - preserve for backward compatibility
+                    machine.Doctor = dto.NewDoctorName;
+                    
+                    // ✅ DUAL-WRITE: Update junction table to maintain consistency
+                    if (int.TryParse(dto.NewDoctorId, out var userId))
+                    {
+                        var user = await _db.Users.FindAsync(userId);
+                        if (user != null && user.IsActive && (user.Role == UserRole.Radiologist || user.Role == UserRole.HOD))
+                        {
+                            var existing = await _db.MachineStaffAssignments
+                                .FirstOrDefaultAsync(a => a.MachineId == machine.Id && a.Role == "Radiologist");
+                            
+                            if (existing != null)
+                            {
+                                // Update existing assignment (reassignment)
+                                existing.UserId = userId;
+                                existing.AssignedAt = DateTime.UtcNow;
+                                existing.AssignedBy = "HOD Reassignment";
+                                existing.UpdatedAt = DateTime.UtcNow;
+                            }
+                            else
+                            {
+                                // Create new assignment if none exists
+                                _db.MachineStaffAssignments.Add(new MachineStaffAssignment
+                                {
+                                    MachineId = machine.Id,
+                                    UserId = userId,
+                                    Role = "Radiologist",
+                                    AssignedAt = DateTime.UtcNow,
+                                    AssignedBy = "HOD Reassignment",
+                                    CreatedAt = DateTime.UtcNow
+                                });
+                            }
+                        }
+                    }
+                    
+                    machine.UpdatedAt = DateTime.UtcNow;
+                }
+
+                // Create Audit Log entry for Room Reassignment
+                var roomName = room?.Name ?? dto.RoomId;
+                var oldDoctorName = room?.Radiologist ?? "Previous Radiologist";
                 
-                machine.UpdatedAt = DateTime.UtcNow;
+                _db.AuditLogs.Add(new AuditLog
+                {
+                    UserId = room?.RadiologistId,
+                    Action = "Room Reassignment",
+                    EntityName = "Room",
+                    EntityId = dto.RoomId,
+                    OldValues = $"Previous: {oldDoctorName}",
+                    NewValues = $"Reassigned from {oldDoctorName} to {dto.NewDoctorName} in {roomName}",
+                    Timestamp = DateTime.UtcNow
+                });
+
+                await _db.SaveChangesAsync();
+                await transaction.CommitAsync();
+            
+                return ApiResponse<bool>.Ok(true, "Doctor reassigned to room successfully.");
             }
-
-            // Create Audit Log entry for Room Reassignment
-            var roomName = room?.Name ?? dto.RoomId;
-            var oldDoctorName = room?.Radiologist ?? "Previous Radiologist";
-            
-            _db.AuditLogs.Add(new AuditLog
+            catch (Exception ex)
             {
-                UserId = room?.RadiologistId,
-                Action = "Room Reassignment",
-                EntityName = "Room",
-                EntityId = dto.RoomId,
-                OldValues = $"Previous: {oldDoctorName}",
-                NewValues = $"Reassigned from {oldDoctorName} to {dto.NewDoctorName} in {roomName}",
-                Timestamp = DateTime.UtcNow
-            });
-
-            await _db.SaveChangesAsync();
-            await transaction.CommitAsync();
-            
-            return ApiResponse<bool>.Ok(true, "Doctor reassigned to room successfully.");
-        }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync();
-            return ApiResponse<bool>.Fail($"Failed to reassign doctor: {ex.Message}");
-        }
+                await transaction.RollbackAsync();
+                return ApiResponse<bool>.Fail($"Failed to reassign doctor: {ex.Message}");
+            }
+        });
     }
 
     public async Task<ApiResponse<bool>> StartBioBreakAsync(BioBreakDto dto, int? userId = null)
     {
-        await using var transaction = await _db.Database.BeginTransactionAsync();
-        
-        try
+        // Create execution strategy to wrap transaction as a retriable unit
+        var strategy = _db.Database.CreateExecutionStrategy();
+
+        return await strategy.ExecuteAsync(async () =>
         {
-            // 1. Check for existing active break in this room
-            var existingActiveBreak = await _db.BreakLogs
-                .Where(b => b.RoomId == dto.RoomId && b.BreakEnd == null)
-                .FirstOrDefaultAsync();
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            
+            try
+            {
+                // 1. Check for existing active break in this room
+                var existingActiveBreak = await _db.BreakLogs
+                    .Where(b => b.RoomId == dto.RoomId && b.BreakEnd == null)
+                    .FirstOrDefaultAsync();
+                    
+                if (existingActiveBreak != null)
+                {
+                    await transaction.RollbackAsync();
+                    return ApiResponse<bool>.Fail("A Bio Break is already active in this room. Please end the current break before starting a new one.");
+                }
                 
-            if (existingActiveBreak != null)
+                // 2. Get room and store previous status
+                var room = await _db.Rooms.FindAsync(dto.RoomId);
+                string previousStatus = "available";
+                string roomName = room?.Name ?? dto.RoomId;
+                
+                if (room != null)
+                {
+                    previousStatus = string.IsNullOrWhiteSpace(room.Status) ? "available" : room.Status;
+                    room.OnBreak = true;
+                    room.Status = "maintenance";
+                    room.UpdatedAt = DateTime.UtcNow;
+                }
+
+                // 3. Create break log with previous status stored in Reason
+                var breakLog = new BreakLog
+                {
+                    RoomId = dto.RoomId,
+                    UserId = userId ?? 1,
+                    DurationMinutes = dto.BreakMinutes,
+                    Reason = $"BioBreak|PrevStatus:{previousStatus}",
+                    BreakStart = DateTime.UtcNow
+                };
+                _db.BreakLogs.Add(breakLog);
+                await _db.SaveChangesAsync(); // Get BreakLog.Id
+                
+                // 4. Query waiting tokens for today (use UTC date for consistency)
+                var currentDate = DateTime.UtcNow.ToString("yyyy-MM-dd");
+                var waitingTokenIds = await _db.Tokens
+                    .Where(t => t.RoomId == dto.RoomId && 
+                                t.Status == TokenStatus.Waiting &&
+                                t.SequenceDate == currentDate)
+                    .Select(t => t.Id)
+                    .ToListAsync();
+
+                // 5. Use parameterized ON CONFLICT DO NOTHING for idempotent inserts
+                if (waitingTokenIds.Any())
+                {
+                    // Build parameterized query with positional parameters for PostgreSQL
+                    var parameters = new List<object>();
+                    var tokenIdParams = new List<string>();
+                    
+                    for (int i = 0; i < waitingTokenIds.Count; i++)
+                    {
+                        tokenIdParams.Add($"{{{i}}}");
+                        parameters.Add(waitingTokenIds[i]);
+                    }
+                    
+                    // Add breakLogId as the last parameter
+                    var breakLogIdParam = $"{{{waitingTokenIds.Count}}}";
+                    parameters.Add(breakLog.Id);
+                    
+                    var sql = $@"
+                        INSERT INTO token_break_adjustments (""TokenId"", ""BreakLogId"", ""AdjustmentMinutes"", ""AppliedAt"")
+                        SELECT unnest(ARRAY[{string.Join(", ", tokenIdParams)}]::text[]), {breakLogIdParam}, 15, NOW()
+                        ON CONFLICT (""TokenId"", ""BreakLogId"") DO NOTHING";
+                    
+                    await _db.Database.ExecuteSqlRawAsync(sql, parameters.ToArray());
+                }
+                
+                // 6. Create Audit Log entry for Bio Break Start
+                var doctorName = dto.DoctorName ?? "Radiologist";
+                if (userId.HasValue)
+                {
+                    var user = await _db.Users.FindAsync(userId.Value);
+                    if (user != null)
+                    {
+                        doctorName = user.Name;
+                    }
+                }
+                
+                _db.AuditLogs.Add(new AuditLog
+                {
+                    UserId = userId,
+                    Action = "Bio Break Started",
+                    EntityName = "Room",
+                    EntityId = dto.RoomId,
+                    NewValues = $"Bio break started in {roomName} for {dto.BreakMinutes} minutes",
+                    Timestamp = DateTime.UtcNow
+                });
+                
+                await _db.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return ApiResponse<bool>.Ok(true, "Bio break started.");
+            }
+            catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-                return ApiResponse<bool>.Fail("A Bio Break is already active in this room. Please end the current break before starting a new one.");
+                return ApiResponse<bool>.Fail($"Failed to start bio break: {ex.Message}");
             }
-            
-            // 2. Get room and store previous status
-            var room = await _db.Rooms.FindAsync(dto.RoomId);
-            string previousStatus = "available";
-            string roomName = room?.Name ?? dto.RoomId;
-            
-            if (room != null)
-            {
-                previousStatus = string.IsNullOrWhiteSpace(room.Status) ? "available" : room.Status;
-                room.OnBreak = true;
-                room.Status = "maintenance";
-                room.UpdatedAt = DateTime.UtcNow;
-            }
-
-            // 3. Create break log with previous status stored in Reason
-            var breakLog = new BreakLog
-            {
-                RoomId = dto.RoomId,
-                UserId = userId ?? 1,
-                DurationMinutes = dto.BreakMinutes,
-                Reason = $"BioBreak|PrevStatus:{previousStatus}",
-                BreakStart = DateTime.UtcNow
-            };
-            _db.BreakLogs.Add(breakLog);
-            await _db.SaveChangesAsync(); // Get BreakLog.Id
-            
-            // 4. Query waiting tokens for today (use UTC date for consistency)
-            var currentDate = DateTime.UtcNow.ToString("yyyy-MM-dd");
-            var waitingTokenIds = await _db.Tokens
-                .Where(t => t.RoomId == dto.RoomId && 
-                            t.Status == TokenStatus.Waiting &&
-                            t.SequenceDate == currentDate)
-                .Select(t => t.Id)
-                .ToListAsync();
-
-            // 5. Use parameterized ON CONFLICT DO NOTHING for idempotent inserts
-            if (waitingTokenIds.Any())
-            {
-                // Build parameterized query with positional parameters for PostgreSQL
-                var parameters = new List<object>();
-                var tokenIdParams = new List<string>();
-                
-                for (int i = 0; i < waitingTokenIds.Count; i++)
-                {
-                    tokenIdParams.Add($"{{{i}}}");
-                    parameters.Add(waitingTokenIds[i]);
-                }
-                
-                // Add breakLogId as the last parameter
-                var breakLogIdParam = $"{{{waitingTokenIds.Count}}}";
-                parameters.Add(breakLog.Id);
-                
-                var sql = $@"
-                    INSERT INTO token_break_adjustments (""TokenId"", ""BreakLogId"", ""AdjustmentMinutes"", ""AppliedAt"")
-                    SELECT unnest(ARRAY[{string.Join(", ", tokenIdParams)}]::text[]), {breakLogIdParam}, 15, NOW()
-                    ON CONFLICT (""TokenId"", ""BreakLogId"") DO NOTHING";
-                
-                await _db.Database.ExecuteSqlRawAsync(sql, parameters.ToArray());
-            }
-            
-            // 6. Create Audit Log entry for Bio Break Start
-            var doctorName = dto.DoctorName ?? "Radiologist";
-            if (userId.HasValue)
-            {
-                var user = await _db.Users.FindAsync(userId.Value);
-                if (user != null)
-                {
-                    doctorName = user.Name;
-                }
-            }
-            
-            _db.AuditLogs.Add(new AuditLog
-            {
-                UserId = userId,
-                Action = "Bio Break Started",
-                EntityName = "Room",
-                EntityId = dto.RoomId,
-                NewValues = $"Bio break started in {roomName} for {dto.BreakMinutes} minutes",
-                Timestamp = DateTime.UtcNow
-            });
-            
-            await _db.SaveChangesAsync();
-            await transaction.CommitAsync();
-            return ApiResponse<bool>.Ok(true, "Bio break started.");
-        }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync();
-            return ApiResponse<bool>.Fail($"Failed to start bio break: {ex.Message}");
-        }
+        });
     }
 
     public async Task<ApiResponse<bool>> EndBioBreakAsync(string roomId, int? userId = null)
@@ -589,10 +601,53 @@ public class ResourceService : IResourceService
             return ApiResponse<bool>.Fail($"Machine '{machineId}' not found.");
         }
 
-        machine.Status = dto.Locked ? "locked" : "active";
-        machine.LockReason = dto.Reason;
+        // Update machine status based on lock/unlock operation
+        if (dto.Locked)
+        {
+            machine.Status = "locked";
+            machine.LockReason = dto.Reason;
+            machine.ApprovalStatus = null;  // Clear any pending approval when locking
+            
+            // CRITICAL FIX: Cancel any pending HOD requests when Admin locks directly
+            // This prevents orphaned "Pending Approval" requests that block future requests
+            var pendingRequests = await _db.MachineLockRequests
+                .Where(r => r.MachineId.ToLower() == machine.Id.ToLower() && 
+                           (r.Status == "Pending Approval" || r.Status == "pending"))
+                .ToListAsync();
+            
+            foreach (var pendingReq in pendingRequests)
+            {
+                pendingReq.Status = "Superseded";
+                pendingReq.Remarks = $"Superseded by direct Admin lock on {DateTime.UtcNow:yyyy-MM-dd HH:mm}";
+                pendingReq.UpdatedAt = DateTime.UtcNow;
+            }
+        }
+        else
+        {
+            // Unlocking: restore to operational status
+            machine.Status = "operational";
+            machine.LockReason = null;
+            machine.ApprovalStatus = null;  // Clear any pending approval
+            
+            // CRITICAL FIX: Mark the most recent approved/locked request as completed
+            // This provides proper audit trail for the unlock operation
+            var lastApprovedRequest = await _db.MachineLockRequests
+                .Where(r => r.MachineId.ToLower() == machine.Id.ToLower() && 
+                           (r.Status == "Approved" || r.Status == "approved"))
+                .OrderByDescending(r => r.RequestedDate)
+                .FirstOrDefaultAsync();
+            
+            if (lastApprovedRequest != null)
+            {
+                lastApprovedRequest.Status = "Completed";
+                lastApprovedRequest.Remarks = $"Unlocked by {dto.RequestedBy ?? "Admin"} on {DateTime.UtcNow:yyyy-MM-dd HH:mm}";
+                lastApprovedRequest.UpdatedAt = DateTime.UtcNow;
+            }
+        }
+        
         machine.UpdatedAt = DateTime.UtcNow;
 
+        // Create audit record for this admin action
         _db.MachineLockRequests.Add(new MachineLockRequest
         {
             RequestId = $"req-{DateTime.UtcNow.Ticks}",
@@ -605,7 +660,7 @@ public class ResourceService : IResourceService
         });
 
         await _db.SaveChangesAsync();
-        return ApiResponse<bool>.Ok(true, $"Machine lock status updated to {(dto.Locked ? "locked" : "active")}.");
+        return ApiResponse<bool>.Ok(true, $"Machine lock status updated to {(dto.Locked ? "locked" : "operational")}.");
     }
 
     public async Task<ApiResponse<List<MachineLockRequestDto>>> GetMachineLockRequestsAsync()
@@ -651,70 +706,76 @@ public class ResourceService : IResourceService
             return ApiResponse<MachineLockRequestDto>.Fail("A pending lock request already exists for this machine.");
         }
 
-        // Condition 3: Use database transactions
-        await using var tx = await _db.Database.BeginTransactionAsync();
-        try
+        // Create execution strategy to wrap transaction as a retriable unit
+        var strategy = _db.Database.CreateExecutionStrategy();
+
+        return await strategy.ExecuteAsync(async () =>
         {
-            var allReqs = await _db.MachineLockRequests.Select(r => r.RequestId).ToListAsync();
-            int maxNum = 0;
-            foreach (var reqId in allReqs)
+            // Condition 3: Use database transactions
+            await using var tx = await _db.Database.BeginTransactionAsync();
+            try
             {
-                if (reqId.StartsWith("REQ-MCH-", StringComparison.OrdinalIgnoreCase))
+                var allReqs = await _db.MachineLockRequests.Select(r => r.RequestId).ToListAsync();
+                int maxNum = 0;
+                foreach (var reqId in allReqs)
                 {
-                    if (int.TryParse(reqId.Substring(8), out var n) && n > maxNum)
+                    if (reqId.StartsWith("REQ-MCH-", StringComparison.OrdinalIgnoreCase))
                     {
-                        maxNum = n;
+                        if (int.TryParse(reqId.Substring(8), out var n) && n > maxNum)
+                        {
+                            maxNum = n;
+                        }
                     }
                 }
+                var newReqId = $"REQ-MCH-{(maxNum + 1):D3}";
+
+                // Condition 2: Store machine's actual previous status
+                var previousStatus = string.IsNullOrWhiteSpace(machine.Status) ? "active" : machine.Status;
+
+                var request = new MachineLockRequest
+                {
+                    RequestId = newReqId,
+                    MachineId = machine.Id,  // Store actual database ID, not display format
+                    MachineName = !string.IsNullOrWhiteSpace(dto.MachineName) ? dto.MachineName : machine.Name,
+                    Reason = !string.IsNullOrWhiteSpace(dto.Reason) ? dto.Reason : "Machine Maintenance",
+                    RequestedBy = !string.IsNullOrWhiteSpace(dto.RequestedBy) ? dto.RequestedBy : "HOD",
+                    RequestedDate = DateTime.UtcNow,
+                    Status = "Pending Approval",
+                    Remarks = $"[PrevStatus:{previousStatus}] -",
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                _db.MachineLockRequests.Add(request);
+
+                // Update machine to show Pending Lock
+                machine.ApprovalStatus = "Pending Approval";
+                machine.LockReason = $"PrevStatus:{previousStatus}|{request.Reason}";
+                machine.UpdatedAt = DateTime.UtcNow;
+
+                await _db.SaveChangesAsync();
+                await tx.CommitAsync();
+
+                var resultDto = new MachineLockRequestDto
+                {
+                    ReqId = request.RequestId,
+                    MachineId = canonicalId,
+                    Name = request.MachineName,
+                    Request = "Lock",
+                    Reason = request.Reason,
+                    RequestedBy = request.RequestedBy,
+                    RequestedDate = request.RequestedDate.ToString("yyyy-MM-dd HH:mm"),
+                    Status = request.Status,
+                    Remarks = "-"
+                };
+
+                return ApiResponse<MachineLockRequestDto>.Ok(resultDto, "Machine lock request created successfully.");
             }
-            var newReqId = $"REQ-MCH-{(maxNum + 1):D3}";
-
-            // Condition 2: Store machine's actual previous status
-            var previousStatus = string.IsNullOrWhiteSpace(machine.Status) ? "active" : machine.Status;
-
-            var request = new MachineLockRequest
+            catch (Exception ex)
             {
-                RequestId = newReqId,
-                MachineId = machine.Id,  // Store actual database ID, not display format
-                MachineName = !string.IsNullOrWhiteSpace(dto.MachineName) ? dto.MachineName : machine.Name,
-                Reason = !string.IsNullOrWhiteSpace(dto.Reason) ? dto.Reason : "Machine Maintenance",
-                RequestedBy = !string.IsNullOrWhiteSpace(dto.RequestedBy) ? dto.RequestedBy : "HOD",
-                RequestedDate = DateTime.UtcNow,
-                Status = "Pending Approval",
-                Remarks = $"[PrevStatus:{previousStatus}] -",
-                CreatedAt = DateTime.UtcNow
-            };
-
-            _db.MachineLockRequests.Add(request);
-
-            // Update machine to show Pending Lock
-            machine.ApprovalStatus = "Pending Approval";
-            machine.LockReason = $"PrevStatus:{previousStatus}|{request.Reason}";
-            machine.UpdatedAt = DateTime.UtcNow;
-
-            await _db.SaveChangesAsync();
-            await tx.CommitAsync();
-
-            var resultDto = new MachineLockRequestDto
-            {
-                ReqId = request.RequestId,
-                MachineId = canonicalId,
-                Name = request.MachineName,
-                Request = "Lock",
-                Reason = request.Reason,
-                RequestedBy = request.RequestedBy,
-                RequestedDate = request.RequestedDate.ToString("yyyy-MM-dd HH:mm"),
-                Status = request.Status,
-                Remarks = "-"
-            };
-
-            return ApiResponse<MachineLockRequestDto>.Ok(resultDto, "Machine lock request created successfully.");
-        }
-        catch (Exception ex)
-        {
-            await tx.RollbackAsync();
-            return ApiResponse<MachineLockRequestDto>.Fail($"Failed to create lock request: {ex.Message}");
-        }
+                await tx.RollbackAsync();
+                return ApiResponse<MachineLockRequestDto>.Fail($"Failed to create lock request: {ex.Message}");
+            }
+        });
     }
 
     public async Task<ApiResponse<bool>> ApproveMachineLockRequestAsync(string requestId, string adminName)
@@ -731,33 +792,39 @@ public class ResourceService : IResourceService
 
         var machine = await FindMachineAsync(request.MachineId);
 
-        await using var tx = await _db.Database.BeginTransactionAsync();
-        try
-        {
-            request.Status = "Approved";
-            request.ApprovedBy = !string.IsNullOrWhiteSpace(adminName) ? adminName : "Admin";
-            request.ApprovalDate = DateTime.UtcNow;
-            request.Remarks = "Approved by Admin";
-            request.UpdatedAt = DateTime.UtcNow;
+        // Create execution strategy to wrap transaction as a retriable unit
+        var strategy = _db.Database.CreateExecutionStrategy();
 
-            if (machine != null)
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync();
+            try
             {
-                machine.Status = "locked";
-                machine.ApprovalStatus = null;
-                machine.LockReason = request.Reason;
-                machine.UpdatedAt = DateTime.UtcNow;
+                request.Status = "Approved";
+                request.ApprovedBy = !string.IsNullOrWhiteSpace(adminName) ? adminName : "Admin";
+                request.ApprovalDate = DateTime.UtcNow;
+                request.Remarks = "Approved by Admin";
+                request.UpdatedAt = DateTime.UtcNow;
+
+                if (machine != null)
+                {
+                    machine.Status = "locked";
+                    machine.ApprovalStatus = null;
+                    machine.LockReason = request.Reason;
+                    machine.UpdatedAt = DateTime.UtcNow;
+                }
+
+                await _db.SaveChangesAsync();
+                await tx.CommitAsync();
+
+                return ApiResponse<bool>.Ok(true, $"Request '{requestId}' approved successfully. Machine locked.");
             }
-
-            await _db.SaveChangesAsync();
-            await tx.CommitAsync();
-
-            return ApiResponse<bool>.Ok(true, $"Request '{requestId}' approved successfully. Machine locked.");
-        }
-        catch (Exception ex)
-        {
-            await tx.RollbackAsync();
-            return ApiResponse<bool>.Fail($"Failed to approve lock request: {ex.Message}");
-        }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync();
+                return ApiResponse<bool>.Fail($"Failed to approve lock request: {ex.Message}");
+            }
+        });
     }
 
     public async Task<ApiResponse<bool>> RejectMachineLockRequestAsync(string requestId, string adminName, string? remarks)
@@ -774,57 +841,63 @@ public class ResourceService : IResourceService
 
         var machine = await FindMachineAsync(request.MachineId);
 
-        await using var tx = await _db.Database.BeginTransactionAsync();
-        try
-        {
-            var finalRemarks = !string.IsNullOrWhiteSpace(remarks) ? remarks.Trim() : "Rejected by Admin";
-            request.Status = "Rejected";
-            request.ApprovedBy = !string.IsNullOrWhiteSpace(adminName) ? adminName : "Admin";
-            request.ApprovalDate = DateTime.UtcNow;
-            request.Remarks = finalRemarks;
-            request.UpdatedAt = DateTime.UtcNow;
+        // Create execution strategy to wrap transaction as a retriable unit
+        var strategy = _db.Database.CreateExecutionStrategy();
 
-            if (machine != null)
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync();
+            try
             {
-                // Condition 2: Restore machine's exact previous status
-                string restoredStatus = "active";
-                if (!string.IsNullOrWhiteSpace(machine.LockReason) && machine.LockReason.StartsWith("PrevStatus:"))
+                var finalRemarks = !string.IsNullOrWhiteSpace(remarks) ? remarks.Trim() : "Rejected by Admin";
+                request.Status = "Rejected";
+                request.ApprovedBy = !string.IsNullOrWhiteSpace(adminName) ? adminName : "Admin";
+                request.ApprovalDate = DateTime.UtcNow;
+                request.Remarks = finalRemarks;
+                request.UpdatedAt = DateTime.UtcNow;
+
+                if (machine != null)
                 {
-                    var pipeIdx = machine.LockReason.IndexOf('|');
-                    var prevStatusStr = pipeIdx > 0 
-                        ? machine.LockReason.Substring(11, pipeIdx - 11) 
-                        : machine.LockReason.Substring(11);
-                    if (!string.IsNullOrWhiteSpace(prevStatusStr))
+                    // Condition 2: Restore machine's exact previous status
+                    string restoredStatus = "active";
+                    if (!string.IsNullOrWhiteSpace(machine.LockReason) && machine.LockReason.StartsWith("PrevStatus:"))
                     {
-                        restoredStatus = prevStatusStr.Trim();
+                        var pipeIdx = machine.LockReason.IndexOf('|');
+                        var prevStatusStr = pipeIdx > 0 
+                            ? machine.LockReason.Substring(11, pipeIdx - 11) 
+                            : machine.LockReason.Substring(11);
+                        if (!string.IsNullOrWhiteSpace(prevStatusStr))
+                        {
+                            restoredStatus = prevStatusStr.Trim();
+                        }
                     }
-                }
-                else if (!string.IsNullOrWhiteSpace(request.Remarks) && request.Remarks.Contains("[PrevStatus:"))
-                {
-                    var start = request.Remarks.IndexOf("[PrevStatus:") + 12;
-                    var end = request.Remarks.IndexOf(']', start);
-                    if (end > start)
+                    else if (!string.IsNullOrWhiteSpace(request.Remarks) && request.Remarks.Contains("[PrevStatus:"))
                     {
-                        restoredStatus = request.Remarks.Substring(start, end - start).Trim();
+                        var start = request.Remarks.IndexOf("[PrevStatus:") + 12;
+                        var end = request.Remarks.IndexOf(']', start);
+                        if (end > start)
+                        {
+                            restoredStatus = request.Remarks.Substring(start, end - start).Trim();
+                        }
                     }
+
+                    machine.Status = restoredStatus;
+                    machine.ApprovalStatus = null;
+                    machine.LockReason = null;
+                    machine.UpdatedAt = DateTime.UtcNow;
                 }
 
-                machine.Status = restoredStatus;
-                machine.ApprovalStatus = null;
-                machine.LockReason = null;
-                machine.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+                await tx.CommitAsync();
+
+                return ApiResponse<bool>.Ok(true, $"Request '{requestId}' rejected. Machine status restored to '{machine?.Status}'.");
             }
-
-            await _db.SaveChangesAsync();
-            await tx.CommitAsync();
-
-            return ApiResponse<bool>.Ok(true, $"Request '{requestId}' rejected. Machine status restored to '{machine?.Status}'.");
-        }
-        catch (Exception ex)
-        {
-            await tx.RollbackAsync();
-            return ApiResponse<bool>.Fail($"Failed to reject lock request: {ex.Message}");
-        }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync();
+                return ApiResponse<bool>.Fail($"Failed to reject lock request: {ex.Message}");
+            }
+        });
     }
 
     // ============================================
@@ -846,84 +919,90 @@ public class ResourceService : IResourceService
             { "Intern", dto.InternId }
         };
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
-        try
+        // Create execution strategy to wrap transaction as a retriable unit
+        var strategy = _db.Database.CreateExecutionStrategy();
+
+        return await strategy.ExecuteAsync(async () =>
         {
-            foreach (var (role, userId) in roleAssignments)
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            try
             {
-                // Find existing assignment for this role
-                var existing = await _db.MachineStaffAssignments
-                    .FirstOrDefaultAsync(a => a.MachineId == machine.Id && a.Role == role);
-
-                if (userId.HasValue)
+                foreach (var (role, userId) in roleAssignments)
                 {
-                    // Validate user exists and is active
-                    var user = await _db.Users.FindAsync(userId.Value);
-                    if (user == null)
-                        return ApiResponse<bool>.Fail($"User with ID {userId} not found.");
-                    
-                    if (!user.IsActive)
-                        return ApiResponse<bool>.Fail($"User {user.Name} (ID {userId}) is not active.");
+                    // Find existing assignment for this role
+                    var existing = await _db.MachineStaffAssignments
+                        .FirstOrDefaultAsync(a => a.MachineId == machine.Id && a.Role == role);
 
-                    // Validate user has correct role (Radiologist accepts HOD)
-                    var userRoleStr = user.Role.ToString();
-                    if (userRoleStr != role && !(role == "Radiologist" && userRoleStr == "HOD"))
+                    if (userId.HasValue)
                     {
-                        return ApiResponse<bool>.Fail($"User {user.Name} has role {userRoleStr}, cannot be assigned as {role}.");
-                    }
+                        // Validate user exists and is active
+                        var user = await _db.Users.FindAsync(userId.Value);
+                        if (user == null)
+                            return ApiResponse<bool>.Fail($"User with ID {userId} not found.");
+                        
+                        if (!user.IsActive)
+                            return ApiResponse<bool>.Fail($"User {user.Name} (ID {userId}) is not active.");
 
-                    if (existing != null)
-                    {
-                        // Update existing assignment (reassignment)
-                        existing.UserId = userId.Value;
-                        existing.AssignedAt = DateTime.UtcNow;
-                        existing.AssignedBy = dto.AssignedBy;
-                        existing.UpdatedAt = DateTime.UtcNow;
-                    }
-                    else
-                    {
-                        // Create new assignment
-                        _db.MachineStaffAssignments.Add(new MachineStaffAssignment
+                        // Validate user has correct role (Radiologist accepts HOD)
+                        var userRoleStr = user.Role.ToString();
+                        if (userRoleStr != role && !(role == "Radiologist" && userRoleStr == "HOD"))
                         {
-                            MachineId = machine.Id,
-                            UserId = userId.Value,
-                            Role = role,
-                            AssignedAt = DateTime.UtcNow,
-                            AssignedBy = dto.AssignedBy,
-                            CreatedAt = DateTime.UtcNow
-                        });
-                    }
+                            return ApiResponse<bool>.Fail($"User {user.Name} has role {userRoleStr}, cannot be assigned as {role}.");
+                        }
 
-                    // Dual-write: Maintain legacy Machine.Doctor for backward compatibility
-                    if (role == "Radiologist")
+                        if (existing != null)
+                        {
+                            // Update existing assignment (reassignment)
+                            existing.UserId = userId.Value;
+                            existing.AssignedAt = DateTime.UtcNow;
+                            existing.AssignedBy = dto.AssignedBy;
+                            existing.UpdatedAt = DateTime.UtcNow;
+                        }
+                        else
+                        {
+                            // Create new assignment
+                            _db.MachineStaffAssignments.Add(new MachineStaffAssignment
+                            {
+                                MachineId = machine.Id,
+                                UserId = userId.Value,
+                                Role = role,
+                                AssignedAt = DateTime.UtcNow,
+                                AssignedBy = dto.AssignedBy,
+                                CreatedAt = DateTime.UtcNow
+                            });
+                        }
+
+                        // Dual-write: Maintain legacy Machine.Doctor for backward compatibility
+                        if (role == "Radiologist")
+                        {
+                            machine.Doctor = user.Name;
+                        }
+                    }
+                    else if (existing != null)
                     {
-                        machine.Doctor = user.Name;
+                        // Remove assignment if userId is null
+                        _db.MachineStaffAssignments.Remove(existing);
+
+                        // Clear legacy field
+                        if (role == "Radiologist")
+                        {
+                            machine.Doctor = null;
+                        }
                     }
                 }
-                else if (existing != null)
-                {
-                    // Remove assignment if userId is null
-                    _db.MachineStaffAssignments.Remove(existing);
 
-                    // Clear legacy field
-                    if (role == "Radiologist")
-                    {
-                        machine.Doctor = null;
-                    }
-                }
+                machine.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return ApiResponse<bool>.Ok(true, "Staff assigned successfully.");
             }
-
-            machine.UpdatedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync();
-            await transaction.CommitAsync();
-
-            return ApiResponse<bool>.Ok(true, "Staff assigned successfully.");
-        }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync();
-            return ApiResponse<bool>.Fail($"Failed to assign staff: {ex.Message}");
-        }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<bool>.Fail($"Failed to assign staff: {ex.Message}");
+            }
+        });
     }
 
     public async Task<ApiResponse<MachineStaffDto>> GetMachineStaffAssignmentsAsync(string machineId)
@@ -987,27 +1066,33 @@ public class ResourceService : IResourceService
         if (assignment == null)
             return ApiResponse<bool>.Fail($"No {role} assignment found for machine {machineId}.");
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
-        try
-        {
-            _db.MachineStaffAssignments.Remove(assignment);
+        // Create execution strategy to wrap transaction as a retriable unit
+        var strategy = _db.Database.CreateExecutionStrategy();
 
-            // Clear legacy field if Radiologist removed
-            if (role == "Radiologist")
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            try
             {
-                machine.Doctor = null;
+                _db.MachineStaffAssignments.Remove(assignment);
+
+                // Clear legacy field if Radiologist removed
+                if (role == "Radiologist")
+                {
+                    machine.Doctor = null;
+                }
+
+                machine.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return ApiResponse<bool>.Ok(true, $"{role} assignment removed successfully.");
             }
-
-            machine.UpdatedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync();
-            await transaction.CommitAsync();
-
-            return ApiResponse<bool>.Ok(true, $"{role} assignment removed successfully.");
-        }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync();
-            return ApiResponse<bool>.Fail($"Failed to remove {role} assignment: {ex.Message}");
-        }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<bool>.Fail($"Failed to remove {role} assignment: {ex.Message}");
+            }
+        });
     }
 }

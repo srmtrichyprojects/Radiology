@@ -224,82 +224,110 @@ public class TokenService : ITokenService
         }
 
         // **Backend Validation for Machine Availability**
-        if (matchedMachine != null && !string.IsNullOrWhiteSpace(request.ScheduledDate))
+        if (matchedMachine != null)
         {
-            // Check if machine is locked on the appointment date
-            // CRITICAL FIX: EF Core cannot translate DateTime.ToString() in LINQ
-            // Use date-range comparison instead for PostgreSQL compatibility
-            
-            // Parse appointment date and calculate day boundaries
-            if (!DateTime.TryParse(request.ScheduledDate, out var appointmentDateTime))
+            // CRITICAL: Check actual machine status first (real-time availability)
+            // Reload machine from database to get current status
+            var currentMachine = await _db.Machines.FindAsync(matchedMachine.Id);
+            if (currentMachine != null)
             {
-                return ApiResponse<TokenDto>.Fail("Invalid appointment date format.");
+                var machineStatus = currentMachine.Status?.ToLower() ?? "operational";
+                
+                // Block booking if machine is locked or under maintenance
+                if (machineStatus == "locked")
+                {
+                    var machineName = currentMachine.Name ?? request.ModalityId;
+                    return ApiResponse<TokenDto>.Fail($"Token booking is unavailable because the {machineName} machine is currently locked. Please select another available room or contact administration.");
+                }
+                
+                if (machineStatus == "maintenance" || machineStatus == "under maintenance")
+                {
+                    var machineName = currentMachine.Name ?? request.ModalityId;
+                    return ApiResponse<TokenDto>.Fail($"Token booking is unavailable because the {machineName} machine is currently under maintenance. Please select another available room or contact administration.");
+                }
+                
+                // Allow booking for operational, active, available, or pending lock states
+                // Pending lock means HOD requested but Admin hasn't approved yet - still operational
             }
             
-            // Get date boundaries for the appointment day (00:00:00 to 23:59:59.999)
-           var istTimeZone = TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
+            // Additional check: Validate scheduled lock requests for future appointments
+            if (!string.IsNullOrWhiteSpace(request.ScheduledDate))
+            {
+                // Check if machine is locked on the appointment date
+                // CRITICAL FIX: EF Core cannot translate DateTime.ToString() in LINQ
+                // Use date-range comparison instead for PostgreSQL compatibility
+                
+                // Parse appointment date and calculate day boundaries
+                if (!DateTime.TryParse(request.ScheduledDate, out var appointmentDateTime))
+                {
+                    return ApiResponse<TokenDto>.Fail("Invalid appointment date format.");
+                }
+                
+                // Get date boundaries for the appointment day (00:00:00 to 23:59:59.999)
+                var istTimeZone = TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
 
-var istStartOfDay = DateTime.SpecifyKind(
-    appointmentDateTime.Date,
-    DateTimeKind.Unspecified
-);
+                var istStartOfDay = DateTime.SpecifyKind(
+                    appointmentDateTime.Date,
+                    DateTimeKind.Unspecified
+                );
 
-var istEndOfDay = istStartOfDay.AddDays(1);
+                var istEndOfDay = istStartOfDay.AddDays(1);
 
-var startOfDay = TimeZoneInfo.ConvertTimeToUtc(istStartOfDay, istTimeZone);
-var endOfDay = TimeZoneInfo.ConvertTimeToUtc(istEndOfDay, istTimeZone);
-            
-            // BE-01 Phase 1 Fix: Build machine ID aliases collection in memory
-            // Supports database format (MCH-CT-01), display format (MAC-CT-1), and legacy format (mach-ct01)
-            var machineAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                matchedMachine.Id,  // Database format: MCH-CT-01, MCH-XR-01, etc.
-            };
-            
-            // Add display format alias: MCH-CT-01 → MAC-CT-1
-            var displayIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                { "MCH-CT-01", "MAC-CT-1" },
-                { "MCH-MAM-01", "MAC-MAM-1" },
-                { "MCH-MRI-01", "MAC-MRI-1" },
-                { "MCH-USG-01", "MAC-USG-1" },
-                { "MCH-XR-01", "MAC-XR-1" },
-            };
-            if (displayIdMap.TryGetValue(matchedMachine.Id, out var displayId))
-            {
-                machineAliases.Add(displayId);
-            }
-            
-            // Add legacy format alias: MCH-XR-01 → mach-xray01, MCH-CT-01 → mach-ct01
-            var legacyIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                { "MCH-CT-01", "mach-ct01" },
-                { "MCH-MAM-01", "mach-mam01" },
-                { "MCH-MRI-01", "mach-mri01" },
-                { "MCH-USG-01", "mach-usg01" },
-                { "MCH-XR-01", "mach-xray01" },
-            };
-            if (legacyIdMap.TryGetValue(matchedMachine.Id, out var legacyId))
-            {
-                machineAliases.Add(legacyId);
-            }
-            
-            // Query approved machine lock requests for this machine and date range
-            // Case-insensitive status comparison and multi-format machine ID support
-            // LIMITATION: RequestedDate stores request creation time, not intended lock date
-            // This query only detects same-day locks, not future-scheduled locks (requires ScheduledLockDate field in future release)
-            var isLocked = await _db.Set<MachineLockRequest>()
-                .AnyAsync(mlr => 
-                    machineAliases.Contains(mlr.MachineId) &&
-                    mlr.Status.ToLower() == "approved" &&
-                    mlr.RequestedDate >= startOfDay &&
-                    mlr.RequestedDate < endOfDay);
+                var startOfDay = TimeZoneInfo.ConvertTimeToUtc(istStartOfDay, istTimeZone);
+                var endOfDay = TimeZoneInfo.ConvertTimeToUtc(istEndOfDay, istTimeZone);
+                
+                // BE-01 Phase 1 Fix: Build machine ID aliases collection in memory
+                // Supports database format (MCH-CT-01), display format (MAC-CT-1), and legacy format (mach-ct01)
+                var machineAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    matchedMachine.Id,  // Database format: MCH-CT-01, MCH-XR-01, etc.
+                };
+                
+                // Add display format alias: MCH-CT-01 → MAC-CT-1
+                var displayIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    { "MCH-CT-01", "MAC-CT-1" },
+                    { "MCH-MAM-01", "MAC-MAM-1" },
+                    { "MCH-MRI-01", "MAC-MRI-1" },
+                    { "MCH-USG-01", "MAC-USG-1" },
+                    { "MCH-XR-01", "MAC-XR-1" },
+                };
+                if (displayIdMap.TryGetValue(matchedMachine.Id, out var displayId))
+                {
+                    machineAliases.Add(displayId);
+                }
+                
+                // Add legacy format alias: MCH-XR-01 → mach-xray01, MCH-CT-01 → mach-ct01
+                var legacyIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    { "MCH-CT-01", "mach-ct01" },
+                    { "MCH-MAM-01", "mach-mam01" },
+                    { "MCH-MRI-01", "mach-mri01" },
+                    { "MCH-USG-01", "mach-usg01" },
+                    { "MCH-XR-01", "mach-xray01" },
+                };
+                if (legacyIdMap.TryGetValue(matchedMachine.Id, out var legacyId))
+                {
+                    machineAliases.Add(legacyId);
+                }
+                
+                // Query approved machine lock requests for this machine and date range
+                // Case-insensitive status comparison and multi-format machine ID support
+                // LIMITATION: RequestedDate stores request creation time, not intended lock date
+                // This query only detects same-day locks, not future-scheduled locks (requires ScheduledLockDate field in future release)
+                var isLocked = await _db.Set<MachineLockRequest>()
+                    .AnyAsync(mlr => 
+                        machineAliases.Contains(mlr.MachineId) &&
+                        mlr.Status.ToLower() == "approved" &&
+                        mlr.RequestedDate >= startOfDay &&
+                        mlr.RequestedDate < endOfDay);
 
-            if (isLocked)
-            {
-                var modalityName = matchedMachine.Name ?? request.ModalityId;
-                var appointmentDateStr = startOfDay.ToString("yyyy-MM-dd");
-                return ApiResponse<TokenDto>.Fail($"The {modalityName} machine is not available on {appointmentDateStr}. Please select another date.");
+                if (isLocked)
+                {
+                    var modalityName = matchedMachine.Name ?? request.ModalityId;
+                    var appointmentDateStr = startOfDay.ToString("yyyy-MM-dd");
+                    return ApiResponse<TokenDto>.Fail($"The {modalityName} machine is not available on {appointmentDateStr}. Please select another date.");
+                }
             }
         }
 
