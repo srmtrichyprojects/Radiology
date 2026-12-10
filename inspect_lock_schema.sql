@@ -1,1 +1,0 @@
-SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'machine_lock_requests'; SELECT " Id\, \Name\, \Modality\, \Status\, \ApprovalStatus\ FROM machines; SELECT * FROM machine_lock_requests;
